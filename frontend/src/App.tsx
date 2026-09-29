@@ -17,6 +17,7 @@ import {
 import { getFindings } from "./api/findings";
 import type { Finding } from "./api/findings";
 import Findings from "./pages/Findings";
+import Investigation from "./pages/Investigation";
 
 type Page = "dashboard" | "findings";
 
@@ -337,6 +338,7 @@ function Dashboard({
 }
 
 function App() {
+  const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
   const [page, setPage] = useState<Page>("dashboard");
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
@@ -421,7 +423,14 @@ function App() {
         <Dashboard findings={findings} loading={loading} error={error} />
       ) : (
         <main className="flex-1 overflow-auto">
-          <Findings />
+          {selectedFinding ? (
+        <Investigation
+          finding={selectedFinding}
+          onBack={() => setSelectedFinding(null)}
+        />
+      ) : (
+        <Findings onInvestigate={(finding) => setSelectedFinding(finding)} />
+      )}
         </main>
       )}
     </div>
