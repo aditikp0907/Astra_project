@@ -1,0 +1,40 @@
+[
+    {
+        "cve_id": "CVE-2024-0001",
+        "cwe_id": "CWE-89",
+        "cvss_score": 8.8,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+        "epss_score": 0.15,
+        "kev_listed": false,
+        "cti_available": false,
+
+        "asset_name": "Internal-Test-Server",
+        "asset_ip": "192.168.10.20",
+        "internet_facing": false,
+        "asset_criticality": "low",
+        "data_sensitivity": "low",
+
+        "confidentiality_impact": "low",
+        "integrity_impact": "low",
+        "availability_impact": "medium"
+    },
+    {
+        "cve_id": "CVE-2024-0001",
+        "cwe_id": "CWE-89",
+        "cvss_score": 8.8,
+        "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+        "epss_score": 0.15,
+        "kev_listed": true,
+        "cti_available": true,
+
+        "asset_name": "Production-Customer-Server",
+        "asset_ip": "10.10.10.20",
+        "internet_facing": true,
+        "asset_criticality": "high",
+        "data_sensitivity": "high",
+
+        "confidentiality_impact": "high",
+        "integrity_impact": "high",
+        "availability_impact": "high"
+    }
+]
