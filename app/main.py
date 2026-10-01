@@ -1,8 +1,9 @@
-from fastapi import FastAPI, HTTPException
+﻿from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.data_loader import load_findings
 from app.reasoning.engine import calculate_priority
+from app.enrichment.cve_service import get_cve
 
 app = FastAPI(
     title="ASTRA",
@@ -68,4 +69,22 @@ def get_findings():
         raise HTTPException(
             status_code=500,
             detail=f"Unable to process findings: {error}",
+        ) from error
+
+
+@app.get("/api/enrichment/cve/{cve_id}")
+async def get_cve_enrichment(cve_id: str):
+    try:
+        return await get_cve(cve_id)
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        ) from error
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to retrieve CVE intelligence: {error}",
         ) from error
