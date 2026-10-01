@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.data_loader import load_findings
 from app.reasoning.engine import calculate_priority
 from app.enrichment.cve_service import get_cve
+from app.enrichment.epss_service import get_epss
 
 app = FastAPI(
     title="ASTRA",
@@ -87,4 +88,22 @@ async def get_cve_enrichment(cve_id: str):
         raise HTTPException(
             status_code=502,
             detail=f"Unable to retrieve CVE intelligence: {error}",
+        ) from error
+
+
+@app.get("/api/enrichment/epss/{cve_id}")
+async def get_epss_enrichment(cve_id: str):
+    try:
+        return await get_epss(cve_id)
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error),
+        ) from error
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Unable to retrieve EPSS intelligence: {error}",
         ) from error
