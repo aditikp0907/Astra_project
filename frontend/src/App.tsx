@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -22,8 +22,9 @@ import { getFindings } from "./api/findings";
 import type { Finding } from "./api/findings";
 import Findings from "./pages/Findings";
 import Investigation from "./pages/Investigation";
+import Assets from "./pages/Assets";
 
-type Page = "dashboard" | "findings";
+type Page = "dashboard" | "findings" | "assets";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -536,7 +537,15 @@ function App() {
                 }}
               />
 
-              <NavItem icon={<Database />} label="Asset Intelligence" />
+              <NavItem
+  icon={<Database />}
+  label="Asset Intelligence"
+  active={page === "assets"}
+  onClick={() => {
+    setSelectedFinding(null);
+    setPage("assets");
+  }}
+/>
               <NavItem icon={<Activity />} label="Threat Intelligence" />
               <NavItem icon={<BarChart3 />} label="Analysis" />
             </div>
@@ -580,7 +589,7 @@ function App() {
                 <span>ASTRA</span>
                 <ChevronRight size={11} />
                 <span className="text-slate-400">
-                  {page === "dashboard" ? "Command Center" : "Findings"}
+                  {page === "dashboard" ? "Command Center" : page === "assets" ? "Asset Intelligence" : "Findings"}
                 </span>
               </div>
             </div>
@@ -610,6 +619,10 @@ function App() {
                 setPage("findings");
               }}
             />
+          ) : page === "assets" ? (
+            <main className="flex-1 overflow-auto">
+              <Assets findings={findings} />
+            </main>
           ) : (
             <main className="flex-1 overflow-auto">
               {selectedFinding ? (
@@ -631,3 +644,4 @@ function App() {
 }
 
 export default App;
+
