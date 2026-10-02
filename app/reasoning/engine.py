@@ -7,6 +7,9 @@ def calculate_priority(finding: Vulnerability) -> dict:
 
     CVSS is treated as technical severity.
     ASTRA priority is determined using threat and environmental context.
+
+    Unknown values contribute no score.
+    Unknown values also reduce confidence.
     """
 
     score = 0
@@ -46,21 +49,23 @@ def calculate_priority(finding: Vulnerability) -> dict:
     # -----------------------------
     # 3. Known Exploited Vulnerability
     # -----------------------------
-    if finding.kev_listed:
+    if finding.kev_listed is True:
         score += 25
-        reasons.append("CVE is listed in the Known Exploited Vulnerabilities catalog")
+        reasons.append(
+            "CVE is listed in the Known Exploited Vulnerabilities catalog"
+        )
 
     # -----------------------------
     # 4. Threat Intelligence
     # -----------------------------
-    if finding.cti_available:
+    if finding.cti_available is True:
         score += 10
         reasons.append("Relevant cyber threat intelligence is available")
 
     # -----------------------------
     # 5. Internet Exposure
     # -----------------------------
-    if finding.internet_facing:
+    if finding.internet_facing is True:
         score += 15
         reasons.append("Asset is internet-facing")
 
@@ -73,12 +78,13 @@ def calculate_priority(finding: Vulnerability) -> dict:
         "high": 20,
     }
 
-    score += criticality_points[finding.asset_criticality]
+    if finding.asset_criticality is not None:
+        score += criticality_points[finding.asset_criticality]
 
-    if finding.asset_criticality == "high":
-        reasons.append("Asset has high business/security criticality")
-    elif finding.asset_criticality == "medium":
-        reasons.append("Asset has medium criticality")
+        if finding.asset_criticality == "high":
+            reasons.append("Asset has high business/security criticality")
+        elif finding.asset_criticality == "medium":
+            reasons.append("Asset has medium criticality")
 
     # -----------------------------
     # 7. Data Sensitivity
@@ -89,10 +95,11 @@ def calculate_priority(finding: Vulnerability) -> dict:
         "high": 15,
     }
 
-    score += sensitivity_points[finding.data_sensitivity]
+    if finding.data_sensitivity is not None:
+        score += sensitivity_points[finding.data_sensitivity]
 
-    if finding.data_sensitivity == "high":
-        reasons.append("Asset contains highly sensitive data")
+        if finding.data_sensitivity == "high":
+            reasons.append("Asset contains highly sensitive data")
 
     # -----------------------------
     # 8. Impact
@@ -103,22 +110,20 @@ def calculate_priority(finding: Vulnerability) -> dict:
         "high": 10,
     }
 
-    impact_score = (
-        impacts[finding.confidentiality_impact]
-        + impacts[finding.integrity_impact]
-        + impacts[finding.availability_impact]
-    )
+    impact_fields = [
+        ("confidentiality_impact", "Compromise could expose sensitive information"),
+        ("integrity_impact", "Compromise could allow important records to be modified"),
+        ("availability_impact", "Compromise could significantly disrupt the service"),
+    ]
 
-    score += impact_score
+    for field_name, reason in impact_fields:
+        impact = getattr(finding, field_name)
 
-    if finding.confidentiality_impact == "high":
-        reasons.append("Compromise could expose sensitive information")
+        if impact is not None:
+            score += impacts[impact]
 
-    if finding.integrity_impact == "high":
-        reasons.append("Compromise could allow important records to be modified")
-
-    if finding.availability_impact == "high":
-        reasons.append("Compromise could significantly disrupt the service")
+            if impact == "high":
+                reasons.append(reason)
 
     # -----------------------------
     # ASTRA Priority
@@ -133,18 +138,25 @@ def calculate_priority(finding: Vulnerability) -> dict:
     # -----------------------------
     # Confidence
     # -----------------------------
-    available_signals = 0
-    total_signals = 7
+    signal_values = [
+        finding.cvss_score,
+        finding.epss_score,
+        finding.cve_id,
+        finding.cwe_id,
+        finding.cti_available,
+        finding.asset_name,
+        finding.asset_criticality,
+    ]
 
-    available_signals += finding.cvss_score is not None
-    available_signals += finding.epss_score is not None
-    available_signals += finding.cve_id is not None
-    available_signals += finding.cwe_id is not None
-    available_signals += finding.cti_available
-    available_signals += finding.asset_name is not None
-    available_signals += finding.asset_criticality is not None
+    available_signals = sum(
+        value is not None
+        for value in signal_values
+    )
 
-    confidence = round((available_signals / total_signals) * 100)
+    total_signals = len(signal_values)
+    confidence = round(
+        (available_signals / total_signals) * 100
+    )
 
     return {
         "priority": priority,
