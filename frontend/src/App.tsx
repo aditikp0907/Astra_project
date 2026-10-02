@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -16,6 +16,7 @@ import {
   ChevronRight,
   CircleDot,
   Radar,
+  PlusCircle,
 } from "lucide-react";
 
 import { getFindings } from "./api/findings";
@@ -23,8 +24,9 @@ import type { Finding } from "./api/findings";
 import Findings from "./pages/Findings";
 import Investigation from "./pages/Investigation";
 import Assets from "./pages/Assets";
+import FindingIntake from "./pages/FindingIntake";
 
-type Page = "dashboard" | "findings" | "assets";
+type Page = "dashboard" | "findings" | "assets" | "add-finding";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -156,7 +158,7 @@ function Dashboard({
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Adaptive Security Threat Reasoning and Assessment — turning
+              Adaptive Security Threat Reasoning and Assessment - turning vulnerability data into contextual security decisions.
               vulnerability data into contextual security decisions.
             </p>
           </div>
@@ -177,7 +179,7 @@ function Dashboard({
                 Model
               </div>
               <div className="mt-1 text-xs text-cyan-300">
-                RULE ENGINE · v0.1.0
+                RULE ENGINE - v0.1.0
               </div>
             </div>
           </div>
@@ -195,7 +197,7 @@ function Dashboard({
               {findings.length}
             </div>
             <div className="mt-2 text-xs text-slate-600">
-              {highCount} high · {mediumCount} medium · {lowCount} low
+              {highCount} high | {mediumCount} medium | {lowCount} low
             </div>
           </div>
 
@@ -262,7 +264,7 @@ function Dashboard({
                       <PriorityBadge priority={highest.priority} />
                     </div>
                     <div className="mt-2 text-xs text-slate-500">
-                      {highest.asset_name} ·{" "}
+                      {highest.asset_name} | {highest.asset_ip}
                       {highest.asset_ip ?? "No IP recorded"}
                     </div>
                   </div>
@@ -280,12 +282,12 @@ function Dashboard({
                 <div className="mt-7 grid grid-cols-2 gap-2">
                   <SignalPill
                     label="Technical"
-                    value={`CVSS ${highest.cvss_score ?? "—"}`}
+                    value={`CVSS ${highest.cvss_score ?? "N/A"}`}
                     active
                   />
                   <SignalPill
                     label="Likelihood"
-                    value={`EPSS ${highest.epss_score ?? "—"}`}
+                    value={`EPSS ${highest.epss_score ?? "N/A"}`}
                     active={Boolean(highest.epss_score)}
                   />
                   <SignalPill
@@ -386,7 +388,7 @@ function Dashboard({
                       <PriorityBadge priority={finding.priority} />
                     </div>
                     <div className="mt-1 truncate text-[11px] text-slate-600">
-                      {finding.asset_name} ·{" "}
+                      {finding.asset_name} | {finding.asset_ip}
                       {finding.asset_ip ?? "No IP"}
                     </div>
                   </div>
@@ -546,7 +548,17 @@ function App() {
     setPage("assets");
   }}
 />
-              <NavItem icon={<Activity />} label="Threat Intelligence" />
+              <NavItem
+            icon={<PlusCircle />}
+            label="Add Finding"
+            active={page === "add-finding"}
+            onClick={() => {
+              setSelectedFinding(null);
+              setPage("add-finding");
+            }}
+          />
+
+          <NavItem icon={<Activity />} label="Threat Intelligence" />
               <NavItem icon={<BarChart3 />} label="Analysis" />
             </div>
 
@@ -623,6 +635,14 @@ function App() {
             <main className="flex-1 overflow-auto">
               <Assets findings={findings} />
             </main>
+          ) : page === "add-finding" ? (
+            <main className="flex-1 overflow-auto">
+              <FindingIntake
+                onInvestigate={() => {
+                  setPage("findings");
+                }}
+              />
+            </main>
           ) : (
             <main className="flex-1 overflow-auto">
               {selectedFinding ? (
@@ -644,4 +664,5 @@ function App() {
 }
 
 export default App;
+
 

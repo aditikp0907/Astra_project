@@ -1,0 +1,15 @@
+﻿{
+  "findings": [
+    {
+      "Finding": "SQL Injection",
+      "CVE": "CVE-2024-3094",
+      "IP Address": "10.10.10.20",
+      "Severity": "High",
+      "CVSS": "8.8",
+      "Port": "443",
+      "Protocol": "HTTPS",
+      "Evidence": "Database error observed in application response",
+      "Recommendation": "Use parameterized queries"
+    }
+  ]
+}
