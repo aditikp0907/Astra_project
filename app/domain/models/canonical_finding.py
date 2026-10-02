@@ -1,0 +1,109 @@
+from datetime import datetime, timezone
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from app.domain.models.enums import (
+    AnalystDecision,
+    AstraPriority,
+    ReviewStatus,
+)
+
+
+class VulnerabilityContext(BaseModel):
+    cve_id: str | None = None
+    cwe_id: str | None = None
+    cvss_score: float | None = None
+    cvss_vector: str | None = None
+
+
+class AssetContext(BaseModel):
+    asset_id: str | None = None
+    asset_name: str | None = None
+    asset_ip: str | None = None
+    hostname: str | None = None
+    port: int | None = None
+    protocol: str | None = None
+
+    criticality: str | None = None
+    internet_facing: bool | None = None
+    data_sensitivity: str | None = None
+
+
+class ThreatContext(BaseModel):
+    epss_score: float | None = None
+    kev_listed: bool | None = None
+    cti_available: bool | None = None
+
+
+class ImpactContext(BaseModel):
+    confidentiality: str | None = None
+    integrity: str | None = None
+    availability: str | None = None
+
+
+class AssessmentContext(BaseModel):
+    priority: AstraPriority | None = None
+    astra_score: int | None = None
+    confidence: int | None = None
+    reasons: list[str] = Field(default_factory=list)
+
+
+class AnalystReview(BaseModel):
+    status: ReviewStatus = ReviewStatus.PENDING
+    decision: AnalystDecision | None = None
+    notes: str | None = None
+    reviewed_at: datetime | None = None
+
+
+class CanonicalFinding(BaseModel):
+    """
+    ASTRA's vendor-neutral representation of a security finding.
+
+    VAPT reports, enrichment sources, APIs, and future browser
+    extensions should eventually map into this model.
+    """
+
+    finding_id: str
+    title: str | None = None
+    description: str | None = None
+
+    vulnerability: VulnerabilityContext = Field(
+        default_factory=VulnerabilityContext
+    )
+
+    asset: AssetContext = Field(
+        default_factory=AssetContext
+    )
+
+    threat: ThreatContext = Field(
+        default_factory=ThreatContext
+    )
+
+    impact: ImpactContext = Field(
+        default_factory=ImpactContext
+    )
+
+    assessment: AssessmentContext = Field(
+        default_factory=AssessmentContext
+    )
+
+    analyst_review: AnalystReview = Field(
+        default_factory=AnalystReview
+    )
+
+    source_name: str | None = None
+    source_document: str | None = None
+
+    raw_fields: dict[str, Any] = Field(default_factory=dict)
+
+    extraction_confidence: float | None = None
+    requires_review: bool = False
+
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
