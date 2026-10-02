@@ -1,4 +1,4 @@
-export interface Finding {
+﻿export interface Finding {
   finding_id?: string
   title?: string | null
   description?: string | null
@@ -17,6 +17,10 @@ export interface Finding {
   astra_score: number
   confidence: number
   reasons: string[]
+  review_status: "pending" | "reviewed"
+  analyst_decision: "accept" | "modify" | "reject" | null
+  analyst_notes: string | null
+  reviewed_at: string | null
 }
 
 interface CanonicalFinding {
@@ -47,6 +51,12 @@ interface CanonicalFinding {
     confidence: number | null
     reasons: string[]
   }
+  analyst_review: {
+    status: "pending" | "reviewed"
+    decision: "accept" | "modify" | "reject" | null
+    notes: string | null
+    reviewed_at: string | null
+  }
 }
 
 export interface FindingsResponse {
@@ -76,6 +86,10 @@ function toFinding(item: CanonicalFinding): Finding {
     astra_score: item.assessment.astra_score ?? 0,
     confidence: item.assessment.confidence ?? 0,
     reasons: item.assessment.reasons,
+    review_status: item.analyst_review?.status ?? "pending",
+    analyst_decision: item.analyst_review?.decision ?? null,
+    analyst_notes: item.analyst_review?.notes ?? null,
+    reviewed_at: item.analyst_review?.reviewed_at ?? null,
   }
 }
 
@@ -93,4 +107,7 @@ export async function getFindings(): Promise<FindingsResponse> {
     findings: data.findings.map(toFinding),
   }
 }
+
+
+
 

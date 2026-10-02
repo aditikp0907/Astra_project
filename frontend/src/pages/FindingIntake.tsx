@@ -145,7 +145,11 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
         astra_score: assessment.astra_score ?? 0,
         confidence: assessment.confidence ?? 0,
         reasons: assessment.reasons ?? [],
-      }
+        review_status: "pending",
+        analyst_decision: null,
+        analyst_notes: null,
+        reviewed_at: null,
+}
 
       onInvestigate(assessedFinding)
     } catch (err) {
@@ -347,3 +351,4 @@ function Step({ number, text }: { number: string; text: string }) {
     </div>
   )
 }
+
