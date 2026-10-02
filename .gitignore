@@ -26,3 +26,4 @@ Thumbs.db
 
 # Tool-generated files
 .refact/
+data/astra.db
