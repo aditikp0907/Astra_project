@@ -3,6 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.domain.models.provenance import IntelligenceProvenance
+
 from app.domain.models.enums import (
     AnalystDecision,
     AstraPriority,
@@ -96,6 +98,7 @@ class CanonicalFinding(BaseModel):
     source_document: str | None = None
 
     raw_fields: dict[str, Any] = Field(default_factory=dict)
+    intelligence_provenance: list["IntelligenceProvenance"] = Field(default_factory=list)
 
     extraction_confidence: float | None = None
     requires_review: bool = False
@@ -107,3 +110,4 @@ class CanonicalFinding(BaseModel):
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+
