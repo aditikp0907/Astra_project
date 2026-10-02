@@ -247,6 +247,24 @@ class FindingRepository:
                 ],
             }
 
+    def list_all(self) -> list[CanonicalFinding]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT finding_id
+                FROM findings
+                ORDER BY updated_at DESC
+                """
+            ).fetchall()
+
+        findings = []
+        for row in rows:
+            finding = self.get_canonical(row["finding_id"])
+            if finding is not None:
+                findings.append(finding)
+
+        return findings
+
     def get_canonical(self, finding_id: str) -> CanonicalFinding | None:
         result = self.get(finding_id)
 
