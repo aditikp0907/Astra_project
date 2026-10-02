@@ -1,8 +1,13 @@
 from datetime import datetime, timezone
 from typing import Any
 
+from app.domain.errors.models import AstraError, AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
 from app.domain.models.provenance import IntelligenceProvenance
+
+from app.enrichment.cve_service import get_cve
+from app.enrichment.epss_service import get_epss
+from app.enrichment.kev_service import get_kev
 
 
 def _add_provenance(
@@ -28,86 +33,110 @@ def _add_provenance(
     )
 
 
-def enrich_canonical_finding(
+async def enrich_canonical_finding(
     finding: CanonicalFinding,
-    *,
-    cve_data: dict[str, Any] | None = None,
-    epss_data: dict[str, Any] | None = None,
-    kev_data: dict[str, Any] | None = None,
-) -> CanonicalFinding:
+) -> tuple[CanonicalFinding, list[AstraError]]:
     """
-    Apply external intelligence to a canonical finding.
+    Enrich a canonical finding using available external intelligence.
 
-    Missing source data remains unknown.
-    Every successfully applied source records provenance.
+    Important:
+    - One source failure does not stop the entire enrichment process.
+    - Unknown values remain unknown.
+    - Every successful source records provenance.
+    - Source failures are returned as structured AstraError objects.
     """
 
-    cve_data = cve_data or {}
-    epss_data = epss_data or {}
-    kev_data = kev_data or {}
+    errors: list[AstraError] = []
 
-    # -------------------------
-    # NVD / CVE intelligence
-    # -------------------------
+    cve_id = finding.vulnerability.cve_id
 
-    cve_fields: list[str] = []
-
-    if cve_data.get("cwe_ids"):
-        finding.vulnerability.cwe_id = cve_data["cwe_ids"][0]
-        cve_fields.append("cwe_id")
-
-    if cve_data.get("cvss_score") is not None:
-        finding.vulnerability.cvss_score = cve_data["cvss_score"]
-        cve_fields.append("cvss_score")
-
-    if cve_data.get("cvss_vector"):
-        finding.vulnerability.cvss_vector = cve_data["cvss_vector"]
-        cve_fields.append("cvss_vector")
-
-    if cve_fields:
-        _add_provenance(
-            finding,
-            source="NVD",
-            fields=cve_fields,
-            source_record_id=finding.vulnerability.cve_id,
-            source_url=cve_data.get("source_url"),
-            source_version=cve_data.get("source_version"),
+    if not cve_id:
+        errors.append(
+            AstraError(
+                code=AstraErrorCode.MISSING_DATA,
+                message="CVE ID is unavailable; vulnerability intelligence was skipped.",
+                source="enrichment",
+                details={"finding_id": finding.finding_id},
+            )
         )
+        return finding, errors
 
-    # -------------------------
-    # EPSS intelligence
-    # -------------------------
+    # =========================
+    # NVD / CVE
+    # =========================
+    try:
+        cve_data = await get_cve(cve_id)
 
-    if epss_data.get("epss_score") is not None:
-        finding.threat.epss_score = epss_data["epss_score"]
+        cve_fields: list[str] = []
 
-        _add_provenance(
-            finding,
-            source="EPSS",
-            fields=["epss_score"],
-            source_record_id=finding.vulnerability.cve_id,
-            source_url=epss_data.get("source_url"),
-            source_version=epss_data.get("source_version"),
-            metadata={
-                "percentile": epss_data.get("percentile"),
-                "date": epss_data.get("date"),
-            },
-        )
+        if cve_data.get("cwe_ids"):
+            finding.vulnerability.cwe_id = cve_data["cwe_ids"][0]
+            cve_fields.append("cwe_id")
 
-    # -------------------------
-    # CISA KEV intelligence
-    # -------------------------
+        if cve_data.get("cvss_score") is not None:
+            finding.vulnerability.cvss_score = cve_data["cvss_score"]
+            cve_fields.append("cvss_score")
 
-    if "kev_listed" in kev_data:
-        finding.threat.kev_listed = kev_data["kev_listed"]
+        if cve_data.get("cvss_vector"):
+            finding.vulnerability.cvss_vector = cve_data["cvss_vector"]
+            cve_fields.append("cvss_vector")
 
-        _add_provenance(
-            finding,
-            source="CISA_KEV",
-            fields=["kev_listed"],
-            source_record_id=finding.vulnerability.cve_id,
-            source_url=kev_data.get("source_url"),
-            source_version=kev_data.get("source_version"),
-        )
+        if cve_fields:
+            _add_provenance(
+                finding,
+                source="NVD",
+                fields=cve_fields,
+                source_record_id=finding.vulnerability.cve_id,
+                source_url=cve_data.get("source_url"),
+                source_version=cve_data.get("last_modified"),
+            )
 
-    return finding
+    except AstraError as error:
+        errors.append(error)
+
+    # =========================
+    # EPSS
+    # =========================
+    try:
+        epss_data = await get_epss(cve_id)
+
+        if epss_data.get("epss_score") is not None:
+            finding.threat.epss_score = epss_data["epss_score"]
+
+            _add_provenance(
+                finding,
+                source="EPSS",
+                fields=["epss_score"],
+                source_record_id=cve_id,
+                source_url=epss_data.get("source_url"),
+                source_version=epss_data.get("date"),
+                metadata={
+                    "percentile": epss_data.get("percentile"),
+                    "date": epss_data.get("date"),
+                },
+            )
+
+    except AstraError as error:
+        errors.append(error)
+
+    # =========================
+    # CISA KEV
+    # =========================
+    try:
+        kev_data = await get_kev(cve_id)
+
+        if "kev_listed" in kev_data:
+            finding.threat.kev_listed = kev_data["kev_listed"]
+
+            _add_provenance(
+                finding,
+                source="CISA_KEV",
+                fields=["kev_listed"],
+                source_record_id=cve_id,
+                source_url=kev_data.get("source_url"),
+            )
+
+    except AstraError as error:
+        errors.append(error)
+
+    return finding, errors

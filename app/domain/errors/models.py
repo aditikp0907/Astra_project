@@ -1,8 +1,6 @@
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 
 class AstraErrorCode(str, Enum):
     INVALID_INPUT = "invalid_input"
@@ -20,9 +18,43 @@ class AstraErrorCode(str, Enum):
     INTERNAL_ERROR = "internal_error"
 
 
-class AstraError(BaseModel):
-    code: AstraErrorCode
-    message: str
-    source: str | None = None
-    details: dict[str, Any] = Field(default_factory=dict)
-    retryable: bool = False
+class AstraError(Exception):
+    """
+    Structured ASTRA application exception.
+
+    It behaves as a normal Python exception while retaining
+    structured fields for API responses, logging, and testing.
+    """
+
+    def __init__(
+        self,
+        *,
+        code: AstraErrorCode,
+        message: str,
+        source: str | None = None,
+        details: dict[str, Any] | None = None,
+        retryable: bool = False,
+    ) -> None:
+        super().__init__(message)
+
+        self.code = code
+        self.message = message
+        self.source = source
+        self.details = details or {}
+        self.retryable = retryable
+
+    def __str__(self) -> str:
+        return self.message
+
+    def model_dump(self) -> dict[str, Any]:
+        """
+        Pydantic-like serialization helper so the rest of ASTRA
+        can serialize structured errors consistently.
+        """
+        return {
+            "code": self.code.value,
+            "message": self.message,
+            "source": self.source,
+            "details": self.details,
+            "retryable": self.retryable,
+        }
