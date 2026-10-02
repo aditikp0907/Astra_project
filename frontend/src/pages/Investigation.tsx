@@ -99,13 +99,10 @@ export default function Investigation({
 
           <div className="rounded-xl border border-cyan-400/10 bg-cyan-400/[0.025] px-5 py-4">
             <div className="text-[8px] uppercase tracking-[0.18em] text-cyan-400/50">
-              ASTRA decision
+              ASTRA score
             </div>
             <div className="mt-1 text-2xl font-semibold text-white">
               {finding.astra_score}
-              <span className="ml-1 text-xs font-normal text-slate-600">
-                / 100
-              </span>
             </div>
             <div className="mt-1 text-[9px] text-slate-600">
               {finding.confidence}% confidence
@@ -183,8 +180,8 @@ export default function Investigation({
                   value={finding.data_sensitivity}
                 />
                 <Signal
-                  label="Threat intelligence"
-                  value={finding.cti_available ? "Available" : "Unavailable"}
+                  label="CTI availability"
+                  value={finding.cti_available ? "Available" : "No signal"}
                   active={finding.cti_available}
                 />
               </div>

@@ -23,6 +23,17 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
 
   async function handleAssess() {
     setError("")
+
+    if (!cveId.trim()) {
+      setError("CVE ID is required.")
+      return
+    }
+
+    if (!assetName.trim()) {
+      setError("Asset name is required.")
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -32,41 +43,117 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          cve_id: cveId || null,
-          cwe_id: null,
-          cvss_score: null,
-          cvss_vector: null,
-          epss_score: null,
-          kev_listed: false,
-          cti_available: false,
-          asset_name: assetName,
-          asset_ip: assetIp || null,
-          internet_facing: internetFacing,
-          asset_criticality: assetCriticality,
-          data_sensitivity: dataSensitivity,
-          confidentiality_impact: confidentiality,
-          integrity_impact: integrity,
-          availability_impact: availability,
+          finding_id: `ASTRA-INTAKE-${Date.now()}`,
+          title: `Assessment for ${cveId.trim()}`,
+          description:
+            "Finding submitted through the ASTRA analyst intake.",
+
+          vulnerability: {
+            cve_id: cveId.trim() || null,
+            cwe_id: null,
+            cvss_score: null,
+            cvss_vector: null,
+          },
+
+          asset: {
+            asset_id: null,
+            asset_name: assetName.trim() || null,
+            asset_ip: assetIp.trim() || null,
+            hostname: assetIp.trim() || null,
+            port: null,
+            protocol: null,
+            criticality: assetCriticality,
+            internet_facing: internetFacing,
+            data_sensitivity: dataSensitivity,
+          },
+
+          threat: {
+            epss_score: null,
+            kev_listed: false,
+            cti_available: false,
+          },
+
+          impact: {
+            confidentiality,
+            integrity,
+            availability,
+          },
+
+          source_name: "ASTRA Analyst Intake",
+          source_document: null,
+
+          raw_fields: {
+            submitted_via: "web_intake",
+          },
+
+          extraction_confidence: 1.0,
+          requires_review: true,
         }),
       })
 
-      const data = await response.json()
+      const data = await response.json().catch(() => null)
 
       if (!response.ok) {
-        throw new Error(data.detail || `Assessment failed: ${response.status}`)
+        const detail =
+          typeof data?.detail === "string"
+            ? data.detail
+            : data?.detail?.message
+              ? data.detail.message
+              : `Assessment failed: ${response.status}`
+
+        throw new Error(detail)
       }
 
+      if (!data?.finding || !data?.assessment) {
+        throw new Error(
+          "ASTRA returned an incomplete assessment response."
+        )
+      }
+
+      const finding = data.finding
+      const assessment = data.assessment
+
       const assessedFinding: Finding = {
-        ...data.finding,
-        priority: data.assessment.priority,
-        astra_score: data.assessment.astra_score,
-        confidence: data.assessment.confidence,
-        reasons: data.assessment.reasons,
+        finding_id: finding.finding_id,
+        title: finding.title ?? null,
+        description: finding.description ?? null,
+
+        cve_id: finding.vulnerability?.cve_id ?? null,
+        cwe_id: finding.vulnerability?.cwe_id ?? null,
+        cvss_score: finding.vulnerability?.cvss_score ?? null,
+
+        epss_score: finding.threat?.epss_score ?? null,
+        kev_listed: finding.threat?.kev_listed ?? false,
+        cti_available: finding.threat?.cti_available ?? false,
+
+        asset_name:
+          finding.asset?.asset_name ?? assetName.trim(),
+
+        asset_ip:
+          finding.asset?.asset_ip ?? (assetIp.trim() || null),
+
+        internet_facing:
+          finding.asset?.internet_facing ?? internetFacing,
+
+        asset_criticality:
+          finding.asset?.criticality ?? assetCriticality,
+
+        data_sensitivity:
+          finding.asset?.data_sensitivity ?? dataSensitivity,
+
+        priority: assessment.priority ?? "LOW",
+        astra_score: assessment.astra_score ?? 0,
+        confidence: assessment.confidence ?? 0,
+        reasons: assessment.reasons ?? [],
       }
 
       onInvestigate(assessedFinding)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to assess finding.")
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to assess finding. Check that the ASTRA backend is running."
+      )
     } finally {
       setLoading(false)
     }
