@@ -47,6 +47,7 @@ class FindingRepository:
                     astra_priority,
                     astra_score,
                     confidence,
+                    assessment_reasons,
                     review_status,
                     analyst_decision,
                     analyst_notes,
@@ -85,6 +86,7 @@ class FindingRepository:
                     :astra_priority,
                     :astra_score,
                     :confidence,
+                    :assessment_reasons,
                     :review_status,
                     :analyst_decision,
                     :analyst_notes,
@@ -140,6 +142,7 @@ class FindingRepository:
                     ),
                     "astra_score": finding.assessment.astra_score,
                     "confidence": finding.assessment.confidence,
+                    "assessment_reasons": json.dumps(finding.assessment.reasons),
 
                     "review_status": finding.analyst_review.status.value,
                     "analyst_decision": (
@@ -310,7 +313,7 @@ class FindingRepository:
                 ),
                 astra_score=row["astra_score"],
                 confidence=row["confidence"],
-                reasons=[],
+                reasons=json.loads(row["assessment_reasons"]),
             ),
 
             analyst_review=AnalystReview(

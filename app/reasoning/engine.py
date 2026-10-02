@@ -1,31 +1,36 @@
-from app.models.vulnerability import Vulnerability
+from app.domain.models.canonical_finding import (
+    AssessmentContext,
+    CanonicalFinding,
+)
 
 
-def calculate_priority(finding: Vulnerability) -> dict:
+def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
     """
     ASTRA transparent rule-based prioritisation engine.
 
-    CVSS is treated as technical severity.
-    ASTRA priority is determined using threat and environmental context.
+    CVSS remains technical severity.
+    ASTRA score is a separate contextual prioritisation score.
 
     Unknown values contribute no score.
-    Unknown values also reduce confidence.
+    Unknown values reduce confidence.
     """
 
     score = 0
-    reasons = []
+    reasons: list[str] = []
 
     # -----------------------------
     # 1. Technical Severity
     # -----------------------------
-    if finding.cvss_score is not None:
-        if finding.cvss_score >= 9.0:
+    cvss = finding.vulnerability.cvss_score
+
+    if cvss is not None:
+        if cvss >= 9.0:
             score += 30
             reasons.append("Critical technical severity (CVSS >= 9.0)")
-        elif finding.cvss_score >= 7.0:
+        elif cvss >= 7.0:
             score += 20
             reasons.append("High technical severity (CVSS >= 7.0)")
-        elif finding.cvss_score >= 4.0:
+        elif cvss >= 4.0:
             score += 10
             reasons.append("Medium technical severity")
         else:
@@ -35,21 +40,23 @@ def calculate_priority(finding: Vulnerability) -> dict:
     # -----------------------------
     # 2. Exploitation Likelihood
     # -----------------------------
-    if finding.epss_score is not None:
-        if finding.epss_score >= 0.7:
+    epss = finding.threat.epss_score
+
+    if epss is not None:
+        if epss >= 0.7:
             score += 25
             reasons.append("High exploitation likelihood (EPSS >= 0.70)")
-        elif finding.epss_score >= 0.3:
+        elif epss >= 0.3:
             score += 15
             reasons.append("Elevated exploitation likelihood")
-        elif finding.epss_score >= 0.1:
+        elif epss >= 0.1:
             score += 8
             reasons.append("Some exploitation likelihood detected")
 
     # -----------------------------
     # 3. Known Exploited Vulnerability
     # -----------------------------
-    if finding.kev_listed is True:
+    if finding.threat.kev_listed is True:
         score += 25
         reasons.append(
             "CVE is listed in the Known Exploited Vulnerabilities catalog"
@@ -58,14 +65,14 @@ def calculate_priority(finding: Vulnerability) -> dict:
     # -----------------------------
     # 4. Threat Intelligence
     # -----------------------------
-    if finding.cti_available is True:
+    if finding.threat.cti_available is True:
         score += 10
         reasons.append("Relevant cyber threat intelligence is available")
 
     # -----------------------------
     # 5. Internet Exposure
     # -----------------------------
-    if finding.internet_facing is True:
+    if finding.asset.internet_facing is True:
         score += 15
         reasons.append("Asset is internet-facing")
 
@@ -78,12 +85,14 @@ def calculate_priority(finding: Vulnerability) -> dict:
         "high": 20,
     }
 
-    if finding.asset_criticality is not None:
-        score += criticality_points[finding.asset_criticality]
+    criticality = finding.asset.criticality
 
-        if finding.asset_criticality == "high":
+    if criticality is not None:
+        score += criticality_points.get(criticality, 0)
+
+        if criticality == "high":
             reasons.append("Asset has high business/security criticality")
-        elif finding.asset_criticality == "medium":
+        elif criticality == "medium":
             reasons.append("Asset has medium criticality")
 
     # -----------------------------
@@ -95,14 +104,16 @@ def calculate_priority(finding: Vulnerability) -> dict:
         "high": 15,
     }
 
-    if finding.data_sensitivity is not None:
-        score += sensitivity_points[finding.data_sensitivity]
+    sensitivity = finding.asset.data_sensitivity
 
-        if finding.data_sensitivity == "high":
+    if sensitivity is not None:
+        score += sensitivity_points.get(sensitivity, 0)
+
+        if sensitivity == "high":
             reasons.append("Asset contains highly sensitive data")
 
     # -----------------------------
-    # 8. Impact
+    # 8. CIA Impact
     # -----------------------------
     impacts = {
         "low": 2,
@@ -111,16 +122,23 @@ def calculate_priority(finding: Vulnerability) -> dict:
     }
 
     impact_fields = [
-        ("confidentiality_impact", "Compromise could expose sensitive information"),
-        ("integrity_impact", "Compromise could allow important records to be modified"),
-        ("availability_impact", "Compromise could significantly disrupt the service"),
+        (
+            finding.impact.confidentiality,
+            "Compromise could expose sensitive information",
+        ),
+        (
+            finding.impact.integrity,
+            "Compromise could allow important records to be modified",
+        ),
+        (
+            finding.impact.availability,
+            "Compromise could significantly disrupt the service",
+        ),
     ]
 
-    for field_name, reason in impact_fields:
-        impact = getattr(finding, field_name)
-
+    for impact, reason in impact_fields:
         if impact is not None:
-            score += impacts[impact]
+            score += impacts.get(impact, 0)
 
             if impact == "high":
                 reasons.append(reason)
@@ -139,13 +157,13 @@ def calculate_priority(finding: Vulnerability) -> dict:
     # Confidence
     # -----------------------------
     signal_values = [
-        finding.cvss_score,
-        finding.epss_score,
-        finding.cve_id,
-        finding.cwe_id,
-        finding.cti_available,
-        finding.asset_name,
-        finding.asset_criticality,
+        finding.vulnerability.cvss_score,
+        finding.threat.epss_score,
+        finding.vulnerability.cve_id,
+        finding.vulnerability.cwe_id,
+        finding.threat.cti_available,
+        finding.asset.asset_name,
+        finding.asset.criticality,
     ]
 
     available_signals = sum(
@@ -154,13 +172,14 @@ def calculate_priority(finding: Vulnerability) -> dict:
     )
 
     total_signals = len(signal_values)
+
     confidence = round(
         (available_signals / total_signals) * 100
     )
 
-    return {
-        "priority": priority,
-        "score": score,
-        "confidence": confidence,
-        "reasons": reasons,
-    }
+    return AssessmentContext(
+        priority=priority,
+        astra_score=score,
+        confidence=confidence,
+        reasons=reasons,
+    )

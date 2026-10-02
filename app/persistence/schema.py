@@ -38,6 +38,7 @@ def initialize_database() -> None:
                 astra_priority TEXT,
                 astra_score INTEGER,
                 confidence INTEGER,
+                assessment_reasons TEXT NOT NULL DEFAULT '[]',
 
                 review_status TEXT NOT NULL DEFAULT 'pending',
                 analyst_decision TEXT,
