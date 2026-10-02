@@ -9,6 +9,7 @@ from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
 from app.persistence.repository import FindingRepository
+from app.domain.models.enums import AnalystDecision
 
 
 app = FastAPI(
@@ -71,6 +72,11 @@ def serialize_finding(finding: CanonicalFinding) -> dict:
 # ==========================================
 # ROOT
 # ==========================================
+
+
+class ReviewRequest(BaseModel):
+    decision: AnalystDecision
+    notes: str | None = None
 
 @app.get("/")
 def root():
@@ -138,6 +144,35 @@ async def assess_finding(request: AssessmentRequest):
 # ==========================================
 # GET SAVED FINDING
 # ==========================================
+
+
+
+@app.post("/api/findings/{finding_id}/review")
+def review_finding(
+    finding_id: str,
+    request: ReviewRequest,
+):
+    repository = FindingRepository()
+
+    finding = repository.update_review(
+        finding_id=finding_id,
+        decision=request.decision,
+        notes=request.notes,
+    )
+
+    if finding is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "not_found",
+                "message": f"Finding '{finding_id}' was not found.",
+            },
+        )
+
+    return {
+        "finding": serialize_finding(finding),
+        "message": "Analyst review saved successfully.",
+    }
 
 @app.get("/api/findings")
 def list_findings():

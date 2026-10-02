@@ -214,6 +214,43 @@ class FindingRepository:
                     },
                 )
 
+    def update_review(
+        self,
+        finding_id: str,
+        decision: AnalystDecision,
+        notes: str | None = None,
+    ) -> CanonicalFinding | None:
+        from datetime import datetime, timezone
+
+        reviewed_at = datetime.now(timezone.utc).isoformat()
+
+        with get_connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE findings
+                SET
+                    review_status = ?,
+                    analyst_decision = ?,
+                    analyst_notes = ?,
+                    reviewed_at = ?,
+                    updated_at = ?
+                WHERE finding_id = ?
+                """,
+                (
+                    ReviewStatus.REVIEWED.value,
+                    decision.value,
+                    notes,
+                    reviewed_at,
+                    reviewed_at,
+                    finding_id,
+                ),
+            )
+
+            if cursor.rowcount == 0:
+                return None
+
+        return self.get_canonical(finding_id)
+
     def get(self, finding_id: str) -> dict | None:
         with get_connection() as connection:
 
