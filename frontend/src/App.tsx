@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -124,7 +124,12 @@ function Dashboard({
   const highCount = findings.filter((f) => f.priority === "HIGH").length;
   const mediumCount = findings.filter((f) => f.priority === "MEDIUM").length;
   const lowCount = findings.filter((f) => f.priority === "LOW").length;
-  const kevCount = findings.filter((f) => f.kev_listed).length;
+  const threatSignalCount = findings.filter(
+    (f) =>
+      f.epss_score !== null ||
+      f.kev_listed ||
+      f.cti_available,
+  ).length;
   const internetFacing = findings.filter((f) => f.internet_facing).length;
 
   const averageScore = findings.length
@@ -233,7 +238,7 @@ function Dashboard({
 
           <StatCard
             label="Threat signals"
-            value={kevCount}
+            value={threatSignalCount}
             detail={`${internetFacing} internet-facing findings`}
             icon={<Zap size={16} />}
             accent="red"
@@ -718,3 +723,4 @@ function App() {
 }
 
 export default App;
+

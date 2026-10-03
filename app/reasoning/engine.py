@@ -1,4 +1,4 @@
-from app.domain.models.canonical_finding import (
+﻿from app.domain.models.canonical_finding import (
     AssessmentContext,
     CanonicalFinding,
 )
@@ -144,6 +144,13 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
                 reasons.append(reason)
 
     # -----------------------------
+    # ASTRA Score Normalization
+    # -----------------------------
+    # Rule contributions may sum above 100.
+    # ASTRA exposes a bounded 0-100 contextual score.
+    score = min(score, 100)
+
+    # -----------------------------
     # ASTRA Priority
     # -----------------------------
     if score >= 80:
@@ -183,3 +190,4 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
         confidence=confidence,
         reasons=reasons,
     )
+
