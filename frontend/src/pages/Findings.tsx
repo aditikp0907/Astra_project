@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ChevronRight,
@@ -59,6 +59,53 @@ function SignalBadge({
   );
 }
 
+
+function ReviewBadge({
+  status,
+  decision,
+}: {
+  status: Finding["review_status"];
+  decision: Finding["analyst_decision"];
+}) {
+  if (status !== "reviewed") {
+    return (
+      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+        Pending
+      </span>
+    );
+  }
+
+  const styles = {
+    accept:
+      "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-300",
+    modify:
+      "border-amber-400/20 bg-amber-400/[0.06] text-amber-300",
+    reject:
+      "border-red-400/20 bg-red-400/[0.06] text-red-300",
+  };
+
+  const labels = {
+    accept: "Accepted",
+    modify: "Modified",
+    reject: "Rejected",
+  };
+
+  if (!decision) {
+    return (
+      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+        Reviewed
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`inline-flex rounded-md border px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] ${styles[decision]}`}
+    >
+      {labels[decision]}
+    </span>
+  );
+}
 function ScoreBar({ score }: { score: number }) {
   const width = Math.min(Math.max(score, 0), 100);
 
@@ -306,6 +353,7 @@ export default function Findings({
                     "Threat",
                     "ASTRA",
                     "Priority",
+                    "Review",
                     "",
                   ].map((heading) => (
                     <th
@@ -395,6 +443,13 @@ export default function Findings({
 
                     <td className="px-5 py-4">
                       <PriorityBadge priority={finding.priority} />
+                    </td>
+
+                                        <td className="px-5 py-4">
+                      <ReviewBadge
+                        status={finding.review_status}
+                        decision={finding.analyst_decision}
+                      />
                     </td>
 
                     <td className="px-5 py-4 text-right">
@@ -502,3 +557,5 @@ export default function Findings({
     </main>
   );
 }
+
+
