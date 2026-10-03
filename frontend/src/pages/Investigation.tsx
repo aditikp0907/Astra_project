@@ -1,19 +1,19 @@
-import {
+﻿import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   CircleDot,
   Clock3,
   FileText,
-  Globe2,
   LockKeyhole,
-  Network,
   Shield,
   Target,
   TrendingUp,
   XCircle,
   Zap,
 } from "lucide-react";
+import { useState } from "react";
+import { reviewFinding } from "../api/findings";
 import type { Finding } from "../api/findings";
 
 interface InvestigationProps {
@@ -36,7 +36,7 @@ function Signal({
         {label}
       </div>
       <div
-        className={`mt-2 text-sm font-semibold ${
+        className={`mt-2 text-sm font-medium ${
           active ? "text-slate-200" : "text-slate-600"
         }`}
       >
@@ -48,14 +48,14 @@ function Signal({
 
 function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
   const styles = {
-    HIGH: "border-red-400/20 bg-red-400/[0.06] text-red-300",
-    MEDIUM: "border-amber-400/20 bg-amber-400/[0.06] text-amber-300",
-    LOW: "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-300",
+    HIGH: "border-red-500/30 bg-red-500/10 text-red-400",
+    MEDIUM: "border-amber-500/30 bg-amber-500/10 text-amber-400",
+    LOW: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
   };
 
   return (
     <span
-      className={`rounded-md border px-2.5 py-1 text-[9px] font-bold tracking-wider ${styles[priority]}`}
+      className={`rounded-md border px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] ${styles[priority]}`}
     >
       {priority}
     </span>
@@ -66,145 +66,144 @@ export default function Investigation({
   finding,
   onBack,
 }: InvestigationProps) {
+  const [reviewStatus, setReviewStatus] = useState(finding.review_status);
+  const [reviewDecision, setReviewDecision] = useState(
+    finding.analyst_decision,
+  );
+  const [reviewNotes, setReviewNotes] = useState(
+    finding.analyst_notes ?? "",
+  );
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const saveReview = async (
+    decision: "accept" | "modify" | "reject",
+    notes?: string,
+  ) => {
+    if (!finding.finding_id) {
+      setError("Finding ID is missing. Review cannot be saved.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const updated = await reviewFinding(
+        finding.finding_id,
+        decision,
+        notes,
+      );
+
+      setReviewStatus(updated.review_status);
+      setReviewDecision(updated.analyst_decision);
+      setReviewNotes(updated.analyst_notes ?? "");
+      setOverrideOpen(false);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to save analyst review.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <main className="min-h-full bg-[#070b11] text-slate-200">
-      <div className="mx-auto max-w-[1500px] px-6 py-7 lg:px-8">
+    <div className="min-h-screen bg-[#060b12] text-slate-200">
+      <div className="mx-auto max-w-7xl px-6 py-6">
         <button
           onClick={onBack}
-          className="mb-6 flex items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-slate-600 transition hover:text-cyan-300"
+          className="mb-6 flex items-center gap-2 text-xs text-slate-500 transition hover:text-slate-200"
         >
           <ArrowLeft size={14} />
           Back to findings
         </button>
 
-        <header className="flex flex-col justify-between gap-5 border-b border-slate-800 pb-7 lg:flex-row lg:items-end">
+        <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <div>
-            <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
-              <Target size={13} />
-              Finding investigation
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-3xl font-semibold tracking-tight text-white">
-                {finding.cve_id ?? finding.title ?? "Unidentified finding"}
-              </h1>
-
+            <div className="mb-2 flex items-center gap-2">
+              <span className="text-[9px] uppercase tracking-[0.18em] text-cyan-400/70">
+                Investigation
+              </span>
               <PriorityBadge priority={finding.priority} />
             </div>
 
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-              {finding.title ?? "Vulnerability finding requiring analyst review."}
+            <h1 className="text-xl font-semibold text-slate-100">
+              {finding.title || "Untitled finding"}
+            </h1>
+
+            <p className="mt-2 max-w-3xl text-xs leading-5 text-slate-500">
+              {finding.description ||
+                "No vulnerability description is available."}
             </p>
           </div>
 
-          <div className="rounded-xl border border-cyan-400/10 bg-cyan-400/[0.025] px-5 py-4">
-            <div className="text-[8px] uppercase tracking-[0.18em] text-cyan-400/50">
-              ASTRA score
+          <div className="flex items-center gap-3 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
+            <div>
+              <div className="text-[8px] uppercase tracking-[0.16em] text-slate-600">
+                ASTRA score
+              </div>
+              <div className="mt-1 text-xl font-semibold text-cyan-400">
+                {finding.astra_score}
+              </div>
             </div>
-            <div className="mt-1 text-2xl font-semibold text-white">
-              {finding.astra_score}
-            </div>
-            <div className="mt-1 text-[9px] text-slate-600">
-              {finding.confidence}% confidence
+
+            <div className="h-8 w-px bg-slate-800" />
+
+            <div>
+              <div className="text-[8px] uppercase tracking-[0.16em] text-slate-600">
+                Confidence
+              </div>
+              <div className="mt-1 text-xl font-semibold text-slate-200">
+                {finding.confidence}%
+              </div>
             </div>
           </div>
-        </header>
+        </div>
 
-        <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_380px]">
+        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <div className="space-y-5">
             <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-5 py-4">
                 <div className="flex items-center gap-2">
-                  <Shield size={15} className="text-cyan-400/60" />
+                  <Shield size={15} className="text-cyan-400/70" />
                   <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
-                    Vulnerability intelligence
+                    Vulnerability signals
                   </h2>
                 </div>
               </div>
 
-              <div className="grid gap-px bg-slate-800 sm:grid-cols-2 lg:grid-cols-4">
-                <Signal label="CVE" value={finding.cve_id ?? "Unknown"} />
-                <Signal label="CWE" value={finding.cwe_id ?? "Unknown"} />
+              <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                <Signal
+                  label="CVE"
+                  value={finding.cve_id || "Not available"}
+                  active={Boolean(finding.cve_id)}
+                />
+                <Signal
+                  label="CWE"
+                  value={finding.cwe_id || "Not available"}
+                  active={Boolean(finding.cwe_id)}
+                />
                 <Signal
                   label="CVSS"
                   value={
-                    finding.cvss_score === null
-                      ? "Unknown"
-                      : String(finding.cvss_score)
+                    finding.cvss_score !== null
+                      ? finding.cvss_score.toFixed(1)
+                      : "Not available"
                   }
+                  active={finding.cvss_score !== null}
                 />
                 <Signal
                   label="EPSS"
                   value={
-                    finding.epss_score === null
-                      ? "Unknown"
-                      : `${(finding.epss_score * 100).toFixed(1)}%`
+                    finding.epss_score !== null
+                      ? finding.epss_score.toFixed(4)
+                      : "Not available"
                   }
-                />
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
-              <div className="border-b border-slate-800 px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <Network size={15} className="text-cyan-400/60" />
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
-                    Environment & exposure
-                  </h2>
-                </div>
-              </div>
-
-              <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
-                <Signal
-                  label="Asset"
-                  value={finding.asset_name}
-                />
-                <Signal
-                  label="IP address"
-                  value={finding.asset_ip ?? "Unknown"}
-                />
-                <Signal
-                  label="Internet facing"
-                  value={finding.internet_facing ? "Yes" : "No"}
-                  active={finding.internet_facing}
-                />
-                <Signal
-                  label="Criticality"
-                  value={finding.asset_criticality}
-                />
-              </div>
-
-              <div className="grid gap-3 border-t border-slate-800 p-5 sm:grid-cols-2">
-                <Signal
-                  label="Data sensitivity"
-                  value={finding.data_sensitivity}
-                />
-                <Signal
-                  label="CTI availability"
-                  value={finding.cti_available ? "Available" : "No signal"}
-                  active={finding.cti_available}
-                />
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
-              <div className="border-b border-slate-800 px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <Zap size={15} className="text-cyan-400/60" />
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
-                    Threat signals
-                  </h2>
-                </div>
-              </div>
-
-              <div className="grid gap-3 p-5 sm:grid-cols-3">
-                <Signal
-                  label="EPSS"
-                  value={
-                    finding.epss_score === null
-                      ? "Unknown"
-                      : `${(finding.epss_score * 100).toFixed(2)}%`
-                  }
+                  active={finding.epss_score !== null}
                 />
                 <Signal
                   label="CISA KEV"
@@ -213,7 +212,11 @@ export default function Investigation({
                 />
                 <Signal
                   label="CTI"
-                  value={finding.cti_available ? "Signal available" : "No signal"}
+                  value={
+                    finding.cti_available
+                      ? "Available"
+                      : "Not available"
+                  }
                   active={finding.cti_available}
                 />
               </div>
@@ -222,7 +225,40 @@ export default function Investigation({
             <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-5 py-4">
                 <div className="flex items-center gap-2">
-                  <FileText size={15} className="text-cyan-400/60" />
+                  <Target size={15} className="text-cyan-400/70" />
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
+                    Asset context
+                  </h2>
+                </div>
+              </div>
+
+              <div className="grid gap-3 p-5 sm:grid-cols-2">
+                <Signal label="Asset" value={finding.asset_name} />
+                <Signal
+                  label="IP address"
+                  value={finding.asset_ip || "Not available"}
+                  active={Boolean(finding.asset_ip)}
+                />
+                <Signal
+                  label="Criticality"
+                  value={finding.asset_criticality}
+                />
+                <Signal
+                  label="Data sensitivity"
+                  value={finding.data_sensitivity}
+                />
+                <Signal
+                  label="Internet facing"
+                  value={finding.internet_facing ? "Yes" : "No"}
+                  active={finding.internet_facing}
+                />
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+              <div className="border-b border-slate-800 px-5 py-4">
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={15} className="text-cyan-400/70" />
                   <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
                     ASTRA reasoning
                   </h2>
@@ -230,83 +266,33 @@ export default function Investigation({
               </div>
 
               <div className="p-5">
-                {finding.reasons.length > 0 ? (
-                  <div className="space-y-2">
-                    {finding.reasons.map((reason, index) => (
+                <div className="space-y-2">
+                  {finding.reasons.length > 0 ? (
+                    finding.reasons.map((reason, index) => (
                       <div
                         key={`${reason}-${index}`}
                         className="flex items-start gap-3 rounded-lg border border-slate-800 bg-[#080e17] p-3"
                       >
                         <CircleDot
                           size={13}
-                          className="mt-0.5 shrink-0 text-cyan-400/50"
+                          className="mt-0.5 shrink-0 text-cyan-400/60"
                         />
                         <span className="text-xs leading-5 text-slate-400">
                           {reason}
                         </span>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3 text-xs text-slate-600">
-                    <AlertTriangle size={14} />
-                    No reasoning factors were recorded.
-                  </div>
-                )}
+                    ))
+                  ) : (
+                    <div className="text-xs text-slate-600">
+                      No reasoning signals recorded.
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
           </div>
 
-          <aside className="space-y-5">
-            <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
-              <div className="border-b border-slate-800 px-5 py-4">
-                <div className="flex items-center gap-2">
-                  <TrendingUp size={15} className="text-cyan-400/60" />
-                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
-                    Assessment
-                  </h2>
-                </div>
-              </div>
-
-              <div className="p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
-                    Priority
-                  </span>
-                  <PriorityBadge priority={finding.priority} />
-                </div>
-
-                <div className="mt-5">
-                  <div className="flex items-end justify-between">
-                    <span className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
-                      ASTRA score
-                    </span>
-                    <span className="text-xl font-semibold text-cyan-300">
-                      {finding.astra_score}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-cyan-400/70"
-                      style={{
-                        width: `${Math.min(100, Math.max(0, finding.astra_score))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-4">
-                  <span className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
-                    Confidence
-                  </span>
-                  <span className="text-xs font-semibold text-slate-300">
-                    {finding.confidence}%
-                  </span>
-                </div>
-              </div>
-            </section>
-
+          <div className="space-y-5">
             <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-5 py-4">
                 <div className="flex items-center gap-2">
@@ -322,22 +308,115 @@ export default function Investigation({
                   <div className="text-[8px] uppercase tracking-[0.16em] text-slate-600">
                     Current state
                   </div>
-                  <div className="mt-2 text-xs text-slate-400">
-                    Awaiting analyst decision
+
+                  {reviewStatus === "reviewed" ? (
+                    <>
+                      <div className="mt-2 flex items-center gap-2 text-xs text-emerald-400">
+                        <CheckCircle2 size={13} />
+                        Review saved
+                      </div>
+
+                      <div className="mt-2 text-[10px] uppercase tracking-[0.12em] text-slate-500">
+                        Decision:{" "}
+                        <span className="text-slate-300">
+                          {reviewDecision}
+                        </span>
+                      </div>
+
+                      {reviewNotes && (
+                        <div className="mt-3 border-t border-slate-800 pt-3 text-xs leading-5 text-slate-500">
+                          {reviewNotes}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="mt-2 text-xs text-slate-400">
+                      Awaiting analyst decision
+                    </div>
+                  )}
+                </div>
+
+                {error && (
+                  <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs leading-5 text-red-400">
+                    <AlertTriangle
+                      size={13}
+                      className="mt-0.5 shrink-0"
+                    />
+                    {error}
                   </div>
-                </div>
+                )}
 
-                <div className="space-y-2">
-                  <button className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400/15 bg-emerald-400/[0.04] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300 transition hover:bg-emerald-400/[0.08]">
-                    <CheckCircle2 size={13} />
-                    Accept assessment
-                  </button>
+                {!overrideOpen ? (
+                  <div className="space-y-2">
+                    <button
+                      disabled={loading}
+                      onClick={() => saveReview("accept")}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CheckCircle2 size={13} />
+                      {loading ? "Saving..." : "Accept assessment"}
+                    </button>
 
-                  <button className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-400/15 bg-red-400/[0.03] px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-red-300 transition hover:bg-red-400/[0.07]">
-                    <XCircle size={13} />
-                    Override assessment
-                  </button>
-                </div>
+                    <button
+                      disabled={loading}
+                      onClick={() => setOverrideOpen(true)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs font-medium text-amber-400 transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <FileText size={13} />
+                      Override assessment
+                    </button>
+
+                    <button
+                      disabled={loading}
+                      onClick={() => saveReview("reject")}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-xs font-medium text-red-400 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <XCircle size={13} />
+                      Reject assessment
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div>
+                      <label className="text-[8px] uppercase tracking-[0.16em] text-slate-600">
+                        Analyst override notes
+                      </label>
+
+                      <textarea
+                        value={reviewNotes}
+                        onChange={(event) =>
+                          setReviewNotes(event.target.value)
+                        }
+                        placeholder="Explain why the automated assessment is being modified..."
+                        rows={5}
+                        className="mt-2 w-full resize-none rounded-lg border border-slate-800 bg-[#080e17] px-3 py-3 text-xs leading-5 text-slate-300 outline-none transition placeholder:text-slate-700 focus:border-cyan-500/40"
+                      />
+                    </div>
+
+                    <button
+                      disabled={loading || !reviewNotes.trim()}
+                      onClick={() =>
+                        saveReview("modify", reviewNotes.trim())
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs font-medium text-amber-400 transition hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <CheckCircle2 size={13} />
+                      {loading ? "Saving..." : "Save override"}
+                    </button>
+
+                    <button
+                      disabled={loading}
+                      onClick={() => {
+                        setOverrideOpen(false);
+                        setReviewNotes(finding.analyst_notes ?? "");
+                        setError(null);
+                      }}
+                      className="w-full rounded-lg border border-slate-800 px-4 py-3 text-xs text-slate-500 transition hover:bg-slate-900 hover:text-slate-300 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
 
                 <div className="mt-4 flex items-start gap-2 text-[9px] leading-4 text-slate-700">
                   <LockKeyhole size={12} className="mt-0.5 shrink-0" />
@@ -347,24 +426,57 @@ export default function Investigation({
               </div>
             </section>
 
-            <section className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
-              <div className="flex items-start gap-3">
-                <Globe2 size={14} className="mt-0.5 text-slate-600" />
-                <div>
-                  <div className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                    Decision context
-                  </div>
-                  <p className="mt-2 text-[10px] leading-5 text-slate-700">
-                    ASTRA contextualises technical severity with threat,
-                    exposure and asset context. It does not modify the
-                    underlying CVSS score.
-                  </p>
+            <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+              <div className="border-b border-slate-800 px-5 py-4">
+                <div className="flex items-center gap-2">
+                  <Zap size={15} className="text-cyan-400/60" />
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
+                    Review metadata
+                  </h2>
                 </div>
               </div>
+
+              <div className="space-y-3 p-5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] uppercase tracking-[0.14em] text-slate-600">
+                    Finding ID
+                  </span>
+                  <span className="max-w-[170px] truncate text-[10px] text-slate-400">
+                    {finding.finding_id || "Unknown"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] uppercase tracking-[0.14em] text-slate-600">
+                    Review status
+                  </span>
+                  <span
+                    className={
+                      reviewStatus === "reviewed"
+                        ? "text-[10px] text-emerald-400"
+                        : "text-[10px] text-amber-400"
+                    }
+                  >
+                    {reviewStatus}
+                  </span>
+                </div>
+
+                {finding.reviewed_at && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] uppercase tracking-[0.14em] text-slate-600">
+                      Last reviewed
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      {new Date(finding.reviewed_at).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+              </div>
             </section>
-          </aside>
+          </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
+

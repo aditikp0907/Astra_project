@@ -108,6 +108,35 @@ export async function getFindings(): Promise<FindingsResponse> {
   }
 }
 
+export async function reviewFinding(
+  findingId: string,
+  decision: "accept" | "modify" | "reject",
+  notes?: string,
+): Promise<Finding> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/findings/${encodeURIComponent(findingId)}/review`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        decision,
+        notes: notes ?? null,
+      }),
+    },
+  )
 
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null)
 
+    throw new Error(
+      errorData?.detail?.message ??
+        `ASTRA review API error: ${response.status}`,
+    )
+  }
 
+  const data = await response.json()
+
+  return toFinding(data.finding)
+}
