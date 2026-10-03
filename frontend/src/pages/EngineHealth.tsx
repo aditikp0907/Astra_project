@@ -277,3 +277,4 @@ function ArchitectureRow({
     </div>
   );
 }
+

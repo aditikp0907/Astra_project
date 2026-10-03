@@ -25,8 +25,9 @@ import Findings from "./pages/Findings";
 import Investigation from "./pages/Investigation";
 import Assets from "./pages/Assets";
 import FindingIntake from "./pages/FindingIntake";
+import EngineHealth from "./pages/EngineHealth";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -621,7 +622,7 @@ function App() {
             <div className="space-y-1">
               <NavItem icon={<Users />} label="Decision Center" />
               <NavItem icon={<FileText />} label="Reports" />
-              <NavItem icon={<Settings />} label="Engine Health" />
+              <NavItem icon={<Settings />} label="Engine Health" active={page === "engine-health"} onClick={() => navigate("engine-health")} />
             </div>
           </div>
 
@@ -701,6 +702,8 @@ function App() {
                 }}
               />
             </main>
+          ) : page === "engine-health" ? (
+            <EngineHealth />
           ) : (
             <main className="flex-1 overflow-auto">
               {selectedFinding ? (
@@ -723,4 +726,6 @@ function App() {
 }
 
 export default App;
+
+
 
