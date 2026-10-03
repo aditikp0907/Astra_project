@@ -104,14 +104,14 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
         throw new Error(detail)
       }
 
-      if (!data?.finding || !data?.assessment) {
+      if (!data?.finding || !data?.finding?.assessment) {
         throw new Error(
           "ASTRA returned an incomplete assessment response."
         )
       }
 
       const finding = data.finding
-      const assessment = data.assessment
+      const assessment = data.finding.assessment
 
       const assessedFinding: Finding = {
         finding_id: finding.finding_id,
@@ -351,4 +351,6 @@ function Step({ number, text }: { number: string; text: string }) {
     </div>
   )
 }
+
+
 

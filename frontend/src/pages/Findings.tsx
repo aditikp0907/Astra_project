@@ -1,6 +1,5 @@
 ﻿import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
+import { ArrowUpRight, AlertTriangle,
   ChevronRight,
   Filter,
   Search,
@@ -8,8 +7,7 @@ import {
   SlidersHorizontal,
   Target,
   X,
-  Zap,
-} from "lucide-react";
+  Zap, } from "lucide-react";
 
 import type { Finding } from "../api/findings";
 
@@ -43,23 +41,21 @@ function SignalBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[8px] font-semibold uppercase tracking-wider ${
+      className={`inline-flex min-w-[46px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${
         active
           ? "border-cyan-400/15 bg-cyan-400/[0.05] text-cyan-300"
           : "border-slate-800 bg-[#080e17] text-slate-700"
       }`}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${
+        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
           active ? "bg-cyan-400" : "bg-slate-700"
         }`}
       />
-      {label}
+      <span>{label}</span>
     </span>
   );
 }
-
-
 function ReviewBadge({
   status,
   decision,
@@ -87,7 +83,7 @@ function ReviewBadge({
   const labels = {
     accept: "Accepted",
     modify: "Modified",
-    reject: "Rejected",
+    reject: "Analyst: Rejected",
   };
 
   if (!decision) {
@@ -110,16 +106,16 @@ function ScoreBar({ score }: { score: number }) {
   const width = Math.min(Math.max(score, 0), 100);
 
   return (
-    <div className="w-20">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[8px] uppercase tracking-wider text-slate-700">
-          Score
+    <div className="w-24">
+      <div className="mb-1.5 flex items-center justify-between">
+        <span className="text-[8px] uppercase tracking-[0.12em] text-slate-600">
+          ASTRA
         </span>
-        <span className="text-[10px] font-semibold text-slate-300">
+        <span className="text-[11px] font-semibold text-cyan-300">
           {score}
         </span>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-slate-800">
+      <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
         <div
           className="h-full rounded-full bg-cyan-400"
           style={{ width: `${width}%` }}
@@ -128,7 +124,6 @@ function ScoreBar({ score }: { score: number }) {
     </div>
   );
 }
-
 export default function Findings({
   findings,
   onInvestigate,
@@ -386,6 +381,7 @@ export default function Findings({
                               finding.title ??
                               "Unidentified"}
                           </span>
+
                           {finding.kev_listed && (
                             <span className="rounded-md border border-red-400/20 bg-red-400/[0.06] px-1.5 py-0.5 text-[7px] font-bold text-red-300">
                               KEV
@@ -393,8 +389,12 @@ export default function Findings({
                           )}
                         </div>
 
-                        <div className="mt-1 max-w-[250px] truncate text-[9px] text-slate-600">
+                        <div className="mt-1 max-w-[250px] truncate text-[9px] text-slate-500">
                           {finding.title ?? "Vulnerability finding"}
+                        </div>
+
+                        <div className="mt-1 font-mono text-[8px] text-cyan-500/50">
+                          ID: {finding.finding_id ?? "unassigned"}
                         </div>
                       </button>
                     </td>
@@ -403,33 +403,36 @@ export default function Findings({
                       <div className="text-[11px] text-slate-300">
                         {finding.asset_name}
                       </div>
-                      <div className="mt-1 text-[9px] text-slate-700">
+                      <div className="mt-1 text-[9px] text-slate-600">
                         {finding.asset_ip ?? "IP unavailable"}
                       </div>
                     </td>
 
                     <td className="px-5 py-4">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-white">
-                          {finding.cvss_score ?? "?"}
-                        </span>
-                        <span className="text-[8px] uppercase text-slate-700">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[8px] uppercase tracking-wider text-slate-600">
                           CVSS
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          {finding.cvss_score ?? "?"}
                         </span>
                       </div>
 
-                      <div className="mt-1 text-[8px] text-slate-700">
+                      <div className="mt-2 text-[8px] text-slate-600">
                         {finding.cwe_id ?? "CWE unavailable"}
                       </div>
                     </td>
 
                     <td className="px-5 py-4">
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         <SignalBadge
                           label="EPSS"
                           active={finding.epss_score !== null}
                         />
-                        <SignalBadge label="KEV" active={finding.kev_listed} />
+                        <SignalBadge
+                          label="KEV"
+                          active={finding.kev_listed}
+                        />
                         <SignalBadge
                           label="CTI"
                           active={finding.cti_available}
@@ -438,14 +441,19 @@ export default function Findings({
                     </td>
 
                     <td className="px-5 py-4">
-                      <ScoreBar score={finding.astra_score} />
+                      <div className="min-w-[90px]">
+                        <div className="mb-1 text-[8px] uppercase tracking-wider text-slate-600">
+                          Score
+                        </div>
+                        <ScoreBar score={finding.astra_score} />
+                      </div>
                     </td>
 
                     <td className="px-5 py-4">
                       <PriorityBadge priority={finding.priority} />
                     </td>
 
-                                        <td className="px-5 py-4">
+                    <td className="px-5 py-4">
                       <ReviewBadge
                         status={finding.review_status}
                         decision={finding.analyst_decision}
@@ -456,8 +464,9 @@ export default function Findings({
                       <button
                         onClick={() => onInvestigate(finding)}
                         className="rounded-md p-2 text-slate-700 transition hover:bg-white/[0.04] hover:text-cyan-300"
+                        title="Investigate finding"
                       >
-                        <ChevronRight size={15} />
+                        <ArrowUpRight size={14} />
                       </button>
                     </td>
                   </tr>
@@ -557,5 +566,12 @@ export default function Findings({
     </main>
   );
 }
+
+
+
+
+
+
+
 
 
