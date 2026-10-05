@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+﻿from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -36,6 +36,13 @@ class ThreatContext(BaseModel):
     epss_score: float | None = None
     kev_listed: bool | None = None
     cti_available: bool | None = None
+    exploited_in_wild: bool | None = None
+    threat_actor: str | None = None
+    campaign: str | None = None
+    malware: str | None = None
+    attack_technique: str | None = None
+    cti_source: str | None = None
+    cti_confidence: float | None = None
 
 
 class ImpactContext(BaseModel):
@@ -110,4 +117,5 @@ class CanonicalFinding(BaseModel):
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+
 

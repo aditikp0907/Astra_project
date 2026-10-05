@@ -1,13 +1,15 @@
-from datetime import datetime, timezone
+﻿from datetime import datetime, timezone
 from typing import Any
 
-from app.domain.errors.models import AstraError, AstraErrorCode
+from app.domain.errors.models import AstraError
+from app.domain.errors.models import AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
 from app.domain.models.provenance import IntelligenceProvenance
 
 from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
+from app.knowledge.cpe_matcher import match_product
 
 
 def _add_provenance(
@@ -36,30 +38,68 @@ def _add_provenance(
 async def enrich_canonical_finding(
     finding: CanonicalFinding,
 ) -> tuple[CanonicalFinding, list[AstraError]]:
-    """
-    Enrich a canonical finding using available external intelligence.
-
-    Important:
-    - One source failure does not stop the entire enrichment process.
-    - Unknown values remain unknown.
-    - Every successful source records provenance.
-    - Source failures are returned as structured AstraError objects.
-    """
 
     errors: list[AstraError] = []
 
     cve_id = finding.vulnerability.cve_id
 
+    # ==========================================
+    # NO CVE -> TRY PRODUCT/VERSION CPE MATCHING
+    # ==========================================
     if not cve_id:
-        errors.append(
-            AstraError(
-                code=AstraErrorCode.MISSING_DATA,
-                message="CVE ID is unavailable; vulnerability intelligence was skipped.",
-                source="enrichment",
-                details={"finding_id": finding.finding_id},
+
+        raw_fields = finding.raw_fields or {}
+
+        product = raw_fields.get("product")
+        version = raw_fields.get("version")
+
+        if product:
+            matches = match_product(
+                product=product,
+                version=version,
             )
-        )
-        return finding, errors
+
+            if matches:
+                best_match = matches[0]
+                matched_cve = best_match.get("cve_id")
+
+                if matched_cve:
+                    finding.vulnerability.cve_id = matched_cve
+                    cve_id = matched_cve
+
+                    _add_provenance(
+                        finding,
+                        source="NVD_CPE",
+                        fields=["cve_id"],
+                        source_record_id=matched_cve,
+                        metadata={
+                            "product": product,
+                            "version": version,
+                            "match_reason": best_match.get("match_reason"),
+                            "candidate_count": len(matches),
+                        },
+                    )
+
+        if not cve_id:
+            errors.append(
+                AstraError(
+                    code=AstraErrorCode.MISSING_DATA,
+                    message=(
+                        "CVE ID is unavailable and no sufficiently "
+                        "specific product/version CPE match was found."
+                    ),
+                    source="enrichment",
+                    details={
+                        "finding_id": finding.finding_id,
+                        "product": product,
+                        "version": version,
+                    },
+                )
+            )
+
+            finding.requires_review = True
+
+            return finding, errors
 
     # =========================
     # NVD / CVE
@@ -86,7 +126,7 @@ async def enrich_canonical_finding(
                 finding,
                 source="NVD",
                 fields=cve_fields,
-                source_record_id=finding.vulnerability.cve_id,
+                source_record_id=cve_id,
                 source_url=cve_data.get("source_url"),
                 source_version=cve_data.get("last_modified"),
             )

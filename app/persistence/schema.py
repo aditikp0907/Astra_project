@@ -78,6 +78,42 @@ def initialize_database() -> None:
                     ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS finding_correlations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                finding_id TEXT NOT NULL,
+                related_finding_id TEXT NOT NULL,
+
+                correlation_score REAL NOT NULL,
+                correlation_type TEXT NOT NULL,
+
+                review_required INTEGER NOT NULL DEFAULT 1,
+                analyst_decision TEXT,
+                analyst_notes TEXT,
+                reviewed_at TEXT,
+
+                created_at TEXT NOT NULL,
+
+                FOREIGN KEY (finding_id)
+                    REFERENCES findings(finding_id)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (related_finding_id)
+                    REFERENCES findings(finding_id)
+                    ON DELETE CASCADE,
+
+                UNIQUE(finding_id, related_finding_id)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_correlation_finding
+                ON finding_correlations(finding_id);
+
+            CREATE INDEX IF NOT EXISTS idx_correlation_related
+                ON finding_correlations(related_finding_id);
+
+            CREATE INDEX IF NOT EXISTS idx_correlation_score
+                ON finding_correlations(correlation_score);
+
             CREATE INDEX IF NOT EXISTS idx_findings_cve
                 ON findings(cve_id);
 

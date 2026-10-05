@@ -302,6 +302,30 @@ class FindingRepository:
 
         return findings
 
+    def list_prioritized(self) -> list[CanonicalFinding]:
+        findings = self.list_all()
+
+        priority_order = {
+            "HIGH": 0,
+            "MEDIUM": 1,
+            "LOW": 2,
+        }
+
+        return sorted(
+            findings,
+            key=lambda finding: (
+                priority_order.get(
+                    finding.assessment.priority.value
+                    if finding.assessment.priority
+                    else "LOW",
+                    3,
+                ),
+                -(finding.assessment.astra_score or 0),
+                -(finding.assessment.confidence or 0),
+                finding.finding_id,
+            ),
+        )
+
     def get_canonical(self, finding_id: str) -> CanonicalFinding | None:
         result = self.get(finding_id)
 

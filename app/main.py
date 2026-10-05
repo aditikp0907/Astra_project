@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException
+﻿from pathlib import Path
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -9,6 +10,8 @@ from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
 from app.persistence.repository import FindingRepository
+from app.correlation.service import run_correlation
+from app.documents.pdf_service import extract_pdf_text
 from app.domain.models.enums import AnalystDecision
 
 
@@ -188,6 +191,55 @@ def list_findings():
     }
 
 
+
+@app.post("/api/findings/correlate")
+def correlate_findings():
+    try:
+        result = run_correlation(threshold=0.75)
+
+        return {
+            "status": result.get("status", "completed"),
+            "message": (
+                "Correlation completed."
+                if result.get("status") == "completed"
+                else "Correlation service is degraded; existing findings were preserved."
+            ),
+            "correlation": result,
+        }
+
+    except Exception as error:
+        return {
+            "status": "degraded",
+            "message": "Correlation failed safely. Existing findings were preserved.",
+            "correlation": {
+                "candidate_count": 0,
+                "persisted_count": 0,
+                "requires_review": True,
+            },
+            "error": {
+                "code": "correlation_error",
+                "message": str(error),
+            },
+        }
+
+
+@app.get("/api/findings/prioritized")
+def list_prioritized_findings():
+    repository = FindingRepository()
+    findings = repository.list_prioritized()
+
+    return {
+        "count": len(findings),
+        "ranking": [
+            {
+                "rank": index,
+                "finding": serialize_finding(finding),
+            }
+            for index, finding in enumerate(findings, start=1)
+        ],
+    }
+
+
 @app.get("/api/findings/{finding_id}")
 def get_finding(finding_id: str):
     repository = FindingRepository()
@@ -255,6 +307,111 @@ async def get_kev_enrichment(cve_id: str):
 
 
 # ==========================================
+# DOCUMENT UPLOAD
+# ==========================================
+
+@app.post("/api/documents/upload")
+async def upload_document(file: UploadFile = File(...)):
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Filename is required.",
+        )
+
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only PDF files are supported currently.",
+        )
+
+    upload_dir = Path("F:/ASTRA/data/uploads")
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    destination = upload_dir / file.filename
+
+    content = await file.read()
+    destination.write_bytes(content)
+
+    try:
+        extracted_text = extract_pdf_text(str(destination))
+    except Exception as error:
+        destination.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Document processing failed: {error}",
+        ) from error
+
+    # ==========================================
+    # FINDING EXTRACTION
+    # ==========================================
+
+    try:
+        from app.extraction.finding_parser import extract_findings
+        from app.extraction.canonical_adapter import finding_to_canonical
+
+        parsed = extract_findings(extracted_text)
+
+        canonical_findings = finding_to_canonical(
+            parsed,
+            source_document=file.filename,
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Finding extraction failed: {error}",
+        ) from error
+
+    # ==========================================
+    # ASTRA ASSESSMENT PIPELINE
+    # ==========================================
+
+    assessed_findings = []
+
+    for finding in canonical_findings:
+        try:
+            result, errors = await assess_canonical_finding(finding)
+
+            assessed_findings.append(
+                {
+                    "finding": serialize_finding(result),
+                    "errors": [
+                        serialize_error(error)
+                        for error in errors
+                    ],
+                }
+            )
+
+        except Exception as error:
+            assessed_findings.append(
+                {
+                    "finding": serialize_finding(finding),
+                    "errors": [
+                        {
+                            "code": "pipeline_error",
+                            "message": str(error),
+                        }
+                    ],
+                }
+            )
+
+    # ==========================================
+    # RESPONSE
+    # ==========================================
+
+    return {
+        "filename": file.filename,
+        "path": str(destination),
+        "text_length": len(extracted_text),
+        "findings_found": len(assessed_findings),
+        "document_classification": parsed.get(
+            "document_classification"
+        ),
+        "findings": assessed_findings,
+    }
+
+
+# ==========================================
 # HEALTH
 # ==========================================
 
@@ -265,3 +422,7 @@ def health():
         "service": "ASTRA",
         "pipeline": "canonical",
     }
+
+
+
+

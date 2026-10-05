@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -26,8 +26,9 @@ import Investigation from "./pages/Investigation";
 import Assets from "./pages/Assets";
 import FindingIntake from "./pages/FindingIntake";
 import EngineHealth from "./pages/EngineHealth";
+import DecisionCenter from "./pages/DecisionCenter";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -620,7 +621,12 @@ function App() {
             </div>
 
             <div className="space-y-1">
-              <NavItem icon={<Users />} label="Decision Center" />
+              <NavItem
+  icon={<Users />}
+  label="Decision Center"
+  active={page === "decision-center"}
+  onClick={() => navigate("decision-center")}
+/>
               <NavItem icon={<FileText />} label="Reports" />
               <NavItem icon={<Settings />} label="Engine Health" active={page === "engine-health"} onClick={() => navigate("engine-health")} />
             </div>
@@ -690,6 +696,10 @@ function App() {
                 setPage("findings");
               }}
             />
+          ) : page === "decision-center" ? (
+            <main className="flex-1 overflow-auto">
+              <DecisionCenter />
+            </main>
           ) : page === "assets" ? (
             <main className="flex-1 overflow-auto">
               <Assets findings={findings} />
