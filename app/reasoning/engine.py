@@ -4,81 +4,164 @@
 )
 
 
-def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
+def calculate_priority(
+    finding: CanonicalFinding,
+) -> AssessmentContext:
     """
-    ASTRA transparent rule-based prioritisation engine.
+    ASTRA deterministic, rule-based prioritisation engine.
 
-    CVSS remains technical severity.
-    ASTRA score is a separate contextual prioritisation score.
+    CVSS remains the original technical severity standard.
+    ASTRA does not modify CVSS.
 
-    Unknown values contribute no score.
-    Unknown values reduce confidence.
+    ASTRA adds environmental and threat context:
+        - CVSS
+        - EPSS
+        - CISA KEV
+        - Internet exposure
+        - Asset criticality
+        - Data sensitivity
+        - CIA impact
+
+    Unknown values contribute zero points and reduce confidence.
     """
 
     score = 0
     reasons: list[str] = []
 
-    # -----------------------------
-    # 1. Technical Severity
-    # -----------------------------
+    # ============================================================
+    # 1. TECHNICAL SEVERITY — CVSS
+    # ============================================================
+
     cvss = finding.vulnerability.cvss_score
 
     if cvss is not None:
+
         if cvss >= 9.0:
             score += 30
-            reasons.append("Critical technical severity (CVSS >= 9.0)")
+            reasons.append(
+                "Critical technical severity (CVSS >= 9.0)"
+            )
+
         elif cvss >= 7.0:
             score += 20
-            reasons.append("High technical severity (CVSS >= 7.0)")
+            reasons.append(
+                "High technical severity (CVSS >= 7.0)"
+            )
+
         elif cvss >= 4.0:
             score += 10
-            reasons.append("Medium technical severity")
+            reasons.append(
+                "Medium technical severity (CVSS 4.0-6.9)"
+            )
+
         else:
             score += 5
-            reasons.append("Low technical severity")
+            reasons.append(
+                "Low technical severity (CVSS < 4.0)"
+            )
 
-    # -----------------------------
-    # 2. Exploitation Likelihood
-    # -----------------------------
+    # ============================================================
+    # 2. EXPLOITATION LIKELIHOOD — EPSS
+    # ============================================================
+
     epss = finding.threat.epss_score
 
     if epss is not None:
-        if epss >= 0.7:
-            score += 25
-            reasons.append("High exploitation likelihood (EPSS >= 0.70)")
-        elif epss >= 0.3:
-            score += 15
-            reasons.append("Elevated exploitation likelihood")
-        elif epss >= 0.1:
-            score += 8
-            reasons.append("Some exploitation likelihood detected")
 
-    # -----------------------------
-    # 3. Known Exploited Vulnerability
-    # -----------------------------
+        if epss >= 0.70:
+            score += 25
+            reasons.append(
+                "Very high exploitation likelihood (EPSS >= 0.70)"
+            )
+
+        elif epss >= 0.30:
+            score += 18
+            reasons.append(
+                "High exploitation likelihood (EPSS 0.30-0.69)"
+            )
+
+        elif epss >= 0.10:
+            score += 10
+            reasons.append(
+                "Elevated exploitation likelihood (EPSS 0.10-0.29)"
+            )
+
+        elif epss >= 0.01:
+            score += 5
+            reasons.append(
+                "Non-trivial exploitation likelihood (EPSS 0.01-0.09)"
+            )
+
+        else:
+            reasons.append(
+                "Low exploitation likelihood (EPSS < 0.01)"
+            )
+
+    # ============================================================
+    # 3. CISA KEV
+    # ============================================================
+
     if finding.threat.kev_listed is True:
         score += 25
+
         reasons.append(
-            "CVE is listed in the Known Exploited Vulnerabilities catalog"
+            "CVE is listed in CISA Known Exploited Vulnerabilities"
         )
 
-    # -----------------------------
-    # 4. Threat Intelligence
-    # -----------------------------
-    if finding.threat.cti_available is True:
-        score += 10
-        reasons.append("Relevant cyber threat intelligence is available")
+    # ============================================================
+    # 4. ADDITIONAL THREAT INTELLIGENCE
+    # ============================================================
 
-    # -----------------------------
-    # 5. Internet Exposure
-    # -----------------------------
+    if finding.threat.cti_available is True:
+        score += 5
+        reasons.append(
+            "Relevant cyber threat intelligence is available"
+        )
+
+    if finding.threat.exploited_in_wild is True:
+        score += 15
+        reasons.append(
+            "Evidence indicates exploitation in the wild"
+        )
+
+    if finding.threat.threat_actor is not None:
+        score += 5
+        reasons.append(
+            "Threat actor association is available"
+        )
+
+    if finding.threat.campaign is not None:
+        score += 5
+        reasons.append(
+            "Campaign association is available"
+        )
+
+    if finding.threat.malware is not None:
+        score += 5
+        reasons.append(
+            "Malware association is available"
+        )
+
+    if finding.threat.attack_technique is not None:
+        score += 5
+        reasons.append(
+            "MITRE ATT&CK technique context is available"
+        )
+
+    # ============================================================
+    # 5. INTERNET EXPOSURE
+    # ============================================================
+
     if finding.asset.internet_facing is True:
         score += 15
-        reasons.append("Asset is internet-facing")
+        reasons.append(
+            "Asset is internet-facing"
+        )
 
-    # -----------------------------
-    # 6. Asset Criticality
-    # -----------------------------
+    # ============================================================
+    # 6. ASSET CRITICALITY
+    # ============================================================
+
     criticality_points = {
         "low": 5,
         "medium": 10,
@@ -88,16 +171,33 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
     criticality = finding.asset.criticality
 
     if criticality is not None:
-        score += criticality_points.get(criticality, 0)
 
-        if criticality == "high":
-            reasons.append("Asset has high business/security criticality")
-        elif criticality == "medium":
-            reasons.append("Asset has medium criticality")
+        points = criticality_points.get(
+            criticality.lower(),
+            0,
+        )
 
-    # -----------------------------
-    # 7. Data Sensitivity
-    # -----------------------------
+        score += points
+
+        if criticality.lower() == "high":
+            reasons.append(
+                "Asset has high business/security criticality"
+            )
+
+        elif criticality.lower() == "medium":
+            reasons.append(
+                "Asset has medium business/security criticality"
+            )
+
+        elif criticality.lower() == "low":
+            reasons.append(
+                "Asset has low business/security criticality"
+            )
+
+    # ============================================================
+    # 7. DATA SENSITIVITY
+    # ============================================================
+
     sensitivity_points = {
         "low": 3,
         "medium": 7,
@@ -107,82 +207,130 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
     sensitivity = finding.asset.data_sensitivity
 
     if sensitivity is not None:
-        score += sensitivity_points.get(sensitivity, 0)
 
-        if sensitivity == "high":
-            reasons.append("Asset contains highly sensitive data")
+        points = sensitivity_points.get(
+            sensitivity.lower(),
+            0,
+        )
 
-    # -----------------------------
-    # 8. CIA Impact
-    # -----------------------------
-    impacts = {
+        score += points
+
+        if sensitivity.lower() == "high":
+            reasons.append(
+                "Asset contains highly sensitive data"
+            )
+
+        elif sensitivity.lower() == "medium":
+            reasons.append(
+                "Asset contains moderately sensitive data"
+            )
+
+    # ============================================================
+    # 8. CIA IMPACT
+    # ============================================================
+
+    impact_points = {
         "low": 2,
         "medium": 5,
         "high": 10,
     }
 
-    impact_fields = [
+    cia_fields = [
         (
             finding.impact.confidentiality,
+            "Confidentiality impact is high",
             "Compromise could expose sensitive information",
         ),
         (
             finding.impact.integrity,
+            "Integrity impact is high",
             "Compromise could allow important records to be modified",
         ),
         (
             finding.impact.availability,
+            "Availability impact is high",
             "Compromise could significantly disrupt the service",
         ),
     ]
 
-    for impact, reason in impact_fields:
-        if impact is not None:
-            score += impacts.get(impact, 0)
+    for impact, high_reason, impact_reason in cia_fields:
 
-            if impact == "high":
-                reasons.append(reason)
+        if impact is None:
+            continue
 
-    # -----------------------------
-    # ASTRA Score Normalization
-    # -----------------------------
-    # Rule contributions may sum above 100.
-    # ASTRA exposes a bounded 0-100 contextual score.
-    score = min(score, 100)
+        normalized = impact.lower()
 
-    # -----------------------------
-    # ASTRA Priority
-    # -----------------------------
+        score += impact_points.get(
+            normalized,
+            0,
+        )
+
+        if normalized == "high":
+            reasons.append(impact_reason)
+
+    # ============================================================
+    # 9. NORMALIZE ASTRA SCORE
+    # ============================================================
+
+    score = min(max(score, 0), 100)
+
+    # ============================================================
+    # 10. ASTRA PRIORITY
+    # ============================================================
+
     if score >= 80:
         priority = "HIGH"
+
     elif score >= 50:
         priority = "MEDIUM"
+
     else:
         priority = "LOW"
 
-    # -----------------------------
-    # Confidence
-    # -----------------------------
-    signal_values = [
-        finding.vulnerability.cvss_score,
-        finding.threat.epss_score,
-        finding.vulnerability.cve_id,
-        finding.vulnerability.cwe_id,
-        finding.threat.cti_available,
-        finding.asset.asset_name,
-        finding.asset.criticality,
-    ]
+    # ============================================================
+    # 11. EVIDENCE-BASED CONFIDENCE
+    # ============================================================
 
-    available_signals = sum(
-        value is not None
-        for value in signal_values
-    )
+    evidence = 0
+    total = 10
 
-    total_signals = len(signal_values)
+    if finding.vulnerability.cve_id is not None:
+        evidence += 1
+
+    if finding.vulnerability.cwe_id is not None:
+        evidence += 1
+
+    if finding.vulnerability.cvss_score is not None:
+        evidence += 1
+
+    if finding.threat.epss_score is not None:
+        evidence += 1
+
+    if finding.threat.kev_listed is not None:
+        evidence += 1
+
+    if finding.asset.internet_facing is not None:
+        evidence += 1
+
+    if finding.asset.criticality is not None:
+        evidence += 1
+
+    if finding.asset.data_sensitivity is not None:
+        evidence += 1
+
+    if finding.impact.confidentiality is not None:
+        evidence += 1
+
+    if finding.impact.integrity is not None:
+        evidence += 1
 
     confidence = round(
-        (available_signals / total_signals) * 100
+        (evidence / total) * 100
     )
+
+    # ============================================================
+    # 12. RETURN ASTRA ASSESSMENT
+    # ============================================================
 
     return AssessmentContext(
         priority=priority,
@@ -190,4 +338,3 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
         confidence=confidence,
         reasons=reasons,
     )
-
