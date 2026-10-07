@@ -148,6 +148,7 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
         review_status: "pending",
         analyst_decision: null,
         analyst_notes: null,
+        attack_technique: null,
         reviewed_at: null,
 }
 
@@ -351,6 +352,7 @@ function Step({ number, text }: { number: string; text: string }) {
     </div>
   )
 }
+
 
 
 

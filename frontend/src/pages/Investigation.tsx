@@ -12,8 +12,8 @@
   XCircle,
   Zap,
 } from "lucide-react";
-import { useState } from "react";
-import { reviewFinding } from "../api/findings";
+import { useEffect, useState } from "react";
+import { getFindingMitre, reviewFinding } from "../api/findings";
 import type { Finding } from "../api/findings";
 
 interface InvestigationProps {
@@ -62,6 +62,189 @@ function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
   );
 }
 
+function MitreEvidencePanel({ finding }: { finding: Finding }) {
+  const [mitre, setMitre] = useState<
+    import("../api/findings").MitreEvidence | null
+  >(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    setMitre(null)
+    setError(null)
+
+    if (!finding.finding_id || !finding.attack_technique) {
+      return
+    }
+
+    setLoading(true)
+
+    getFindingMitre(finding.finding_id)
+      .then((result) => {
+        if (!cancelled) {
+          setMitre(result)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : "MITRE evidence unavailable."
+
+          setError(
+            message.includes("HTTP 404")
+              ? "No verified ATT&CK mapping is available."
+              : message,
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [finding.finding_id, finding.attack_technique])
+
+  return (
+    <section className="rounded-xl border border-cyan-400/10 bg-[#0a1019]">
+      <div className="border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
+              MITRE ATT&CK Evidence
+            </h2>
+            <p className="mt-1 text-[9px] text-slate-600">
+              Verified technique context associated with this finding
+            </p>
+          </div>
+
+          <span className="rounded border border-cyan-400/20 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-cyan-400">
+            {finding.attack_technique || "No mapping"}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-5">
+        {loading && (
+          <div className="text-[10px] text-slate-500">
+            Loading ATT&CK evidence...
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="text-[10px] text-slate-500">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && !mitre && (
+          <div className="text-[10px] text-slate-600">
+            No verified ATT&CK technique mapping is associated with this finding.
+          </div>
+        )}
+
+        {!loading && mitre && (
+          <div className="space-y-4">
+            <div>
+              <div className="text-sm font-semibold text-slate-200">
+                {mitre.technique_id} — {mitre.technique_name}
+              </div>
+
+              {mitre.description && (
+                <p className="mt-2 text-[10px] leading-5 text-slate-500">
+                  {mitre.description}
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Mapping
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-slate-300">
+                  {mitre.mapping_type}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Confidence
+                </div>
+                <div className="mt-1 text-[10px] font-semibold text-slate-300">
+                  {mitre.confidence}%
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Tactics
+                </div>
+                <div className="mt-1 text-[10px] text-slate-300">
+                  {mitre.tactics.length
+                    ? mitre.tactics.join(", ")
+                    : "Not available"}
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Version
+                </div>
+                <div className="mt-1 text-[10px] text-slate-300">
+                  {mitre.version || "Not available"}
+                </div>
+              </div>
+            </div>
+
+            {mitre.platforms.length > 0 && (
+              <div>
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Platforms
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {mitre.platforms.map((platform) => (
+                    <span
+                      key={platform}
+                      className="rounded border border-slate-800 bg-[#080e17] px-2 py-1 text-[8px] text-slate-400"
+                    >
+                      {platform}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {mitre.rationale && (
+              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                <div className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Analyst rationale
+                </div>
+
+                <div className="mt-2 text-[10px] leading-4 text-slate-400">
+                  {mitre.rationale}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-4 text-[8px] text-slate-600">
+              {mitre.source && <span>Source: {mitre.source}</span>}
+              {mitre.version && <span>ATT&CK {mitre.version}</span>}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
 function EvidencePanel({ finding }: { finding: Finding }) {
   const evidence = [
     {
@@ -343,6 +526,8 @@ export default function Investigation({
         <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <div className="space-y-5">
             <EvidencePanel finding={finding} />
+
+            <MitreEvidencePanel finding={finding} />
 
             <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-5 py-4">
@@ -657,6 +842,7 @@ export default function Investigation({
     </div>
   );
 }
+
 
 
 

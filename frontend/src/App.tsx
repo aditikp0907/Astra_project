@@ -28,8 +28,9 @@ import FindingIntake from "./pages/FindingIntake";
 import EngineHealth from "./pages/EngineHealth";
 import DecisionCenter from "./pages/DecisionCenter";
 import RiskMatrix from "./pages/RiskMatrix";
+import RiskOperations from "./pages/RiskOperations";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center" | "analysis";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center" | "analysis" | "risk-operations";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -636,6 +637,15 @@ function App() {
   active={page === "decision-center"}
   onClick={() => navigate("decision-center")}
 />
+              <NavItem
+                icon={<Target />}
+                label="Risk Operations"
+                active={page === "risk-operations"}
+                onClick={() => {
+                  setPage("risk-operations");
+                  setSelectedFinding(null);
+                }}
+              />
               <NavItem icon={<FileText />} label="Reports" />
               <NavItem icon={<Settings />} label="Engine Health" active={page === "engine-health"} onClick={() => navigate("engine-health")} />
             </div>
@@ -723,7 +733,21 @@ function App() {
             <main className="flex-1 overflow-auto">
               <Assets findings={findings} />
             </main>
-          ) : page === "add-finding" ? (
+          ) : page === "risk-operations" ? (
+            <main className="flex-1 overflow-auto p-6">
+              {selectedFinding ? (
+                <RiskOperations findingId={selectedFinding.finding_id} />
+              ) : (
+                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6">
+                  <h2 className="text-lg font-semibold text-white">
+                    Risk Operations
+                  </h2>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Select a finding first to manage attack paths, remediation, and SLA.
+                  </p>
+                </div>
+              )}
+            </main>          ) : page === "add-finding" ? (
             <main className="flex-1 overflow-auto">
               <FindingIntake
                 onInvestigate={() => {
@@ -755,6 +779,10 @@ function App() {
 }
 
 export default App;
+
+
+
+
 
 
 

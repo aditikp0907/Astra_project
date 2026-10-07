@@ -1,5 +1,5 @@
 ﻿export interface Finding {
-  finding_id?: string
+  finding_id: string
   title?: string | null
   description?: string | null
   cve_id: string | null
@@ -8,6 +8,7 @@
   epss_score: number | null
   kev_listed: boolean
   cti_available: boolean
+  attack_technique: string | null
   asset_name: string
   asset_ip: string | null
   internet_facing: boolean
@@ -43,7 +44,8 @@ interface CanonicalFinding {
   threat?: {
     epss_score: number | null
     kev_listed: boolean | null
-    cti_available: boolean | null
+    cti_available: boolean
+  attack_technique: string | null | null
   } | null
   assessment?: {
     priority: "LOW" | "MEDIUM" | "HIGH" | null
@@ -85,6 +87,7 @@ function toFinding(item: CanonicalFinding): Finding {
     epss_score: threat?.epss_score ?? null,
     kev_listed: threat?.kev_listed ?? false,
     cti_available: threat?.cti_available ?? false,
+    attack_technique: threat?.attack_technique ?? null,
 
     asset_name: asset?.asset_name ?? "Unknown asset",
     asset_ip: asset?.asset_ip ?? null,
@@ -223,4 +226,125 @@ export async function reviewFinding(
   }
 
   return toFinding(data.finding as CanonicalFinding)
+}
+export interface MitreEvidence {
+  finding_id: string
+  technique_id: string
+  technique_name: string
+  description: string | null
+  tactics: string[]
+  platforms: string[]
+  mapping_type: string
+  confidence: number
+  rationale: string | null
+  source: string | null
+  source_url: string | null
+  version: string | null
+}
+
+export async function getFindingMitre(
+  findingId: string,
+): Promise<MitreEvidence> {
+  if (!findingId.trim()) {
+    throw new Error("Finding ID is required.")
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/findings/${encodeURIComponent(findingId)}/mitre`,
+    )
+  } catch {
+    throw new Error(
+      "Unable to connect to the ASTRA backend. Make sure the API server is running.",
+    )
+  }
+
+  if (!response.ok) {
+    let errorData: {
+      detail?: {
+        message?: string
+      }
+    } | null = null
+
+    try {
+      errorData = await response.json()
+    } catch {
+      // Backend returned a non-JSON error response.
+    }
+
+    throw new Error(
+      errorData?.detail?.message ??
+        `ASTRA MITRE API error: HTTP ${response.status} ${response.statusText}`,
+    )
+  }
+
+  let data: unknown
+
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error("ASTRA MITRE API returned invalid JSON.")
+  }
+
+  if (!data || typeof data !== "object") {
+    throw new Error("ASTRA MITRE API returned an invalid response.")
+  }
+
+  const payload = data as Record<string, unknown>
+
+  if (
+    typeof payload.finding_id !== "string" ||
+    typeof payload.technique_id !== "string" ||
+    typeof payload.technique_name !== "string"
+  ) {
+    throw new Error(
+      "ASTRA MITRE API returned incomplete technique evidence.",
+    )
+  }
+
+  return {
+    finding_id: payload.finding_id,
+    technique_id: payload.technique_id,
+    technique_name: payload.technique_name,
+    description:
+      typeof payload.description === "string"
+        ? payload.description
+        : null,
+    tactics: Array.isArray(payload.tactics)
+      ? payload.tactics.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [],
+    platforms: Array.isArray(payload.platforms)
+      ? payload.platforms.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [],
+    mapping_type:
+      typeof payload.mapping_type === "string"
+        ? payload.mapping_type
+        : "unknown",
+    confidence:
+      typeof payload.confidence === "number"
+        ? payload.confidence
+        : 0,
+    rationale:
+      typeof payload.rationale === "string"
+        ? payload.rationale
+        : null,
+    source:
+      typeof payload.source === "string"
+        ? payload.source
+        : null,
+    source_url:
+      typeof payload.source_url === "string"
+        ? payload.source_url
+        : null,
+    version:
+      typeof payload.version === "string"
+        ? payload.version
+        : null,
+  }
 }

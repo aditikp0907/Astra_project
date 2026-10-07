@@ -27,3 +27,11 @@ Thumbs.db
 # Tool-generated files
 .refact/
 data/astra.db
+backups/
+*.backup
+*.backup-*
+*_before_*
+data/uploads/test_*
+data/knowledge/nvd_feeds/
+data/knowledge/astra_knowledge*.db
+data/astra_before_*.db

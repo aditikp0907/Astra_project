@@ -1,3 +1,4 @@
+﻿import re
 import json
 
 from app.domain.models.canonical_finding import (
@@ -41,6 +42,7 @@ class FindingRepository:
                     epss_score,
                     kev_listed,
                     cti_available,
+                    attack_technique,
                     confidentiality_impact,
                     integrity_impact,
                     availability_impact,
@@ -80,6 +82,7 @@ class FindingRepository:
                     :epss_score,
                     :kev_listed,
                     :cti_available,
+                    :attack_technique,
                     :confidentiality_impact,
                     :integrity_impact,
                     :availability_impact,
@@ -130,6 +133,7 @@ class FindingRepository:
                     "cti_available": _bool_to_int(
                         finding.threat.cti_available
                     ),
+                    "attack_technique": finding.threat.attack_technique,
 
                     "confidentiality_impact": finding.impact.confidentiality,
                     "integrity_impact": finding.impact.integrity,
@@ -213,6 +217,99 @@ class FindingRepository:
                         "metadata": json.dumps(provenance.metadata),
                     },
                 )
+
+    def set_mitre_mapping(
+        self,
+        finding_id: str,
+        technique_id: str,
+        rationale: str | None = None,
+        confidence: int = 100,
+        source_url: str | None = None,
+        source_version: str | None = None,
+    ) -> CanonicalFinding | None:
+        from datetime import datetime, timezone
+
+        if not isinstance(finding_id, str) or not finding_id.strip():
+            raise ValueError("finding_id is required.")
+
+        if not isinstance(technique_id, str) or not technique_id.strip():
+            raise ValueError("technique_id is required.")
+
+        normalized_finding_id = finding_id.strip()
+        normalized_technique_id = technique_id.strip().upper()
+
+        if not re.fullmatch(r"T[0-9]{4}(?:\.[0-9]{3})?", normalized_technique_id):
+            raise ValueError("Invalid MITRE ATT&CK technique ID format.")
+
+        if not isinstance(confidence, int) or not 0 <= confidence <= 100:
+            raise ValueError("confidence must be between 0 and 100.")
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        metadata = {
+            "mapping_type": "analyst_verified",
+            "rationale": rationale.strip() if isinstance(rationale, str) and rationale.strip() else None,
+            "confidence": confidence,
+        }
+
+        with get_connection() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE findings
+                SET
+                    attack_technique = ?,
+                    updated_at = ?
+                WHERE finding_id = ?
+                """,
+                (
+                    normalized_technique_id,
+                    now,
+                    normalized_finding_id,
+                ),
+            )
+
+            if cursor.rowcount == 0:
+                return None
+
+            connection.execute(
+                """
+                INSERT INTO intelligence_provenance (
+                    finding_id,
+                    source,
+                    source_record_id,
+                    source_url,
+                    source_version,
+                    retrieved_at,
+                    status,
+                    fields,
+                    metadata
+                )
+                VALUES (
+                    :finding_id,
+                    :source,
+                    :source_record_id,
+                    :source_url,
+                    :source_version,
+                    :retrieved_at,
+                    :status,
+                    :fields,
+                    :metadata
+                )
+                """,
+                {
+                    "finding_id": normalized_finding_id,
+                    "source": "MITRE ATT&CK",
+                    "source_record_id": normalized_technique_id,
+                    "source_url": source_url,
+                    "source_version": source_version,
+                    "retrieved_at": now,
+                    "status": "verified",
+                    "fields": json.dumps(["attack_technique"]),
+                    "metadata": json.dumps(metadata),
+                },
+            )
+
+        return self.get_canonical(normalized_finding_id)
 
     def update_review(
         self,
@@ -376,6 +473,7 @@ class FindingRepository:
                 epss_score=row["epss_score"],
                 kev_listed=_int_to_bool(row["kev_listed"]),
                 cti_available=_int_to_bool(row["cti_available"]),
+                attack_technique=row["attack_technique"],
             ),
 
             impact=ImpactContext(
@@ -417,6 +515,427 @@ class FindingRepository:
         )
 
 
+    def create_attack_path(
+        self,
+        finding_id: str,
+        path_name: str,
+        relationship: str,
+        source_asset: str | None = None,
+        target_asset: str | None = None,
+        attack_stage: str | None = None,
+        technique_id: str | None = None,
+        technique_name: str | None = None,
+        evidence: str | None = None,
+        confidence: int | None = None,
+    ) -> dict:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with get_connection() as connection:
+            finding_exists = connection.execute(
+                "SELECT 1 FROM findings WHERE finding_id = ?",
+                (finding_id,),
+            ).fetchone()
+
+            if finding_exists is None:
+                raise ValueError(f"Finding not found: {finding_id}")
+
+            cursor = connection.execute(
+                """
+                INSERT INTO attack_paths (
+                    finding_id,
+                    path_name,
+                    source_asset,
+                    target_asset,
+                    attack_stage,
+                    technique_id,
+                    technique_name,
+                    relationship,
+                    evidence,
+                    confidence,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    finding_id,
+                    path_name,
+                    source_asset,
+                    target_asset,
+                    attack_stage,
+                    technique_id,
+                    technique_name,
+                    relationship,
+                    evidence,
+                    confidence,
+                    now,
+                    now,
+                ),
+            )
+
+            row = connection.execute(
+                """
+                SELECT *
+                FROM attack_paths
+                WHERE id = ?
+                """,
+                (cursor.lastrowid,),
+            ).fetchone()
+
+            return dict(row)
+
+    def list_attack_paths(
+        self,
+        finding_id: str,
+    ) -> list[dict]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM attack_paths
+                WHERE finding_id = ?
+                ORDER BY id ASC
+                """,
+                (finding_id,),
+            ).fetchall()
+
+            return [dict(row) for row in rows]
+
+    def delete_attack_path(
+        self,
+        path_id: int,
+    ) -> bool:
+        with get_connection() as connection:
+            cursor = connection.execute(
+                """
+                DELETE FROM attack_paths
+                WHERE id = ?
+                """,
+                (path_id,),
+            )
+
+            return cursor.rowcount > 0
+
+    def create_remediation_action(
+        self,
+        finding_id: str,
+        action_title: str,
+        action_description: str | None = None,
+        remediation_type: str | None = None,
+        owner: str | None = None,
+        priority: str | None = None,
+        notes: str | None = None,
+    ) -> dict:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        with get_connection() as connection:
+            finding_exists = connection.execute(
+                "SELECT 1 FROM findings WHERE finding_id = ?",
+                (finding_id,),
+            ).fetchone()
+
+            if finding_exists is None:
+                raise ValueError(f"Finding not found: {finding_id}")
+
+            cursor = connection.execute(
+                """
+                INSERT INTO remediation_actions (
+                    finding_id,
+                    action_title,
+                    action_description,
+                    remediation_type,
+                    owner,
+                    status,
+                    priority,
+                    notes,
+                    created_at,
+                    updated_at,
+                    completed_at
+                )
+                VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, NULL)
+                """,
+                (
+                    finding_id,
+                    action_title,
+                    action_description,
+                    remediation_type,
+                    owner,
+                    priority,
+                    notes,
+                    now,
+                    now,
+                ),
+            )
+
+            row = connection.execute(
+                """
+                SELECT *
+                FROM remediation_actions
+                WHERE id = ?
+                """,
+                (cursor.lastrowid,),
+            ).fetchone()
+
+            return dict(row)
+
+    def list_remediation_actions(
+        self,
+        finding_id: str,
+    ) -> list[dict]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM remediation_actions
+                WHERE finding_id = ?
+                ORDER BY
+                    CASE status
+                        WHEN 'open' THEN 1
+                        WHEN 'in_progress' THEN 2
+                        WHEN 'completed' THEN 3
+                        ELSE 4
+                    END,
+                    id ASC
+                """,
+                (finding_id,),
+            ).fetchall()
+
+            return [dict(row) for row in rows]
+
+    def update_remediation_action(
+        self,
+        action_id: int,
+        status: str,
+        owner: str | None = None,
+        notes: str | None = None,
+    ) -> dict | None:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).isoformat()
+        completed_at = now if status == "completed" else None
+
+        with get_connection() as connection:
+            existing = connection.execute(
+                """
+                SELECT *
+                FROM remediation_actions
+                WHERE id = ?
+                """,
+                (action_id,),
+            ).fetchone()
+
+            if existing is None:
+                return None
+
+            updated_owner = (
+                owner
+                if owner is not None
+                else existing["owner"]
+            )
+
+            updated_notes = (
+                notes
+                if notes is not None
+                else existing["notes"]
+            )
+
+            connection.execute(
+                """
+                UPDATE remediation_actions
+                SET
+                    status = ?,
+                    owner = ?,
+                    notes = ?,
+                    updated_at = ?,
+                    completed_at = ?
+                WHERE id = ?
+                """,
+                (
+                    status,
+                    updated_owner,
+                    updated_notes,
+                    now,
+                    completed_at,
+                    action_id,
+                ),
+            )
+
+            row = connection.execute(
+                """
+                SELECT *
+                FROM remediation_actions
+                WHERE id = ?
+                """,
+                (action_id,),
+            ).fetchone()
+
+            return dict(row)
+
+    def create_or_update_sla(
+        self,
+        finding_id: str,
+        priority: str,
+        sla_days: int,
+        due_date: str | None = None,
+    ) -> dict:
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+
+        if due_date is None:
+            due_date = (
+                now + timedelta(days=sla_days)
+            ).isoformat()
+
+        now_text = now.isoformat()
+
+        with get_connection() as connection:
+            finding_exists = connection.execute(
+                "SELECT 1 FROM findings WHERE finding_id = ?",
+                (finding_id,),
+            ).fetchone()
+
+            if finding_exists is None:
+                raise ValueError(f"Finding not found: {finding_id}")
+
+            connection.execute(
+                """
+                INSERT INTO finding_sla (
+                    finding_id,
+                    priority,
+                    sla_days,
+                    due_date,
+                    status,
+                    completed_at,
+                    overdue,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, 'open', NULL, 0, ?, ?)
+                ON CONFLICT(finding_id)
+                DO UPDATE SET
+                    priority = excluded.priority,
+                    sla_days = excluded.sla_days,
+                    due_date = excluded.due_date,
+                    status = 'open',
+                    completed_at = NULL,
+                    overdue = 0,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    finding_id,
+                    priority,
+                    sla_days,
+                    due_date,
+                    now_text,
+                    now_text,
+                ),
+            )
+
+            row = connection.execute(
+                """
+                SELECT *
+                FROM finding_sla
+                WHERE finding_id = ?
+                """,
+                (finding_id,),
+            ).fetchone()
+
+            return dict(row)
+
+    def get_sla(
+        self,
+        finding_id: str,
+    ) -> dict | None:
+        with get_connection() as connection:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM finding_sla
+                WHERE finding_id = ?
+                """,
+                (finding_id,),
+            ).fetchone()
+
+            return dict(row) if row is not None else None
+
+    def update_sla_status(
+        self,
+        finding_id: str,
+        status: str,
+        overdue: bool = False,
+    ) -> dict | None:
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc).isoformat()
+        completed_at = now if status == "completed" else None
+
+        with get_connection() as connection:
+            existing = connection.execute(
+                """
+                SELECT *
+                FROM finding_sla
+                WHERE finding_id = ?
+                """,
+                (finding_id,),
+            ).fetchone()
+
+            if existing is None:
+                return None
+
+            connection.execute(
+                """
+                UPDATE finding_sla
+                SET
+                    status = ?,
+                    overdue = ?,
+                    completed_at = ?,
+                    updated_at = ?
+                WHERE finding_id = ?
+                """,
+                (
+                    status,
+                    int(overdue),
+                    completed_at,
+                    now,
+                    finding_id,
+                ),
+            )
+
+            row = connection.execute(
+                """
+                SELECT *
+                FROM finding_sla
+                WHERE finding_id = ?
+                """,
+                (finding_id,),
+            ).fetchone()
+
+            return dict(row)
+
+    def list_sla_records(self) -> list[dict]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM finding_sla
+                ORDER BY
+                    CASE status
+                        WHEN 'open' THEN 1
+                        WHEN 'in_progress' THEN 2
+                        WHEN 'completed' THEN 3
+                        ELSE 4
+                    END,
+                    due_date ASC
+                """
+            ).fetchall()
+
+            return [dict(row) for row in rows]
+
 def _bool_to_int(value: bool | None) -> int | None:
     if value is None:
         return None
@@ -427,3 +946,6 @@ def _int_to_bool(value: int | None) -> bool | None:
     if value is None:
         return None
     return bool(value)
+
+
+
