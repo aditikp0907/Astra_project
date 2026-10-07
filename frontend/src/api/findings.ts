@@ -27,36 +27,36 @@ interface CanonicalFinding {
   finding_id: string
   title: string | null
   description: string | null
-  vulnerability: {
+  vulnerability?: {
     cve_id: string | null
     cwe_id: string | null
     cvss_score: number | null
     cvss_vector: string | null
-  }
-  asset: {
+  } | null
+  asset?: {
     asset_name: string | null
     asset_ip: string | null
     criticality: string | null
     internet_facing: boolean | null
     data_sensitivity: string | null
-  }
-  threat: {
+  } | null
+  threat?: {
     epss_score: number | null
     kev_listed: boolean | null
     cti_available: boolean | null
-  }
-  assessment: {
+  } | null
+  assessment?: {
     priority: "LOW" | "MEDIUM" | "HIGH" | null
     astra_score: number | null
     confidence: number | null
-    reasons: string[]
-  }
-  analyst_review: {
+    reasons?: string[] | null
+  } | null
+  analyst_review?: {
     status: "pending" | "reviewed"
     decision: "accept" | "modify" | "reject" | null
     notes: string | null
     reviewed_at: string | null
-  }
+  } | null
 }
 
 export interface FindingsResponse {
@@ -67,44 +67,91 @@ export interface FindingsResponse {
 const API_BASE_URL = "http://127.0.0.1:8000"
 
 function toFinding(item: CanonicalFinding): Finding {
+  const vulnerability = item.vulnerability
+  const asset = item.asset
+  const threat = item.threat
+  const assessment = item.assessment
+  const analystReview = item.analyst_review
+
   return {
     finding_id: item.finding_id,
     title: item.title,
     description: item.description,
-    cve_id: item.vulnerability.cve_id,
-    cwe_id: item.vulnerability.cwe_id,
-    cvss_score: item.vulnerability.cvss_score,
-    epss_score: item.threat.epss_score,
-    kev_listed: item.threat.kev_listed ?? false,
-    cti_available: item.threat.cti_available ?? false,
-    asset_name: item.asset.asset_name ?? "Unknown asset",
-    asset_ip: item.asset.asset_ip,
-    internet_facing: item.asset.internet_facing ?? false,
-    asset_criticality: item.asset.criticality ?? "unknown",
-    data_sensitivity: item.asset.data_sensitivity ?? "unknown",
-    priority: item.assessment.priority ?? "LOW",
-    astra_score: item.assessment.astra_score ?? 0,
-    confidence: item.assessment.confidence ?? 0,
-    reasons: item.assessment.reasons,
-    review_status: item.analyst_review?.status ?? "pending",
-    analyst_decision: item.analyst_review?.decision ?? null,
-    analyst_notes: item.analyst_review?.notes ?? null,
-    reviewed_at: item.analyst_review?.reviewed_at ?? null,
+
+    cve_id: vulnerability?.cve_id ?? null,
+    cwe_id: vulnerability?.cwe_id ?? null,
+    cvss_score: vulnerability?.cvss_score ?? null,
+
+    epss_score: threat?.epss_score ?? null,
+    kev_listed: threat?.kev_listed ?? false,
+    cti_available: threat?.cti_available ?? false,
+
+    asset_name: asset?.asset_name ?? "Unknown asset",
+    asset_ip: asset?.asset_ip ?? null,
+    internet_facing: asset?.internet_facing ?? false,
+    asset_criticality: asset?.criticality ?? "unknown",
+    data_sensitivity: asset?.data_sensitivity ?? "unknown",
+
+    priority: assessment?.priority ?? "LOW",
+    astra_score: assessment?.astra_score ?? 0,
+    confidence: assessment?.confidence ?? 0,
+    reasons: Array.isArray(assessment?.reasons)
+      ? assessment.reasons
+      : [],
+
+    review_status: analystReview?.status ?? "pending",
+    analyst_decision: analystReview?.decision ?? null,
+    analyst_notes: analystReview?.notes ?? null,
+    reviewed_at: analystReview?.reviewed_at ?? null,
   }
 }
 
 export async function getFindings(): Promise<FindingsResponse> {
-  const response = await fetch(`${API_BASE_URL}/api/findings`)
+  let response: Response
 
-  if (!response.ok) {
-    throw new Error(`ASTRA API error: ${response.status}`)
+  try {
+    response = await fetch(`${API_BASE_URL}/api/findings`)
+  } catch {
+    throw new Error(
+      "Unable to connect to the ASTRA backend. Make sure the API server is running."
+    )
   }
 
-  const data = await response.json()
+  if (!response.ok) {
+    throw new Error(
+      `ASTRA API error: HTTP ${response.status} ${response.statusText}`
+    )
+  }
+
+  let data: unknown
+
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error("ASTRA API returned an invalid JSON response.")
+  }
+
+  if (!data || typeof data !== "object") {
+    throw new Error("ASTRA API returned an invalid response.")
+  }
+
+  const payload = data as {
+    count?: unknown
+    findings?: unknown
+  }
+
+  if (!Array.isArray(payload.findings)) {
+    throw new Error("ASTRA API response does not contain a valid findings list.")
+  }
 
   return {
-    count: data.count,
-    findings: data.findings.map(toFinding),
+    count:
+      typeof payload.count === "number"
+        ? payload.count
+        : payload.findings.length,
+    findings: payload.findings.map((item) =>
+      toFinding(item as CanonicalFinding)
+    ),
   }
 }
 
@@ -113,30 +160,67 @@ export async function reviewFinding(
   decision: "accept" | "modify" | "reject",
   notes?: string,
 ): Promise<Finding> {
-  const response = await fetch(
-    `${API_BASE_URL}/api/findings/${encodeURIComponent(findingId)}/review`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+  if (!findingId.trim()) {
+    throw new Error("Finding ID is required.")
+  }
+
+  let response: Response
+
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/findings/${encodeURIComponent(findingId)}/review`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          decision,
+          notes: notes ?? null,
+        }),
       },
-      body: JSON.stringify({
-        decision,
-        notes: notes ?? null,
-      }),
-    },
-  )
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null)
-
+    )
+  } catch {
     throw new Error(
-      errorData?.detail?.message ??
-        `ASTRA review API error: ${response.status}`,
+      "Unable to connect to the ASTRA backend. Make sure the API server is running."
     )
   }
 
-  const data = await response.json()
+  if (!response.ok) {
+    let errorData: {
+      detail?: {
+        message?: string
+      }
+    } | null = null
 
-  return toFinding(data.finding)
+    try {
+      errorData = await response.json()
+    } catch {
+      // Backend returned a non-JSON error response.
+    }
+
+    throw new Error(
+      errorData?.detail?.message ??
+        `ASTRA review API error: HTTP ${response.status} ${response.statusText}`,
+    )
+  }
+
+  let data: unknown
+
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error("ASTRA review API returned invalid JSON.")
+  }
+
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("finding" in data) ||
+    !data.finding
+  ) {
+    throw new Error("ASTRA review API returned an invalid finding.")
+  }
+
+  return toFinding(data.finding as CanonicalFinding)
 }

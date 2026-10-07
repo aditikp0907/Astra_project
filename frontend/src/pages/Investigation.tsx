@@ -62,6 +62,182 @@ function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
   );
 }
 
+function EvidencePanel({ finding }: { finding: Finding }) {
+  const evidence = [
+    {
+      label: "CVSS",
+      value: finding.cvss_score !== null ? finding.cvss_score.toFixed(1) : "Unavailable",
+      detail: finding.cvss_score !== null ? "Technical severity" : "No CVSS score",
+      active: finding.cvss_score !== null,
+    },
+    {
+      label: "EPSS",
+      value: finding.epss_score !== null ? finding.epss_score.toFixed(4) : "Unavailable",
+      detail: finding.epss_score !== null ? "Exploitation likelihood" : "No EPSS data",
+      active: finding.epss_score !== null,
+    },
+    {
+      label: "KEV",
+      value: finding.kev_listed ? "Listed" : "Not listed",
+      detail: finding.kev_listed
+        ? "Known exploited vulnerability"
+        : "Not present in KEV",
+      active: finding.kev_listed,
+    },
+    {
+      label: "Internet exposure",
+      value: finding.internet_facing ? "Exposed" : "Not exposed",
+      detail: finding.internet_facing
+        ? "Externally reachable asset"
+        : "No internet exposure",
+      active: finding.internet_facing,
+    },
+    {
+      label: "Asset criticality",
+      value: finding.asset_criticality,
+      detail: "Business/asset importance",
+      active: finding.asset_criticality !== "unknown",
+    },
+    {
+      label: "Data sensitivity",
+      value: finding.data_sensitivity,
+      detail: "Potential information impact",
+      active: finding.data_sensitivity !== "unknown",
+    },
+    {
+      label: "CTI",
+      value: finding.cti_available ? "Available" : "Unavailable",
+      detail: finding.cti_available
+        ? "Threat intelligence context available"
+        : "No CTI context available",
+      active: finding.cti_available,
+    },
+  ]
+
+  return (
+    <section className="rounded-xl border border-cyan-400/15 bg-[#0a1019]">
+      <div className="border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center gap-2">
+          <Shield size={15} className="text-cyan-400/70" />
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">
+              Evidence & Decision
+            </h2>
+            <p className="mt-1 text-[9px] text-slate-600">
+              Factors contributing to the ASTRA prioritisation
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-5">
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {evidence.map((item) => (
+            <div
+              key={item.label}
+              className={`rounded-lg border p-3 ${
+                item.active
+                  ? "border-slate-800 bg-[#080e17]"
+                  : "border-slate-800/60 bg-[#070c13]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  {item.label}
+                </span>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    item.active ? "bg-cyan-400" : "bg-slate-700"
+                  }`}
+                />
+              </div>
+
+              <div
+                className={`mt-2 text-sm font-semibold ${
+                  item.active ? "text-slate-200" : "text-slate-600"
+                }`}
+              >
+                {item.value}
+              </div>
+
+              <div className="mt-1 text-[9px] leading-4 text-slate-600">
+                {item.detail}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="rounded-lg border border-cyan-400/10 bg-cyan-400/[0.025] p-4">
+            <div className="text-[8px] uppercase tracking-[0.16em] text-cyan-400/60">
+              ASTRA outcome
+            </div>
+
+            <div className="mt-3 flex items-end justify-between gap-4">
+              <div>
+                <div className="text-2xl font-semibold text-cyan-400">
+                  {finding.astra_score}
+                </div>
+                <div className="mt-1 text-[9px] text-slate-600">
+                  Contextual ASTRA score
+                </div>
+              </div>
+
+              <PriorityBadge priority={finding.priority} />
+            </div>
+
+            <div className="mt-4">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[8px] uppercase tracking-[0.14em] text-slate-600">
+                  Confidence
+                </span>
+                <span className="text-[9px] font-semibold text-slate-300">
+                  {finding.confidence}%
+                </span>
+              </div>
+
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-cyan-400"
+                  style={{
+                    width: `${Math.min(Math.max(finding.confidence, 0), 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+            <div className="text-[8px] uppercase tracking-[0.16em] text-slate-600">
+              Priority drivers
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {finding.reasons.length > 0 ? (
+                finding.reasons.slice(0, 5).map((reason, index) => (
+                  <div
+                    key={`${reason}-${index}`}
+                    className="flex items-start gap-2 text-[10px] leading-4 text-slate-400"
+                  >
+                    <CircleDot
+                      size={11}
+                      className="mt-0.5 shrink-0 text-cyan-400/60"
+                    />
+                    <span>{reason}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-[10px] text-slate-600">
+                  No priority drivers recorded.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
 export default function Investigation({
   finding,
   onBack,
@@ -166,6 +342,8 @@ export default function Investigation({
 
         <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           <div className="space-y-5">
+            <EvidencePanel finding={finding} />
+
             <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-5 py-4">
                 <div className="flex items-center gap-2">
@@ -479,4 +657,6 @@ export default function Investigation({
     </div>
   );
 }
+
+
 

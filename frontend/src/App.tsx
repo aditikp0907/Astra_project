@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -27,8 +27,9 @@ import Assets from "./pages/Assets";
 import FindingIntake from "./pages/FindingIntake";
 import EngineHealth from "./pages/EngineHealth";
 import DecisionCenter from "./pages/DecisionCenter";
+import RiskMatrix from "./pages/RiskMatrix";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center" | "analysis";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -613,7 +614,15 @@ function App() {
               />
 
               <NavItem icon={<Activity />} label="Threat Intelligence" />
-              <NavItem icon={<BarChart3 />} label="Analysis" />
+              <NavItem
+  icon={<BarChart3 />}
+  label="Analysis"
+  active={page === "analysis"}
+  onClick={() => {
+    setPage("analysis");
+    setSelectedFinding(null);
+  }}
+/>
             </div>
 
             <div className="mb-3 mt-8 px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-700">
@@ -696,6 +705,16 @@ function App() {
                 setPage("findings");
               }}
             />
+          ) : page === "analysis" ? (
+            <main className="flex-1 overflow-auto">
+              <RiskMatrix
+                findings={findings}
+                onInvestigate={(finding) => {
+                  setSelectedFinding(finding);
+                  setPage("findings");
+                }}
+              />
+            </main>
           ) : page === "decision-center" ? (
             <main className="flex-1 overflow-auto">
               <DecisionCenter />
@@ -736,6 +755,11 @@ function App() {
 }
 
 export default App;
+
+
+
+
+
 
 
 
