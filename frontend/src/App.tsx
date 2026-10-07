@@ -29,10 +29,11 @@ import EngineHealth from "./pages/EngineHealth";
 import Reports from "./pages/Reports";
 import ThreatIntelligence from "./pages/ThreatIntelligence";
 import DecisionCenter from "./pages/DecisionCenter";
+import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "analysis" | "risk-operations" | "reports";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -645,6 +646,12 @@ function App() {
   onClick={() => navigate("decision-center")}
 />
               <NavItem
+                icon={<Activity />}
+                label="Decision Lab"
+                active={page === "decision-lab"}
+                onClick={() => navigate("decision-lab")}
+              />
+              <NavItem
                 icon={<Target />}
                 label="Risk Operations"
                 active={page === "risk-operations"}
@@ -740,6 +747,8 @@ function App() {
             <main className="flex-1 overflow-auto">
               <DecisionCenter />
             </main>
+          ) : page === "decision-lab" ? (
+            <DecisionLab findings={findings} />
           ) : page === "assets" ? (
             <main className="flex-1 overflow-auto">
               <Assets findings={findings} />

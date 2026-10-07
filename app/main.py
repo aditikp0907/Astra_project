@@ -701,6 +701,407 @@ def health():
 
 
 
+
+# ==========================================
+# DECISION LAB
+# ==========================================
+
+class DecisionLabWhatIfRequest(BaseModel):
+    internet_facing: bool | None = None
+    asset_criticality: str | None = None
+    data_sensitivity: str | None = None
+    confidentiality: str | None = None
+    integrity: str | None = None
+    availability: str | None = None
+
+
+class DecisionLabAcceptanceRequest(BaseModel):
+    decision: str
+    reason: str
+    expiry_date: str | None = None
+
+
+def _ensure_decision_lab_schema():
+    from app.persistence.database import get_connection
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS risk_acceptances (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                finding_id TEXT NOT NULL,
+                decision TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                expiry_date TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_risk_acceptances_finding
+            ON risk_acceptances(finding_id)
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS prioritization_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                finding_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                previous_score REAL,
+                new_score REAL,
+                previous_priority TEXT,
+                new_priority TEXT,
+                decision TEXT,
+                reason TEXT,
+                metadata TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_prioritization_history_finding
+            ON prioritization_history(finding_id)
+            """
+        )
+
+
+def _decision_lab_history(
+    finding_id: str,
+    event_type: str,
+    previous_score=None,
+    new_score=None,
+    previous_priority=None,
+    new_priority=None,
+    decision=None,
+    reason=None,
+    metadata=None,
+):
+    import json
+    from app.persistence.database import get_connection
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO prioritization_history (
+                finding_id,
+                event_type,
+                previous_score,
+                new_score,
+                previous_priority,
+                new_priority,
+                decision,
+                reason,
+                metadata,
+                created_at
+            )
+            VALUES (
+                :finding_id,
+                :event_type,
+                :previous_score,
+                :new_score,
+                :previous_priority,
+                :new_priority,
+                :decision,
+                :reason,
+                :metadata,
+                :created_at
+            )
+            """,
+            {
+                "finding_id": finding_id,
+                "event_type": event_type,
+                "previous_score": previous_score,
+                "new_score": new_score,
+                "previous_priority": previous_priority,
+                "new_priority": new_priority,
+                "decision": decision,
+                "reason": reason,
+                "metadata": json.dumps(metadata or {}),
+                "created_at": now,
+            },
+        )
+
+
+@app.post("/api/decision-lab/what-if/{finding_id}")
+def decision_lab_what_if(
+    finding_id: str,
+    request: DecisionLabWhatIfRequest,
+):
+    import copy
+
+    repository = FindingRepository()
+    finding = repository.get_canonical(finding_id)
+
+    if finding is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "not_found",
+                "message": f"Finding '{finding_id}' was not found.",
+            },
+        )
+
+    original_score = finding.assessment.astra_score
+    original_priority = (
+        finding.assessment.priority.value
+        if finding.assessment.priority
+        else None
+    )
+
+    simulated = copy.deepcopy(finding)
+
+    if request.internet_facing is not None:
+        simulated.asset.internet_facing = request.internet_facing
+
+    if request.asset_criticality is not None:
+        simulated.asset.criticality = request.asset_criticality
+
+    if request.data_sensitivity is not None:
+        simulated.asset.data_sensitivity = request.data_sensitivity
+
+    if request.confidentiality is not None:
+        simulated.impact.confidentiality = request.confidentiality
+
+    if request.integrity is not None:
+        simulated.impact.integrity = request.integrity
+
+    if request.availability is not None:
+        simulated.impact.availability = request.availability
+
+    assessed, errors = assess_canonical_finding(simulated)
+
+    simulated_score = assessed.assessment.astra_score
+
+    simulated_priority = (
+        assessed.assessment.priority.value
+        if assessed.assessment.priority
+        else None
+    )
+
+    cvss_original = finding.vulnerability.cvss_score
+    cvss_simulated = assessed.vulnerability.cvss_score
+
+    if cvss_original != cvss_simulated:
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "cvss_integrity_error",
+                "message": "What-If simulation altered the authoritative CVSS value.",
+            },
+        )
+
+    return {
+        "finding_id": finding_id,
+        "persisted": False,
+        "current": {
+            "astra_score": original_score,
+            "priority": original_priority,
+            "cvss_score": cvss_original,
+        },
+        "simulated": {
+            "astra_score": simulated_score,
+            "priority": simulated_priority,
+            "cvss_score": cvss_simulated,
+            "reasons": assessed.assessment.reasons,
+            "confidence": assessed.assessment.confidence,
+        },
+        "context": {
+            "internet_facing": simulated.asset.internet_facing,
+            "asset_criticality": simulated.asset.criticality,
+            "data_sensitivity": simulated.asset.data_sensitivity,
+            "confidentiality": simulated.impact.confidentiality,
+            "integrity": simulated.impact.integrity,
+            "availability": simulated.impact.availability,
+        },
+        "errors": [
+            getattr(error, "message", str(error))
+            for error in errors
+        ],
+    }
+
+
+@app.get("/api/decision-lab/acceptance/{finding_id}")
+def get_decision_lab_acceptance(finding_id: str):
+    _ensure_decision_lab_schema()
+
+    from app.persistence.database import get_connection
+
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT *
+            FROM risk_acceptances
+            WHERE finding_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (finding_id,),
+        ).fetchone()
+
+    if row is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No risk acceptance decision exists.",
+        )
+
+    return dict(row)
+
+
+@app.post("/api/decision-lab/acceptance/{finding_id}")
+def save_decision_lab_acceptance(
+    finding_id: str,
+    request: DecisionLabAcceptanceRequest,
+):
+    _ensure_decision_lab_schema()
+
+    allowed = {"accepted", "deferred", "cleared"}
+
+    decision = request.decision.strip().lower()
+    reason = request.reason.strip()
+
+    if decision not in allowed:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "invalid_decision",
+                "message": "Decision must be accepted, deferred, or cleared.",
+            },
+        )
+
+    if not reason:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "reason_required",
+                "message": "A reason is required for risk decisions.",
+            },
+        )
+
+    repository = FindingRepository()
+    finding = repository.get_canonical(finding_id)
+
+    if finding is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Finding '{finding_id}' was not found.",
+        )
+
+    from app.persistence.database import get_connection
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO risk_acceptances (
+                finding_id,
+                decision,
+                reason,
+                expiry_date,
+                created_at,
+                updated_at
+            )
+            VALUES (
+                :finding_id,
+                :decision,
+                :reason,
+                :expiry_date,
+                :created_at,
+                :updated_at
+            )
+            """,
+            {
+                "finding_id": finding_id,
+                "decision": decision,
+                "reason": reason,
+                "expiry_date": request.expiry_date,
+                "created_at": now,
+                "updated_at": now,
+            },
+        )
+
+        row = connection.execute(
+            """
+            SELECT *
+            FROM risk_acceptances
+            WHERE finding_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (finding_id,),
+        ).fetchone()
+
+    _decision_lab_history(
+        finding_id=finding_id,
+        event_type="risk_decision",
+        previous_score=finding.assessment.astra_score,
+        new_score=finding.assessment.astra_score,
+        previous_priority=(
+            finding.assessment.priority.value
+            if finding.assessment.priority
+            else None
+        ),
+        new_priority=(
+            finding.assessment.priority.value
+            if finding.assessment.priority
+            else None
+        ),
+        decision=decision,
+        reason=reason,
+        metadata={
+            "expiry_date": request.expiry_date,
+        },
+    )
+
+    return {
+        "status": "saved",
+        "acceptance": dict(row),
+    }
+
+
+@app.get("/api/decision-lab/history/{finding_id}")
+def get_decision_lab_history(finding_id: str):
+    _ensure_decision_lab_schema()
+
+    from app.persistence.database import get_connection
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                finding_id,
+                event_type,
+                previous_score,
+                new_score,
+                previous_priority,
+                new_priority,
+                decision,
+                reason,
+                metadata,
+                created_at
+            FROM prioritization_history
+            WHERE finding_id = ?
+            ORDER BY id DESC
+            """,
+            (finding_id,),
+        ).fetchall()
+
+    return {
+        "count": len(rows),
+        "history": [dict(row) for row in rows],
+    }
+
+
 # ==========================================
 # ATTACK PATHS
 # ==========================================
