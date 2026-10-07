@@ -13,19 +13,14 @@ def calculate_priority(
     CVSS remains the original technical severity standard.
     ASTRA does not modify CVSS.
 
-    ASTRA adds environmental and threat context:
-        - CVSS
-        - EPSS
-        - CISA KEV
-        - Internet exposure
-        - Asset criticality
-        - Data sensitivity
-        - CIA impact
+    Technical/threat risk = 60%
+    Environmental/context risk = 40%
 
     Unknown values contribute zero points and reduce confidence.
     """
 
-    score = 0
+    technical_score = 0
+    contextual_score = 0
     reasons: list[str] = []
 
     # ============================================================
@@ -37,25 +32,25 @@ def calculate_priority(
     if cvss is not None:
 
         if cvss >= 9.0:
-            score += 30
+            technical_score += 30
             reasons.append(
                 "Critical technical severity (CVSS >= 9.0)"
             )
 
         elif cvss >= 7.0:
-            score += 20
+            technical_score += 20
             reasons.append(
                 "High technical severity (CVSS >= 7.0)"
             )
 
         elif cvss >= 4.0:
-            score += 10
+            technical_score += 10
             reasons.append(
                 "Medium technical severity (CVSS 4.0-6.9)"
             )
 
         else:
-            score += 5
+            technical_score += 5
             reasons.append(
                 "Low technical severity (CVSS < 4.0)"
             )
@@ -69,25 +64,25 @@ def calculate_priority(
     if epss is not None:
 
         if epss >= 0.70:
-            score += 25
+            technical_score += 25
             reasons.append(
                 "Very high exploitation likelihood (EPSS >= 0.70)"
             )
 
         elif epss >= 0.30:
-            score += 18
+            technical_score += 18
             reasons.append(
                 "High exploitation likelihood (EPSS 0.30-0.69)"
             )
 
         elif epss >= 0.10:
-            score += 10
+            technical_score += 10
             reasons.append(
                 "Elevated exploitation likelihood (EPSS 0.10-0.29)"
             )
 
         elif epss >= 0.01:
-            score += 5
+            technical_score += 5
             reasons.append(
                 "Non-trivial exploitation likelihood (EPSS 0.01-0.09)"
             )
@@ -102,8 +97,7 @@ def calculate_priority(
     # ============================================================
 
     if finding.threat.kev_listed is True:
-        score += 25
-
+        technical_score += 25
         reasons.append(
             "CVE is listed in CISA Known Exploited Vulnerabilities"
         )
@@ -113,47 +107,49 @@ def calculate_priority(
     # ============================================================
 
     if finding.threat.cti_available is True:
-        score += 5
+        technical_score += 5
         reasons.append(
             "Relevant cyber threat intelligence is available"
         )
 
     if finding.threat.exploited_in_wild is True:
-        score += 15
+        technical_score += 15
         reasons.append(
             "Evidence indicates exploitation in the wild"
         )
 
     if finding.threat.threat_actor is not None:
-        score += 5
+        technical_score += 5
         reasons.append(
             "Threat actor association is available"
         )
 
     if finding.threat.campaign is not None:
-        score += 5
+        technical_score += 5
         reasons.append(
             "Campaign association is available"
         )
 
     if finding.threat.malware is not None:
-        score += 5
+        technical_score += 5
         reasons.append(
             "Malware association is available"
         )
 
     if finding.threat.attack_technique is not None:
-        score += 5
+        technical_score += 5
         reasons.append(
             "MITRE ATT&CK technique context is available"
         )
+
+    # Maximum technical score = 120.
 
     # ============================================================
     # 5. INTERNET EXPOSURE
     # ============================================================
 
     if finding.asset.internet_facing is True:
-        score += 15
+        contextual_score += 15
         reasons.append(
             "Asset is internet-facing"
         )
@@ -177,7 +173,7 @@ def calculate_priority(
             0,
         )
 
-        score += points
+        contextual_score += points
 
         if criticality.lower() == "high":
             reasons.append(
@@ -213,7 +209,7 @@ def calculate_priority(
             0,
         )
 
-        score += points
+        contextual_score += points
 
         if sensitivity.lower() == "high":
             reasons.append(
@@ -238,29 +234,26 @@ def calculate_priority(
     cia_fields = [
         (
             finding.impact.confidentiality,
-            "Confidentiality impact is high",
             "Compromise could expose sensitive information",
         ),
         (
             finding.impact.integrity,
-            "Integrity impact is high",
             "Compromise could allow important records to be modified",
         ),
         (
             finding.impact.availability,
-            "Availability impact is high",
             "Compromise could significantly disrupt the service",
         ),
     ]
 
-    for impact, high_reason, impact_reason in cia_fields:
+    for impact, impact_reason in cia_fields:
 
         if impact is None:
             continue
 
         normalized = impact.lower()
 
-        score += impact_points.get(
+        contextual_score += impact_points.get(
             normalized,
             0,
         )
@@ -268,9 +261,23 @@ def calculate_priority(
         if normalized == "high":
             reasons.append(impact_reason)
 
+    # Maximum contextual score = 80.
+
     # ============================================================
-    # 9. NORMALIZE ASTRA SCORE
+    # 9. NORMALISE TWO COMPONENTS
     # ============================================================
+
+    technical_component = (
+        min(max(technical_score, 0), 120) / 120
+    ) * 60
+
+    contextual_component = (
+        min(max(contextual_score, 0), 80) / 80
+    ) * 40
+
+    score = round(
+        technical_component + contextual_component
+    )
 
     score = min(max(score, 0), 100)
 
@@ -292,7 +299,8 @@ def calculate_priority(
     # ============================================================
 
     evidence = 0
-    total = 10
+
+    total = 11
 
     if finding.vulnerability.cve_id is not None:
         evidence += 1
@@ -324,12 +332,17 @@ def calculate_priority(
     if finding.impact.integrity is not None:
         evidence += 1
 
+    if finding.impact.availability is not None:
+        evidence += 1
+
     confidence = round(
         (evidence / total) * 100
     )
 
+    confidence = min(max(confidence, 0), 100)
+
     # ============================================================
-    # 12. RETURN ASTRA ASSESSMENT
+    # 12. RETURN
     # ============================================================
 
     return AssessmentContext(
@@ -338,3 +351,4 @@ def calculate_priority(
         confidence=confidence,
         reasons=reasons,
     )
+

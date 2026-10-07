@@ -26,11 +26,13 @@ import Investigation from "./pages/Investigation";
 import Assets from "./pages/Assets";
 import FindingIntake from "./pages/FindingIntake";
 import EngineHealth from "./pages/EngineHealth";
+import Reports from "./pages/Reports";
+import ThreatIntelligence from "./pages/ThreatIntelligence";
 import DecisionCenter from "./pages/DecisionCenter";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "decision-center" | "analysis" | "risk-operations";
+type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "analysis" | "risk-operations" | "reports";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -614,7 +616,12 @@ function App() {
                 onClick={() => navigate("add-finding")}
               />
 
-              <NavItem icon={<Activity />} label="Threat Intelligence" />
+              <NavItem
+                icon={<Activity />}
+                label="Threat Intelligence"
+                active={page === "threat-intelligence"}
+                onClick={() => navigate("threat-intelligence")}
+              />
               <NavItem
   icon={<BarChart3 />}
   label="Analysis"
@@ -642,11 +649,15 @@ function App() {
                 label="Risk Operations"
                 active={page === "risk-operations"}
                 onClick={() => {
+                  if (!selectedFinding && findings.length > 0) {
+                    setSelectedFinding(findings[0]);
+                  }
                   setPage("risk-operations");
-                  setSelectedFinding(null);
                 }}
               />
-              <NavItem icon={<FileText />} label="Reports" />
+              <NavItem icon={<FileText />} label="Reports"
+                active={page === "reports"}
+                onClick={() => navigate("reports")} />
               <NavItem icon={<Settings />} label="Engine Health" active={page === "engine-health"} onClick={() => navigate("engine-health")} />
             </div>
           </div>
@@ -755,6 +766,14 @@ function App() {
                 }}
               />
             </main>
+          ) : page === "threat-intelligence" ? (
+            <main className="flex-1 overflow-auto">
+              <ThreatIntelligence findings={findings} />
+            </main>
+          ) : page === "reports" ? (
+            <main className="flex-1 overflow-auto">
+              <Reports findings={findings} />
+            </main>
           ) : page === "engine-health" ? (
             <EngineHealth />
           ) : (
@@ -779,6 +798,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
