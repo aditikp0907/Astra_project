@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowRight, CornerDownLeft, RotateCcw, X } from "lucide-react";
 
 import type { Finding } from "../api/findings";
 import { effectivePriority } from "../api/findings";
 import { STARTER_QUESTIONS, answer } from "../lib/ask";
 import type { AskAnswer, AskContext } from "../lib/ask";
 import type { Page } from "../lib/routes";
+import { AstraMark } from "./AstraMark";
 import { KevBadge, PriorityBadge } from "./Badges";
 
 interface Message {
@@ -24,39 +25,26 @@ interface Props {
   onNavigate: (page: Page, options?: { findingId?: string | null; view?: string | null }) => void;
 }
 
-/** Reveals text quickly, like a reply being written. Respects reduced motion. */
-function Typed({ text, onDone }: { text: string; onDone: () => void }) {
-  const [shown, setShown] = useState(0);
+/** A brief scan while the query resolves, then reveals the answer. */
+function Resolving({ onDone }: { onDone: () => void }) {
   const done = useRef(onDone);
   useEffect(() => {
     done.current = onDone;
   });
 
   useEffect(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      const frame = requestAnimationFrame(() => {
-        setShown(text.length);
-        done.current();
-      });
-      return () => cancelAnimationFrame(frame);
-    }
-    let count = 0;
-    const timer = window.setInterval(() => {
-      count = Math.min(count + 4, text.length);
-      setShown(count);
-      if (count >= text.length) {
-        window.clearInterval(timer);
-        done.current();
-      }
-    }, 14);
-    return () => window.clearInterval(timer);
-  }, [text]);
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => done.current(), reduced ? 0 : 520);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
-    <>
-      {text.slice(0, shown)}
-      {shown < text.length && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-cyan-400 align-middle" />}
-    </>
+    <div className="space-y-2 py-1" aria-label="Resolving query">
+      <div className="relative h-0.5 overflow-hidden rounded-full bg-slate-800">
+        <div className="scan-line absolute inset-y-0 w-1/3 bg-cyan-400" />
+      </div>
+      <div className="font-mono text-[11px] text-slate-500">Querying findings and risk decisions…</div>
+    </div>
   );
 }
 
@@ -65,7 +53,7 @@ function FindingCard({ finding, onOpen }: { finding: Finding; onOpen: () => void
     <button
       type="button"
       onClick={onOpen}
-      className="lift group flex w-full items-center gap-3 rounded-xl border border-slate-800 bg-surface px-3.5 py-3 text-left"
+      className="lift group flex w-full items-center gap-3 rounded-lg border border-slate-800 bg-surface px-3.5 py-2.5 text-left"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -146,14 +134,16 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
       className="animate-drawer fixed inset-y-0 right-0 z-[66] flex w-full max-w-[460px] flex-col border-l border-slate-800 bg-canvas shadow-2xl"
       aria-label="Ask ASTRA"
     >
-      <header className="flex items-center justify-between gap-3 border-b border-slate-800 bg-surface px-5 py-4">
+      <header className="ink flex items-center justify-between gap-3 bg-sidebar px-5 py-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-400 text-white shadow-sm">
-            <Sparkles size={16} className="text-[var(--on-brand)]" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
+            <AstraMark size={19} />
           </span>
           <div>
-            <div className="font-display text-lg leading-tight text-white">Ask ASTRA</div>
-            <div className="text-[11px] text-slate-500">Answers come only from your findings and decisions</div>
+            <div className="font-display text-[15px] font-bold leading-tight text-white">Ask ASTRA</div>
+            <div className="text-[11px] text-slate-500">
+              Evidence query · {context.findings.length} findings, {context.decisions.length} risk decisions
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -162,8 +152,8 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
               type="button"
               onClick={() => setMessages([])}
               className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-900 hover:text-slate-200"
-              title="New conversation"
-              aria-label="New conversation"
+              title="Clear queries"
+              aria-label="Clear queries"
             >
               <RotateCcw size={15} />
             </button>
@@ -181,20 +171,23 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
 
       <div ref={listRef} className="flex-1 space-y-5 overflow-y-auto px-5 py-6">
         {messages.length === 0 && (
-          <div className="animate-enter pt-6 text-center">
-            <div className="font-display text-2xl text-white">What would you like to know?</div>
-            <p className="mx-auto mt-2 max-w-xs text-[13px] leading-5 text-slate-500">
-              Ask about priorities, exploited vulnerabilities, exposure, accepted risks, or any CVE or asset.
+          <div className="animate-enter pt-2">
+            <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-cyan-300">Query your risk</div>
+            <div className="font-display mt-2 text-2xl font-bold text-white">What do you need to know?</div>
+            <p className="mt-2 max-w-sm text-[13px] leading-5 text-slate-500">
+              Priorities, exploited vulnerabilities, exposure, accepted risks, or any CVE or asset by name.
             </p>
-            <div className="stagger mt-6 grid gap-2 text-left">
+            <div className="stagger mt-6 divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-surface">
               {STARTER_QUESTIONS.map((question) => (
                 <button
                   key={question}
                   type="button"
                   onClick={() => ask(question)}
-                  className="lift rounded-xl border border-slate-800 bg-surface px-4 py-3 text-[13px] text-slate-300 hover:border-cyan-400/40 hover:text-cyan-300"
+                  className="group flex w-full items-center gap-3 px-4 py-3 text-left text-[13px] text-slate-300 transition hover:bg-cyan-400/[0.05] hover:text-cyan-300"
                 >
-                  {question}
+                  <span className="font-mono text-cyan-400">›</span>
+                  <span className="flex-1">{question}</span>
+                  <ArrowRight size={13} className="text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-cyan-400" />
                 </button>
               ))}
             </div>
@@ -203,28 +196,26 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
 
         {messages.map((message) =>
           message.role === "user" ? (
-            <div key={message.id} className="animate-enter flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-cyan-400 px-4 py-2.5 text-[13.5px] leading-5 text-[var(--on-brand)]">
-                {message.text}
-              </div>
+            <div key={message.id} className="animate-enter flex items-baseline gap-2.5 pt-1">
+              <span className="font-mono text-sm font-semibold text-cyan-400">›</span>
+              <span className="text-[14px] font-semibold text-white">{message.text}</span>
             </div>
           ) : (
-            <div key={message.id} className="animate-enter flex gap-3">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-violet-400">
-                <Sparkles size={13} className="text-[var(--on-brand)]" />
-              </span>
-              <div className="min-w-0 flex-1 space-y-3">
-                <p className="text-[14px] leading-6 text-slate-200">
-                  {typing === message.id ? <Typed text={message.text} onDone={() => setTyping(null)} /> : message.text}
-                </p>
+            <div key={message.id} className="animate-enter -mt-2 border-l-2 border-cyan-400/60 pl-4">
+              <div className="min-w-0 space-y-3">
+                {typing === message.id ? (
+                  <Resolving onDone={() => setTyping(null)} />
+                ) : (
+                  <p className="animate-fade text-[14px] leading-6 text-slate-200">{message.text}</p>
+                )}
 
                 {typing !== message.id && message.answer && (
                   <div className="stagger space-y-3">
                     {message.answer.bullets && message.answer.bullets.length > 0 && (
-                      <ul className="space-y-1.5 rounded-xl border border-slate-800 bg-surface p-3.5">
+                      <ul className="space-y-1.5 rounded-lg border border-slate-800 bg-surface p-3.5">
                         {message.answer.bullets.map((bullet) => (
                           <li key={bullet} className="flex gap-2 text-[12.5px] leading-5 text-slate-400">
-                            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-cyan-400" />
+                            <span className="mt-2 h-1 w-1 shrink-0 rounded-sm bg-cyan-400" />
                             {bullet}
                           </li>
                         ))}
@@ -250,7 +241,7 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
                             key={action.label}
                             type="button"
                             onClick={() => go(action.page, { view: action.view, findingId: action.findingId })}
-                            className="flex items-center gap-1.5 rounded-full bg-cyan-400/10 px-3 py-1.5 text-[12px] font-medium text-cyan-300 transition hover:bg-cyan-400/20"
+                            className="flex items-center gap-1.5 rounded-md bg-cyan-400 px-3 py-1.5 text-[12px] font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
                           >
                             {action.label} <ArrowRight size={12} />
                           </button>
@@ -260,7 +251,7 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
                             key={question}
                             type="button"
                             onClick={() => ask(question)}
-                            className="rounded-full border border-slate-800 bg-surface px-3 py-1.5 text-[12px] text-slate-400 transition hover:border-cyan-400/40 hover:text-cyan-300"
+                            className="rounded-md border border-slate-800 bg-surface px-3 py-1.5 text-[12px] text-slate-400 transition hover:border-cyan-400/40 hover:text-cyan-300"
                           >
                             {question}
                           </button>
@@ -282,7 +273,8 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
           ask(input);
         }}
       >
-        <div className="flex items-end gap-2 rounded-2xl border border-slate-800 bg-field p-2 pl-4 transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-cyan-400)_12%,transparent)]">
+        <div className="flex items-end gap-2 rounded-xl border border-slate-800 bg-field p-2 pl-3 transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-cyan-400)_12%,transparent)]">
+          <span className="py-1.5 font-mono text-sm font-semibold text-cyan-400">›</span>
           <textarea
             ref={inputRef}
             value={input}
@@ -294,20 +286,20 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
                 ask(input);
               }
             }}
-            placeholder="Ask about your risk…"
+            placeholder="Query your risk, a CVE or an asset…"
             className="max-h-32 flex-1 resize-none bg-transparent py-1.5 text-[14px] text-slate-200 outline-none placeholder:text-slate-500 focus-visible:outline-none"
           />
           <button
             type="submit"
             disabled={!input.trim()}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-400 text-[var(--on-brand)] transition hover:bg-cyan-300 disabled:opacity-30"
-            aria-label="Ask"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cyan-400 text-[var(--on-brand)] transition hover:bg-cyan-300 disabled:opacity-30"
+            aria-label="Run query"
           >
-            <ArrowUp size={16} />
+            <CornerDownLeft size={15} />
           </button>
         </div>
         <div className="mt-2 text-center text-[10.5px] text-slate-500">
-          Computed from ASTRA's data, never generated. <kbd>Ctrl J</kbd> to open anywhere.
+          Answers are computed from ASTRA's evidence, never generated. <kbd>Ctrl J</kbd> anywhere.
         </div>
       </form>
     </aside>

@@ -10,7 +10,7 @@ import {
   Inbox,
   Scale,
   ShieldAlert,
-  Sparkles,
+  PlayCircle,
   Wrench,
 } from "lucide-react";
 
@@ -18,6 +18,7 @@ import type { Finding, Priority } from "../api/findings";
 import { effectivePriority, isActive } from "../api/findings";
 import type { Page } from "../lib/routes";
 import { FACTOR_LABELS, epssLabel } from "../lib/format";
+import { AstraMark, Constellation } from "../components/AstraMark";
 import CountUp from "../components/CountUp";
 import { FindingPriority, KevBadge } from "../components/Badges";
 import { PRIORITY_DOT, PRIORITY_TEXT } from "../lib/labels";
@@ -49,13 +50,6 @@ interface GovernanceSummary {
   count: number;
   stale: number;
   decisions?: GovernanceDecision[];
-}
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
 }
 
 const PRIORITY_ORDER: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
@@ -505,7 +499,7 @@ function AttentionQueue({ findings, onOpen, onAll }: { findings: Finding[]; onOp
 function Onboarding({ onNavigate, onLoadDemo, demoLoading }: Pick<Props, "onNavigate" | "onLoadDemo" | "demoLoading">) {
   const options = [
     {
-      icon: <Sparkles size={18} />,
+      icon: <PlayCircle size={18} />,
       title: "Load the demo environment",
       text: "A fictional company with real CVEs, an asset inventory and risk decisions. Threat intelligence is fetched live from NVD, EPSS and CISA KEV.",
       action: demoLoading ? "Loading…" : "Load demo",
@@ -615,77 +609,126 @@ export default function CommandCenter({ findings, loading, error, governance, on
           .filter(Boolean)
           .join(" · ") || "Your findings are reviewed and your decisions hold.";
 
+  const title =
+    stats.active.length === 0
+      ? findings.length
+        ? "All clear."
+        : "Welcome to ASTRA."
+      : stats.counts.HIGH
+        ? `${stats.counts.HIGH} finding${stats.counts.HIGH === 1 ? " needs" : "s need"} action now.`
+        : "No HIGH priority findings open.";
+
   return (
     <div className="mx-auto max-w-[1680px] p-6 lg:p-8">
-      <header className="relative mb-8 overflow-hidden rounded-2xl border border-slate-800 bg-surface px-6 py-10 lg:px-12 lg:py-14">
-        <div className="grid-backdrop pointer-events-none absolute inset-0 opacity-60" />
-        <div className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full bg-cyan-400/[0.10] blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-violet-400/[0.08] blur-3xl" />
+      <header className="ink relative mb-6 overflow-hidden rounded-2xl bg-sidebar">
+        <Constellation className="pointer-events-none absolute inset-0 h-full w-full text-cyan-300 [mask-image:linear-gradient(to_left,black_25%,transparent_70%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,color-mix(in_srgb,var(--color-cyan-400)_22%,transparent),transparent_55%)]" />
 
-        <div className="relative mx-auto max-w-3xl text-center">
-          <div className="animate-enter inline-flex items-center gap-2 rounded-full border border-slate-800 bg-inset px-3 py-1 text-[11.5px] text-slate-500">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+        <div className="relative grid gap-8 px-6 py-8 lg:grid-cols-[1.35fr_1fr] lg:px-10 lg:py-10">
+          <div className="min-w-0">
+            <div className="animate-enter flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-semibold uppercase tracking-[0.16em]">
+              <span className="flex items-center gap-2 text-cyan-300">
+                <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Risk briefing
+              </span>
+              <span className="text-slate-500">
+                {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+              </span>
+            </div>
+            <h1 className="animate-enter mt-4 text-3xl font-bold text-white lg:text-[2.6rem] lg:leading-[1.12]">
+              {title}
+            </h1>
+            <p className="animate-enter mt-3 max-w-xl text-[14.5px] leading-6 text-slate-400">{headline}</p>
+
+            <form
+              className="animate-enter mt-7 max-w-2xl"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (question.trim()) onAsk(question.trim());
+                setQuestion("");
+              }}
+            >
+              <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-field/80 p-1.5 pl-4 backdrop-blur transition focus-within:border-cyan-400/60 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-cyan-400)_18%,transparent)]">
+                <span className="font-mono text-sm font-semibold text-cyan-400">›</span>
+                <input
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  placeholder="Query your risk: what should I fix first?"
+                  className="h-10 min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-slate-500 focus-visible:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="flex h-10 shrink-0 items-center gap-2 rounded-lg bg-cyan-400 px-4 text-[13px] font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
+                >
+                  <AstraMark size={14} /> Ask ASTRA
+                </button>
+              </div>
+            </form>
+
+            <div className="stagger mt-3 flex flex-wrap gap-2">
+              {["What should I fix first?", "Which accepted risks are no longer safe?", "What is exposed to the internet?", "What can safely wait?"].map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => onAsk(chip)}
+                  className="rounded-md border border-slate-700/80 bg-slate-900/60 px-2.5 py-1 text-[12px] text-slate-400 transition hover:border-cyan-400/50 hover:text-cyan-200"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
           </div>
-          <h1 className="animate-enter mt-5 text-4xl text-white lg:text-[3rem] lg:leading-[1.1]">
-            {greeting()}.
-            <span className="block text-slate-500">Here is your risk today.</span>
-          </h1>
-          <p className="animate-enter mx-auto mt-4 max-w-xl text-[15px] leading-6 text-slate-500">{headline}</p>
 
-          <form
-            className="animate-enter mx-auto mt-8 max-w-2xl"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (question.trim()) onAsk(question.trim());
-              setQuestion("");
-            }}
-          >
-            <div className="flex items-center gap-2 rounded-2xl border border-slate-800 bg-field p-2 pl-5 text-left shadow-[var(--shadow-card)] transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-cyan-400)_12%,transparent)]">
-              <Sparkles size={18} className="shrink-0 text-cyan-400" />
-              <input
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Ask ASTRA: what should I fix first? Is my accepted risk still safe?"
-                className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-slate-200 outline-none placeholder:text-slate-500 focus-visible:outline-none"
-              />
+          <div className="animate-enter flex flex-col justify-between gap-5 rounded-xl border border-slate-800 bg-slate-950/60 p-5 backdrop-blur">
+            <div>
+              <div className="flex items-baseline justify-between">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-slate-500">Open exposure</span>
+                <span className="font-mono text-[11px] text-slate-500">{stats.active.length} open</span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {(["HIGH", "MEDIUM", "LOW"] as Priority[]).map((priority) => {
+                  const value = stats.counts[priority];
+                  const share = stats.active.length ? (value / stats.active.length) * 100 : 0;
+                  return (
+                    <button
+                      key={priority}
+                      type="button"
+                      onClick={() => onNavigate("findings", { view: priority === "HIGH" ? "high" : "all" })}
+                      className="group block w-full text-left"
+                    >
+                      <div className="flex items-baseline justify-between text-[12px]">
+                        <span className="font-semibold tracking-wide text-slate-300 group-hover:text-white">{priority}</span>
+                        <span className="font-mono text-lg font-semibold text-white">
+                          <CountUp value={value} />
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-700 ${PRIORITY_DOT[priority]}`}
+                          style={{ width: `${Math.max(share, value ? 3 : 0)}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 border-t border-slate-800 pt-4 text-[12px]">
               <button
-                type="submit"
-                className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-cyan-400 px-4 text-sm font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
+                type="button"
+                onClick={() => onNavigate("add-finding")}
+                className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 font-medium text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
               >
-                Ask <ArrowRight size={15} />
+                <FileUp size={14} /> Add findings
+              </button>
+              <button
+                type="button"
+                onClick={onOpenPalette}
+                className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 font-medium text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+              >
+                <Command size={14} /> Jump <kbd className="hidden sm:inline">Ctrl K</kbd>
               </button>
             </div>
-          </form>
-
-          <div className="stagger mt-4 flex flex-wrap justify-center gap-2">
-            {["What should I fix first?", "Which accepted risks are no longer safe?", "What is exposed to the internet?", "What can safely wait?"].map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => onAsk(chip)}
-                className="rounded-full border border-slate-800 bg-surface px-3.5 py-1.5 text-[12.5px] text-slate-500 transition hover:-translate-y-0.5 hover:border-cyan-400/40 hover:text-cyan-300"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-8 flex flex-wrap justify-center gap-3 text-[12.5px]">
-            <button
-              type="button"
-              onClick={() => onNavigate("add-finding")}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-slate-400 transition hover:bg-slate-900 hover:text-slate-200"
-            >
-              <FileUp size={14} /> Add findings
-            </button>
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-slate-400 transition hover:bg-slate-900 hover:text-slate-200"
-            >
-              <Command size={14} /> Jump anywhere <kbd>Ctrl K</kbd>
-            </button>
           </div>
         </div>
       </header>

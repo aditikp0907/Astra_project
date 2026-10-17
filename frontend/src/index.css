@@ -3,154 +3,167 @@
 /*
  * ASTRA visual identity
  *
- * Warm, editorial neutrals (paper and ink), one confident brand colour
- * (indigo) and a severity scale kept apart from it: red HIGH, amber MEDIUM,
- * green LOW. Indigo is never used for risk, so colour always means one thing.
+ * A constellation brand ("astra" means stars): deep ink navy for the
+ * navigation and briefing panels, a cool, crisp canvas for the work, one
+ * brand colour (Astra blue) and a severity scale kept apart from it: red
+ * HIGH, amber MEDIUM, green LOW. Blue is never used for risk, so colour
+ * always means one thing.
  *
  * Pages are written against one set of Tailwind colour names; each theme
- * remaps those names. "cyan" is the brand colour (indigo), "violet" the
- * reasoning/governance accent (plum), "slate" the neutral ink scale, and
- * "white" the strongest text colour.
+ * remaps those names. "cyan" is the brand colour (Astra blue), "violet" the
+ * reasoning/governance accent, "slate" the neutral scale, and "white" the
+ * strongest text colour. The `.ink` scope applies the navy palette to one
+ * element (sidebar, briefing) whatever the page theme.
  */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
-  --font-serif: "Source Serif 4 Variable", "Source Serif Pro", Georgia, serif;
+  --font-display: "Manrope Variable", "Inter Variable", ui-sans-serif, system-ui,
+    sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas,
     monospace;
 
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.875rem;
-  --radius-2xl: 1.25rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
 
   /* Light theme is the default. */
-  --color-canvas: #f5f3ee;
-  --color-sidebar: #faf9f6;
+  --color-canvas: #eef1f6;
+  --color-sidebar: #0a1020;
   --color-surface: #ffffff;
-  --color-inset: #f8f6f2;
+  --color-inset: #f5f7fb;
   --color-field: #ffffff;
 }
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --shadow-card: 0 1px 2px rgba(28, 25, 20, 0.04), 0 2px 8px -2px rgba(28, 25, 20, 0.06);
-  --shadow-lift: 0 14px 34px -16px rgba(55, 48, 163, 0.28);
-  --ring: rgba(79, 70, 229, 0.45);
+  --shadow-card: 0 1px 2px rgba(10, 16, 32, 0.05), 0 1px 3px rgba(10, 16, 32, 0.04);
+  --shadow-lift: 0 12px 28px -14px rgba(36, 73, 224, 0.32);
+  --ring: rgba(47, 91, 255, 0.45);
 
-  --color-canvas: #f5f3ee;
-  --color-sidebar: #faf9f6;
+  --color-canvas: #eef1f6;
+  --color-sidebar: #0a1020;
   --color-surface: #ffffff;
-  --color-inset: #f8f6f2;
+  --color-inset: #f5f7fb;
   --color-field: #ffffff;
 
-  --color-white: #1a1915;
+  --color-white: #0a1020;
   --on-brand: #ffffff;
 
-  --color-slate-50: #1a1915;
-  --color-slate-100: #1a1915;
-  --color-slate-200: #23211d;
-  --color-slate-300: #35322c;
-  --color-slate-400: #555048;
-  --color-slate-500: #6d675e;
-  --color-slate-600: #878177;
-  --color-slate-700: #d5d0c5;
-  --color-slate-800: #e7e3da;
-  --color-slate-900: #f0ede6;
-  --color-slate-950: #f8f6f2;
+  --color-slate-50: #0a1020;
+  --color-slate-100: #0a1020;
+  --color-slate-200: #111a2c;
+  --color-slate-300: #253149;
+  --color-slate-400: #445169;
+  --color-slate-500: #5f6b84;
+  --color-slate-600: #8490a6;
+  --color-slate-700: #cbd3e0;
+  --color-slate-800: #dfe4ed;
+  --color-slate-900: #ebeef4;
+  --color-slate-950: #f5f7fb;
 
-  /* Brand: indigo */
-  --color-cyan-100: #312e81;
-  --color-cyan-200: #3730a3;
-  --color-cyan-300: #4338ca;
-  --color-cyan-400: #4f46e5;
-  --color-cyan-500: #4f46e5;
-  --color-indigo-300: #4338ca;
-  --color-indigo-400: #4f46e5;
+  /* Brand: Astra blue */
+  --color-cyan-100: #142b85;
+  --color-cyan-200: #1a36a8;
+  --color-cyan-300: #2145d6;
+  --color-cyan-400: #2f5bff;
+  --color-cyan-500: #2f5bff;
+  --color-indigo-300: #2145d6;
+  --color-indigo-400: #2f5bff;
 
-  /* Reasoning and governance: plum */
-  --color-violet-300: #9b2c6c;
-  --color-violet-400: #b8327f;
+  /* Reasoning and governance: violet */
+  --color-violet-300: #6528d7;
+  --color-violet-400: #7c3aed;
 
-  /* In progress: blue */
-  --color-sky-300: #1d4ed8;
-  --color-sky-400: #2563eb;
-  --color-sky-500: #2563eb;
-  --color-blue-400: #2563eb;
+  /* In progress: sky */
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
+  --color-sky-500: #0284c7;
+  --color-blue-400: #0284c7;
 
   /* Severity */
   --color-red-200: #8f1d14;
   --color-red-300: #b42318;
-  --color-red-400: #d92d20;
-  --color-red-500: #d92d20;
+  --color-red-400: #e0322a;
+  --color-red-500: #e0322a;
   --color-rose-300: #c01048;
   --color-amber-200: #7a4106;
   --color-amber-300: #a15c07;
-  --color-amber-400: #e09112;
-  --color-amber-500: #e09112;
+  --color-amber-400: #f59e0b;
+  --color-amber-500: #f59e0b;
   --color-emerald-200: #05603a;
   --color-emerald-300: #067647;
-  --color-emerald-400: #17a865;
-  --color-emerald-500: #17a865;
+  --color-emerald-400: #12b76a;
+  --color-emerald-500: #12b76a;
 }
 
-/* Dark: warm charcoal, not cyber navy. */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-lift: 0 16px 36px -18px rgba(0, 0, 0, 0.7);
-  --ring: rgba(139, 135, 247, 0.55);
+/* Dark: deep space navy. Also the palette of every `.ink` panel. */
+:root[data-theme="dark"],
+.ink {
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 16px 36px -18px rgba(0, 0, 0, 0.75);
+  --ring: rgba(109, 140, 255, 0.6);
 
-  --color-canvas: #141311;
-  --color-sidebar: #181715;
-  --color-surface: #1d1c19;
-  --color-inset: #191816;
-  --color-field: #171614;
+  --color-canvas: #070b16;
+  --color-sidebar: #0a1020;
+  --color-surface: #0f1729;
+  --color-inset: #0c1323;
+  --color-field: #0b1222;
 
-  --color-white: #f5f3ee;
-  --on-brand: #12111a;
+  --color-white: #f3f6fc;
+  --on-brand: #ffffff;
 
-  --color-slate-50: #f5f3ee;
-  --color-slate-100: #f2efe9;
-  --color-slate-200: #e6e2da;
-  --color-slate-300: #d0cbc1;
-  --color-slate-400: #aca69b;
-  --color-slate-500: #8d877c;
-  --color-slate-600: #6f6a60;
-  --color-slate-700: #3b3833;
-  --color-slate-800: #2d2b27;
-  --color-slate-900: #23211e;
-  --color-slate-950: #191816;
+  --color-slate-50: #f3f6fc;
+  --color-slate-100: #eef2fa;
+  --color-slate-200: #dfe5f1;
+  --color-slate-300: #c0c9da;
+  --color-slate-400: #95a1b8;
+  --color-slate-500: #707d96;
+  --color-slate-600: #56627a;
+  --color-slate-700: #2a3550;
+  --color-slate-800: #1c2640;
+  --color-slate-900: #141d33;
+  --color-slate-950: #0e162a;
 
-  --color-cyan-100: #dcdbff;
-  --color-cyan-200: #c7c5ff;
-  --color-cyan-300: #aba8ff;
-  --color-cyan-400: #8b87f7;
-  --color-cyan-500: #7c77f0;
-  --color-indigo-300: #aba8ff;
-  --color-indigo-400: #8b87f7;
+  --color-cyan-100: #dbe3ff;
+  --color-cyan-200: #bccbff;
+  --color-cyan-300: #93acff;
+  --color-cyan-400: #4d74ff;
+  --color-cyan-500: #4d74ff;
+  --color-indigo-300: #93acff;
+  --color-indigo-400: #4d74ff;
 
-  --color-violet-300: #f2a0cf;
-  --color-violet-400: #e16aae;
+  --color-violet-300: #c4a5ff;
+  --color-violet-400: #9d6bff;
 
-  --color-sky-300: #9cc0ff;
-  --color-sky-400: #6ea2ff;
-  --color-sky-500: #6ea2ff;
-  --color-blue-400: #6ea2ff;
+  --color-sky-300: #8fd3ff;
+  --color-sky-400: #38b6ff;
+  --color-sky-500: #38b6ff;
+  --color-blue-400: #38b6ff;
 
   --color-red-200: #fbb4ae;
-  --color-red-300: #f7877e;
-  --color-red-400: #f0625a;
-  --color-red-500: #f0625a;
+  --color-red-300: #ff8a80;
+  --color-red-400: #ff5d52;
+  --color-red-500: #ff5d52;
   --color-rose-300: #f58aa8;
-  --color-amber-200: #fbd9a0;
-  --color-amber-300: #f5c26b;
-  --color-amber-400: #f0b03f;
-  --color-amber-500: #f0b03f;
-  --color-emerald-200: #a7ecc8;
-  --color-emerald-300: #74d6a3;
-  --color-emerald-400: #3fbf85;
-  --color-emerald-500: #3fbf85;
+  --color-amber-200: #fde2a8;
+  --color-amber-300: #fcc75e;
+  --color-amber-400: #f9b233;
+  --color-amber-500: #f9b233;
+  --color-emerald-200: #a7f0cb;
+  --color-emerald-300: #5fe0a2;
+  --color-emerald-400: #2fcf85;
+  --color-emerald-500: #2fcf85;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+.ink {
+  color-scheme: dark;
+  color: var(--color-slate-300);
 }
 
 :root {
@@ -163,16 +176,14 @@
   text-rendering: optimizeLegibility;
 }
 
-/* Page titles in the editorial serif; everything else stays in Inter. */
+/* Headings in the geometric display face; everything else stays in Inter. */
 h1,
 .font-display {
-  font-family: var(--font-serif);
-  font-weight: 500 !important;
-  letter-spacing: -0.015em;
-  font-optical-sizing: auto;
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
 }
 
-/* Cards float on the paper background with a soft shadow. */
+/* Cards sit on the canvas with a hairline shadow. */
 .bg-surface.rounded-xl,
 .bg-surface.rounded-2xl {
   box-shadow: var(--shadow-card);
@@ -368,6 +379,24 @@ select option {
   mask-image: radial-gradient(ellipse at top left, black 10%, transparent 70%);
 }
 
+/* Stars in the constellation backdrop. */
+@keyframes astra-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.twinkle {
+  animation: astra-twinkle 3.2s ease-in-out infinite;
+}
+
+/* Sweep shown while ASTRA resolves a query. */
+@keyframes astra-scan {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+.scan-line {
+  animation: astra-scan 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 .flow-line {
   stroke-dasharray: 4 8;
   animation: astra-flow 1.2s linear infinite;
@@ -387,6 +416,8 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .live-dot::after,
   .skeleton,
+  .twinkle,
+  .scan-line,
   .flow-line {
     animation: none !important;
   }

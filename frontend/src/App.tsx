@@ -1,5 +1,7 @@
 ﻿import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronRight, Command, Menu, RefreshCw, Sparkles, Target, Upload } from "lucide-react";
+import { BookOpen, ChevronRight, Command, Menu, PlayCircle, RefreshCw, Target, Upload } from "lucide-react";
+
+import { AstraMark } from "./components/AstraMark";
 
 import { getFindings, getHealth, isActive } from "./api/findings";
 import type { HealthReport } from "./api/findings";
@@ -251,11 +253,11 @@ function Shell() {
 
   const paletteActions = useMemo<PaletteAction[]>(
     () => [
-      { id: "ask", label: "Ask ASTRA a question", hint: "Priorities, exploited CVEs, accepted risks", icon: <Sparkles size={14} />, run: () => openAsk() },
+      { id: "ask", label: "Ask ASTRA a question", hint: "Priorities, exploited CVEs, accepted risks", icon: <AstraMark size={14} />, run: () => openAsk() },
       { id: "add", label: "Upload a VAPT report or add a finding", hint: "Bring in new findings", icon: <Upload size={14} />, run: () => navigate("add-finding") },
       { id: "review", label: "Show findings awaiting review", hint: "Your review queue", icon: <Target size={14} />, run: () => navigate("findings", { view: "review" }) },
       { id: "refresh", label: "Refresh threat intelligence now", hint: "Re-check NVD, EPSS and CISA KEV", icon: <RefreshCw size={14} />, run: refreshIntel },
-      { id: "demo", label: "Load demo environment", hint: "Fictional company, real CVEs", icon: <Sparkles size={14} />, run: loadDemo },
+      { id: "demo", label: "Load demo environment", hint: "Fictional company, real CVEs", icon: <PlayCircle size={14} />, run: loadDemo },
       { id: "guide", label: "Open the guided tour", hint: "Walk through every page", icon: <BookOpen size={14} />, run: () => setGuideStep(0) },
     ],
     [loadDemo, navigate, openAsk, refreshIntel],
@@ -494,9 +496,10 @@ function Shell() {
               <button
                 type="button"
                 onClick={() => openAsk()}
-                className="flex h-8 items-center gap-1.5 rounded-full bg-cyan-400 px-3 text-[12px] font-semibold text-[var(--on-brand)] shadow-sm transition hover:bg-cyan-300"
+                className="flex h-8 items-center gap-2 rounded-lg bg-cyan-400 px-3 text-[12px] font-semibold text-[var(--on-brand)] shadow-sm transition hover:bg-cyan-300"
+                title="Ask ASTRA (Ctrl J)"
               >
-                <Sparkles size={13} />
+                <AstraMark size={14} />
                 <span className="hidden sm:inline">Ask ASTRA</span>
               </button>
               <button
@@ -529,18 +532,6 @@ function Shell() {
           </main>
         </div>
       </div>
-
-      {!askOpen && (
-        <button
-          type="button"
-          onClick={() => openAsk()}
-          className="lift fixed bottom-5 right-5 z-[55] flex h-12 items-center gap-2 rounded-full bg-gradient-to-br from-cyan-400 to-violet-400 pl-4 pr-5 text-sm font-semibold text-[var(--on-brand)] shadow-lg"
-          title="Ask ASTRA (Ctrl J)"
-        >
-          <Sparkles size={17} />
-          Ask ASTRA
-        </button>
-      )}
 
       <AskAstra
         open={askOpen}

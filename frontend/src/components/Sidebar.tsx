@@ -10,7 +10,6 @@ import {
   Scale,
   Search,
   Settings,
-  Shield,
   Siren,
   Target,
   Upload,
@@ -19,6 +18,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import type { HealthReport } from "../api/findings";
+import { AstraMark } from "./AstraMark";
 import { PAGES, STAGES } from "../lib/routes";
 import type { Page } from "../lib/routes";
 import { CountBubble } from "./Badges";
@@ -187,13 +187,13 @@ function NavContent({
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-400 shadow-sm">
-        <Shield className="text-[var(--on-brand)]" size={18} strokeWidth={2.2} />
+      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
+        <AstraMark size={20} />
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <div className="font-display text-[20px] leading-none text-white">Astra</div>
-          <div className="mt-1 truncate text-[11px] text-slate-500">Risk decision intelligence</div>
+          <div className="font-display text-[17px] font-extrabold leading-none tracking-[0.18em] text-white">ASTRA</div>
+          <div className="mt-1.5 truncate text-[9.5px] font-medium uppercase tracking-[0.1em] text-slate-500">Risk decision intelligence</div>
         </div>
       )}
     </div>
@@ -207,7 +207,7 @@ export default function Sidebar(props: Props) {
     <>
       {/* Desktop */}
       <aside
-        className={`hidden shrink-0 border-r border-slate-800/80 bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col ${
+        className={`ink hidden shrink-0 border-r border-slate-800/80 bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col ${
           collapsed ? "w-[72px]" : "w-[252px]"
         }`}
       >
@@ -237,7 +237,7 @@ export default function Sidebar(props: Props) {
             className="animate-fade absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <aside className="animate-sidebar relative flex h-full w-[280px] flex-col border-r border-slate-800 bg-sidebar">
+          <aside className="ink animate-sidebar relative flex h-full w-[280px] flex-col border-r border-slate-800 bg-sidebar">
             <div className="flex h-16 items-center justify-between border-b border-slate-800/80 px-5">
               <Brand collapsed={false} />
               <button type="button" onClick={onCloseMobile} className="rounded p-1.5 text-slate-500 hover:text-slate-200" aria-label="Close menu">
