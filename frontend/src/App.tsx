@@ -31,6 +31,7 @@ import GuideTour from "./components/GuideTour";
 import Sidebar from "./components/Sidebar";
 import type { NavBadges } from "./components/Sidebar";
 import CommandPalette from "./components/CommandPalette";
+import AskAstra from "./components/AskAstra";
 import type { PaletteAction } from "./components/CommandPalette";
 import { ToastProvider, useToast } from "./components/Toast";
 
@@ -133,6 +134,12 @@ function Shell() {
   const [collapsed, setCollapsed] = useState(() => readFlag(SIDEBAR_KEY));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askSeed, setAskSeed] = useState<{ question: string; nonce: number } | null>(null);
+  const openAsk = useCallback((question?: string) => {
+    if (question) setAskSeed({ question, nonce: Date.now() });
+    setAskOpen(true);
+  }, []);
   const [demoLoading, setDemoLoading] = useState(false);
 
   // While a threat-intelligence refresh runs, findings are reloaded every few
@@ -193,6 +200,9 @@ function Shell() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen((open) => !open);
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        setAskOpen((open) => !open);
       } else if (event.key === "/" && !typing) {
         event.preventDefault();
         setPaletteOpen(true);
@@ -241,13 +251,14 @@ function Shell() {
 
   const paletteActions = useMemo<PaletteAction[]>(
     () => [
+      { id: "ask", label: "Ask ASTRA a question", hint: "Priorities, exploited CVEs, accepted risks", icon: <Sparkles size={14} />, run: () => openAsk() },
       { id: "add", label: "Upload a VAPT report or add a finding", hint: "Bring in new findings", icon: <Upload size={14} />, run: () => navigate("add-finding") },
       { id: "review", label: "Show findings awaiting review", hint: "Your review queue", icon: <Target size={14} />, run: () => navigate("findings", { view: "review" }) },
       { id: "refresh", label: "Refresh threat intelligence now", hint: "Re-check NVD, EPSS and CISA KEV", icon: <RefreshCw size={14} />, run: refreshIntel },
       { id: "demo", label: "Load demo environment", hint: "Fictional company, real CVEs", icon: <Sparkles size={14} />, run: loadDemo },
       { id: "guide", label: "Open the guided tour", hint: "Walk through every page", icon: <BookOpen size={14} />, run: () => setGuideStep(0) },
     ],
-    [loadDemo, navigate, refreshIntel],
+    [loadDemo, navigate, openAsk, refreshIntel],
   );
 
   const badges = useMemo<NavBadges>(() => {
@@ -292,6 +303,7 @@ function Shell() {
           governance={governance}
           onNavigate={navigate}
           onOpenPalette={() => setPaletteOpen(true)}
+          onAsk={openAsk}
           onLoadDemo={loadDemo}
           demoLoading={demoLoading}
         />
@@ -481,6 +493,14 @@ function Shell() {
               </button>
               <button
                 type="button"
+                onClick={() => openAsk()}
+                className="flex h-8 items-center gap-1.5 rounded-full bg-cyan-400 px-3 text-[12px] font-semibold text-[var(--on-brand)] shadow-sm transition hover:bg-cyan-300"
+              >
+                <Sparkles size={13} />
+                <span className="hidden sm:inline">Ask ASTRA</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setGuideStep(0)}
                 className="hidden h-8 items-center gap-1.5 rounded-lg border border-slate-800 px-2.5 text-[11px] font-medium text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300 sm:flex"
               >
@@ -509,6 +529,29 @@ function Shell() {
           </main>
         </div>
       </div>
+
+      {!askOpen && (
+        <button
+          type="button"
+          onClick={() => openAsk()}
+          className="lift fixed bottom-5 right-5 z-[55] flex h-12 items-center gap-2 rounded-full bg-gradient-to-br from-cyan-400 to-violet-400 pl-4 pr-5 text-sm font-semibold text-[var(--on-brand)] shadow-lg"
+          title="Ask ASTRA (Ctrl J)"
+        >
+          <Sparkles size={17} />
+          Ask ASTRA
+        </button>
+      )}
+
+      <AskAstra
+        open={askOpen}
+        seed={askSeed}
+        context={{ findings, decisions: governance?.decisions ?? [] }}
+        onClose={() => setAskOpen(false)}
+        onNavigate={(next, options) => {
+          setAskOpen(false);
+          navigate(next, options);
+        }}
+      />
 
       <CommandPalette
         open={paletteOpen}

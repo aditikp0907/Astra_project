@@ -30,6 +30,7 @@ interface Props {
   governance: GovernanceSummary | null;
   onNavigate: (page: Page, options?: { findingId?: string | null; view?: string | null }) => void;
   onOpenPalette: () => void;
+  onAsk: (question: string) => void;
   onLoadDemo: () => void;
   demoLoading: boolean;
 }
@@ -571,7 +572,8 @@ function Skeleton() {
   );
 }
 
-export default function CommandCenter({ findings, loading, error, governance, onNavigate, onOpenPalette, onLoadDemo, demoLoading }: Props) {
+export default function CommandCenter({ findings, loading, error, governance, onNavigate, onOpenPalette, onAsk, onLoadDemo, demoLoading }: Props) {
+  const [question, setQuestion] = useState("");
   const stats = useMemo(() => {
     const active = findings.filter(isActive);
     const counts: Record<Priority, number> = { HIGH: 0, MEDIUM: 0, LOW: 0 };
@@ -615,31 +617,74 @@ export default function CommandCenter({ findings, loading, error, governance, on
 
   return (
     <div className="mx-auto max-w-[1680px] p-6 lg:p-8">
-      <header className="relative mb-8 overflow-hidden rounded-2xl border border-slate-800 bg-surface p-6 lg:p-8">
-        <div className="grid-backdrop pointer-events-none absolute inset-0" />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-400/[0.07] blur-3xl" />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="animate-enter">
-            <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-cyan-400/80">
-              {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
-            </div>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white lg:text-4xl">{greeting()}.</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{headline}</p>
+      <header className="relative mb-8 overflow-hidden rounded-2xl border border-slate-800 bg-surface px-6 py-10 lg:px-12 lg:py-14">
+        <div className="grid-backdrop pointer-events-none absolute inset-0 opacity-60" />
+        <div className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full bg-cyan-400/[0.10] blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-violet-400/[0.08] blur-3xl" />
+
+        <div className="relative mx-auto max-w-3xl text-center">
+          <div className="animate-enter inline-flex items-center gap-2 rounded-full border border-slate-800 bg-inset px-3 py-1 text-[11.5px] text-slate-500">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={onOpenPalette}
-              className="flex h-10 items-center gap-3 rounded-lg border border-slate-800 bg-canvas px-3 text-xs text-slate-500 transition hover:border-slate-700 hover:text-slate-300"
-            >
-              <Command size={13} /> Search anything <kbd>Ctrl K</kbd>
-            </button>
+          <h1 className="animate-enter mt-5 text-4xl text-white lg:text-[3rem] lg:leading-[1.1]">
+            {greeting()}.
+            <span className="block text-slate-500">Here is your risk today.</span>
+          </h1>
+          <p className="animate-enter mx-auto mt-4 max-w-xl text-[15px] leading-6 text-slate-500">{headline}</p>
+
+          <form
+            className="animate-enter mx-auto mt-8 max-w-2xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (question.trim()) onAsk(question.trim());
+              setQuestion("");
+            }}
+          >
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-800 bg-field p-2 pl-5 text-left shadow-[var(--shadow-card)] transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_5px_color-mix(in_srgb,var(--color-cyan-400)_12%,transparent)]">
+              <Sparkles size={18} className="shrink-0 text-cyan-400" />
+              <input
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                placeholder="Ask ASTRA: what should I fix first? Is my accepted risk still safe?"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-slate-200 outline-none placeholder:text-slate-500 focus-visible:outline-none"
+              />
+              <button
+                type="submit"
+                className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-cyan-400 px-4 text-sm font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
+              >
+                Ask <ArrowRight size={15} />
+              </button>
+            </div>
+          </form>
+
+          <div className="stagger mt-4 flex flex-wrap justify-center gap-2">
+            {["What should I fix first?", "Which accepted risks are no longer safe?", "What is exposed to the internet?", "What can safely wait?"].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => onAsk(chip)}
+                className="rounded-full border border-slate-800 bg-surface px-3.5 py-1.5 text-[12.5px] text-slate-500 transition hover:-translate-y-0.5 hover:border-cyan-400/40 hover:text-cyan-300"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-8 flex flex-wrap justify-center gap-3 text-[12.5px]">
             <button
               type="button"
               onClick={() => onNavigate("add-finding")}
-              className="flex h-10 items-center gap-2 rounded-lg border border-cyan-400/25 bg-cyan-400/[0.08] px-4 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/[0.14]"
+              className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-slate-400 transition hover:bg-slate-900 hover:text-slate-200"
             >
               <FileUp size={14} /> Add findings
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPalette}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 font-medium text-slate-400 transition hover:bg-slate-900 hover:text-slate-200"
+            >
+              <Command size={14} /> Jump anywhere <kbd>Ctrl K</kbd>
             </button>
           </div>
         </div>

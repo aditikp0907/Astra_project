@@ -9,20 +9,16 @@
       content="ASTRA - Adaptive Security Threat Reasoning and Assessment"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>ASTRA · Security Reasoning Platform</title>
+    <meta name="theme-color" content="#f5f3ee" />
+    <title>ASTRA · Risk Decision Intelligence</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.
       try {
         var saved = localStorage.getItem("astra-theme");
-        var theme =
-          saved === "light" || saved === "dark"
-            ? saved
-            : matchMedia("(prefers-color-scheme: light)").matches
-              ? "light"
-              : "dark";
-        document.documentElement.dataset.theme = theme;
+        // Light is the default; a saved choice wins.
+        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
       } catch (e) {
-        document.documentElement.dataset.theme = "dark";
+        document.documentElement.dataset.theme = "light";
       }
     </script>
   </head>

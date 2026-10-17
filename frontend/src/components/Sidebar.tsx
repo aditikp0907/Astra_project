@@ -187,16 +187,13 @@ function NavContent({
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-gradient-to-br from-cyan-400/15 to-indigo-400/10">
-        <Shield className="text-cyan-300" size={18} />
-        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-cyan-300" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-violet-400 shadow-sm">
+        <Shield className="text-[var(--on-brand)]" size={18} strokeWidth={2.2} />
       </div>
       {!collapsed && (
         <div className="min-w-0">
-          <div className="text-[15px] font-semibold tracking-[0.18em] text-white">ASTRA</div>
-          <div className="truncate text-[9.5px] uppercase tracking-[0.16em] text-slate-500">
-            Threat reasoning
-          </div>
+          <div className="font-display text-[20px] leading-none text-white">Astra</div>
+          <div className="mt-1 truncate text-[11px] text-slate-500">Risk decision intelligence</div>
         </div>
       )}
     </div>

@@ -16,9 +16,7 @@ function initialTheme(): Theme {
     // Storage can be unavailable (private mode); fall through.
   }
 
-  return window.matchMedia("(prefers-color-scheme: light)").matches
-    ? "light"
-    : "dark";
+  return "light";
 }
 
 export function useTheme() {
