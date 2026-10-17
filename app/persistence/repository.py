@@ -10,7 +10,12 @@ from app.domain.models.canonical_finding import (
     ThreatContext,
     VulnerabilityContext,
 )
-from app.domain.models.enums import AnalystDecision, AstraPriority, ReviewStatus
+from app.domain.models.enums import (
+    AnalystDecision,
+    AstraPriority,
+    FindingStatus,
+    ReviewStatus,
+)
 from app.domain.models.provenance import IntelligenceProvenance
 from app.persistence.database import get_connection
 
@@ -18,171 +23,27 @@ from app.persistence.database import get_connection
 class FindingRepository:
 
     def save(self, finding: CanonicalFinding) -> None:
+        values = _finding_row(finding)
+        columns = list(values)
+        updates = ", ".join(
+            f"{column} = excluded.{column}"
+            for column in columns
+            if column not in ("finding_id", "created_at")
+        )
+
         with get_connection() as connection:
-
+            # An upsert, not INSERT OR REPLACE: REPLACE deletes the row
+            # first, and the ON DELETE CASCADE foreign keys would then wipe
+            # the finding's remediation actions, SLA, attack paths and
+            # correlations on every re-score.
             connection.execute(
-                """
-                INSERT OR REPLACE INTO findings (
-                    finding_id,
-                    title,
-                    description,
-                    cve_id,
-                    cwe_id,
-                    cvss_score,
-                    cvss_vector,
-                    asset_id,
-                    asset_name,
-                    asset_ip,
-                    hostname,
-                    port,
-                    protocol,
-                    asset_criticality,
-                    internet_facing,
-                    data_sensitivity,
-                    epss_score,
-                    kev_listed,
-                    cti_available,
-                    attack_technique,
-                    confidentiality_impact,
-                    integrity_impact,
-                    availability_impact,
-                    astra_priority,
-                    astra_score,
-                    confidence,
-                    assessment_reasons,
-                    assessment_factors,
-                    model_version,
-                    review_status,
-                    analyst_decision,
-                    analyst_notes,
-                    reviewed_at,
-                    source_name,
-                    source_document,
-                    extraction_confidence,
-                    requires_review,
-                    raw_fields,
-                    created_at,
-                    updated_at
-                )
-                VALUES (
-                    :finding_id,
-                    :title,
-                    :description,
-                    :cve_id,
-                    :cwe_id,
-                    :cvss_score,
-                    :cvss_vector,
-                    :asset_id,
-                    :asset_name,
-                    :asset_ip,
-                    :hostname,
-                    :port,
-                    :protocol,
-                    :asset_criticality,
-                    :internet_facing,
-                    :data_sensitivity,
-                    :epss_score,
-                    :kev_listed,
-                    :cti_available,
-                    :attack_technique,
-                    :confidentiality_impact,
-                    :integrity_impact,
-                    :availability_impact,
-                    :astra_priority,
-                    :astra_score,
-                    :confidence,
-                    :assessment_reasons,
-                    :assessment_factors,
-                    :model_version,
-                    :review_status,
-                    :analyst_decision,
-                    :analyst_notes,
-                    :reviewed_at,
-                    :source_name,
-                    :source_document,
-                    :extraction_confidence,
-                    :requires_review,
-                    :raw_fields,
-                    :created_at,
-                    :updated_at
-                )
+                f"""
+                INSERT INTO findings ({", ".join(columns)})
+                VALUES ({", ".join(":" + column for column in columns)})
+                ON CONFLICT(finding_id) DO UPDATE SET
+                    {updates}
                 """,
-                {
-                    "finding_id": finding.finding_id,
-                    "title": finding.title,
-                    "description": finding.description,
-
-                    "cve_id": finding.vulnerability.cve_id,
-                    "cwe_id": finding.vulnerability.cwe_id,
-                    "cvss_score": finding.vulnerability.cvss_score,
-                    "cvss_vector": finding.vulnerability.cvss_vector,
-
-                    "asset_id": finding.asset.asset_id,
-                    "asset_name": finding.asset.asset_name,
-                    "asset_ip": finding.asset.asset_ip,
-                    "hostname": finding.asset.hostname,
-                    "port": finding.asset.port,
-                    "protocol": finding.asset.protocol,
-
-                    "asset_criticality": finding.asset.criticality,
-                    "internet_facing": _bool_to_int(
-                        finding.asset.internet_facing
-                    ),
-                    "data_sensitivity": finding.asset.data_sensitivity,
-
-                    "epss_score": finding.threat.epss_score,
-                    "kev_listed": _bool_to_int(
-                        finding.threat.kev_listed
-                    ),
-                    "cti_available": _bool_to_int(
-                        finding.threat.cti_available
-                    ),
-                    "attack_technique": finding.threat.attack_technique,
-
-                    "confidentiality_impact": finding.impact.confidentiality,
-                    "integrity_impact": finding.impact.integrity,
-                    "availability_impact": finding.impact.availability,
-
-                    "astra_priority": (
-                        finding.assessment.priority.value
-                        if finding.assessment.priority
-                        else None
-                    ),
-                    "astra_score": finding.assessment.astra_score,
-                    "confidence": finding.assessment.confidence,
-                    "assessment_reasons": json.dumps(finding.assessment.reasons),
-                    "assessment_factors": json.dumps(
-                        [
-                            factor.model_dump()
-                            for factor in finding.assessment.factors
-                        ]
-                    ),
-                    "model_version": finding.assessment.model_version,
-
-                    "review_status": finding.analyst_review.status.value,
-                    "analyst_decision": (
-                        finding.analyst_review.decision.value
-                        if finding.analyst_review.decision
-                        else None
-                    ),
-                    "analyst_notes": finding.analyst_review.notes,
-                    "reviewed_at": (
-                        finding.analyst_review.reviewed_at.isoformat()
-                        if finding.analyst_review.reviewed_at
-                        else None
-                    ),
-
-                    "source_name": finding.source_name,
-                    "source_document": finding.source_document,
-
-                    "extraction_confidence": finding.extraction_confidence,
-                    "requires_review": int(finding.requires_review),
-
-                    "raw_fields": json.dumps(finding.raw_fields),
-
-                    "created_at": finding.created_at.isoformat(),
-                    "updated_at": finding.updated_at.isoformat(),
-                },
+                values,
             )
 
             connection.execute(
@@ -327,37 +188,61 @@ class FindingRepository:
         finding_id: str,
         decision: AnalystDecision,
         notes: str | None = None,
+        priority: AstraPriority | None = None,
     ) -> CanonicalFinding | None:
+        """
+        Record the analyst's review of ASTRA's assessment.
+
+        accept  - the analyst agrees with ASTRA's priority
+        modify  - the analyst sets their own priority (stored beside ASTRA's)
+        reject  - the finding is not a real vulnerability: it is closed as a
+                  false positive. Accepting or modifying reopens it.
+        """
         from datetime import datetime, timezone
 
-        reviewed_at = datetime.now(timezone.utc).isoformat()
+        finding = self.get_canonical(finding_id)
+        if finding is None:
+            return None
 
-        with get_connection() as connection:
-            cursor = connection.execute(
-                """
-                UPDATE findings
-                SET
-                    review_status = ?,
-                    analyst_decision = ?,
-                    analyst_notes = ?,
-                    reviewed_at = ?,
-                    updated_at = ?
-                WHERE finding_id = ?
-                """,
-                (
-                    ReviewStatus.REVIEWED.value,
-                    decision.value,
-                    notes,
-                    reviewed_at,
-                    reviewed_at,
-                    finding_id,
-                ),
-            )
+        now = datetime.now(timezone.utc)
+        finding.analyst_review.status = ReviewStatus.REVIEWED
+        finding.analyst_review.decision = decision
+        finding.analyst_review.priority = (
+            priority if decision == AnalystDecision.MODIFY else None
+        )
+        finding.analyst_review.notes = notes
+        finding.analyst_review.reviewed_at = now
+        finding.requires_review = False
 
-            if cursor.rowcount == 0:
-                return None
+        if decision == AnalystDecision.REJECT:
+            finding.status = FindingStatus.FALSE_POSITIVE
+            finding.status_updated_at = now
+        elif finding.status == FindingStatus.FALSE_POSITIVE:
+            finding.status = FindingStatus.OPEN
+            finding.status_updated_at = now
 
+        finding.updated_at = now
+        self.save(finding)
         return self.get_canonical(finding_id)
+
+    def set_status(
+        self,
+        finding_id: str,
+        status: FindingStatus,
+    ) -> CanonicalFinding | None:
+        """Move a finding through its lifecycle."""
+        from datetime import datetime, timezone
+
+        finding = self.get_canonical(finding_id)
+        if finding is None:
+            return None
+
+        now = datetime.now(timezone.utc)
+        finding.status = status
+        finding.status_updated_at = now
+        finding.updated_at = now
+        self.save(finding)
+        return finding
 
     def get(self, finding_id: str) -> dict | None:
         with get_connection() as connection:
@@ -483,6 +368,7 @@ class FindingRepository:
             threat=ThreatContext(
                 epss_score=row["epss_score"],
                 kev_listed=_int_to_bool(row["kev_listed"]),
+                exploited_in_wild=_int_to_bool(row["exploited_in_wild"]),
                 cti_available=_int_to_bool(row["cti_available"]),
                 attack_technique=row["attack_technique"],
             ),
@@ -513,6 +399,11 @@ class FindingRepository:
                     if row["analyst_decision"]
                     else None
                 ),
+                priority=(
+                    AstraPriority(row["analyst_priority"])
+                    if row["analyst_priority"]
+                    else None
+                ),
                 notes=row["analyst_notes"],
                 reviewed_at=row["reviewed_at"],
             ),
@@ -523,6 +414,8 @@ class FindingRepository:
             intelligence_provenance=provenance,
             extraction_confidence=row["extraction_confidence"],
             requires_review=bool(row["requires_review"]),
+            status=FindingStatus(row["status"] or "open"),
+            status_updated_at=row["status_updated_at"],
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
@@ -948,6 +841,77 @@ class FindingRepository:
             ).fetchall()
 
             return [dict(row) for row in rows]
+
+
+def _finding_row(finding: CanonicalFinding) -> dict:
+    """The `findings` table row for a canonical finding."""
+    review = finding.analyst_review
+    assessment = finding.assessment
+
+    return {
+        "finding_id": finding.finding_id,
+        "title": finding.title,
+        "description": finding.description,
+
+        "cve_id": finding.vulnerability.cve_id,
+        "cwe_id": finding.vulnerability.cwe_id,
+        "cvss_score": finding.vulnerability.cvss_score,
+        "cvss_vector": finding.vulnerability.cvss_vector,
+
+        "asset_id": finding.asset.asset_id,
+        "asset_name": finding.asset.asset_name,
+        "asset_ip": finding.asset.asset_ip,
+        "hostname": finding.asset.hostname,
+        "port": finding.asset.port,
+        "protocol": finding.asset.protocol,
+
+        "asset_criticality": finding.asset.criticality,
+        "internet_facing": _bool_to_int(finding.asset.internet_facing),
+        "data_sensitivity": finding.asset.data_sensitivity,
+
+        "epss_score": finding.threat.epss_score,
+        "kev_listed": _bool_to_int(finding.threat.kev_listed),
+        "exploited_in_wild": _bool_to_int(finding.threat.exploited_in_wild),
+        "cti_available": _bool_to_int(finding.threat.cti_available),
+        "attack_technique": finding.threat.attack_technique,
+
+        "confidentiality_impact": finding.impact.confidentiality,
+        "integrity_impact": finding.impact.integrity,
+        "availability_impact": finding.impact.availability,
+
+        "astra_priority": assessment.priority.value if assessment.priority else None,
+        "astra_score": assessment.astra_score,
+        "confidence": assessment.confidence,
+        "assessment_reasons": json.dumps(assessment.reasons),
+        "assessment_factors": json.dumps(
+            [factor.model_dump() for factor in assessment.factors]
+        ),
+        "model_version": assessment.model_version,
+
+        "review_status": review.status.value,
+        "analyst_decision": review.decision.value if review.decision else None,
+        "analyst_priority": review.priority.value if review.priority else None,
+        "analyst_notes": review.notes,
+        "reviewed_at": review.reviewed_at.isoformat() if review.reviewed_at else None,
+
+        "status": finding.status.value,
+        "status_updated_at": (
+            finding.status_updated_at.isoformat()
+            if finding.status_updated_at
+            else None
+        ),
+
+        "source_name": finding.source_name,
+        "source_document": finding.source_document,
+
+        "extraction_confidence": finding.extraction_confidence,
+        "requires_review": int(finding.requires_review),
+
+        "raw_fields": json.dumps(finding.raw_fields),
+
+        "created_at": finding.created_at.isoformat(),
+        "updated_at": finding.updated_at.isoformat(),
+    }
 
 def _bool_to_int(value: bool | None) -> int | None:
     if value is None:

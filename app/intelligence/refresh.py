@@ -62,6 +62,7 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
         result = {
             "checked": 0,
             "skipped_no_cve": 0,
+            "skipped_closed": 0,
             "changed": 0,
             "failed": 0,
             "stale_decisions": 0,
@@ -75,6 +76,11 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
             findings = repository.list_all()
 
             for index, finding in enumerate(findings):
+                # Remediated and false-positive findings carry no risk.
+                if not finding.is_active:
+                    result["skipped_closed"] += 1
+                    continue
+
                 if not finding.vulnerability.cve_id:
                     result["skipped_no_cve"] += 1
                     continue

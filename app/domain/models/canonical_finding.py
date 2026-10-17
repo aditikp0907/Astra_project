@@ -6,8 +6,10 @@ from pydantic import BaseModel, Field
 from app.domain.models.provenance import IntelligenceProvenance
 
 from app.domain.models.enums import (
+    ACTIVE_STATUSES,
     AnalystDecision,
     AstraPriority,
+    FindingStatus,
     ReviewStatus,
 )
 
@@ -74,6 +76,9 @@ class AssessmentContext(BaseModel):
 class AnalystReview(BaseModel):
     status: ReviewStatus = ReviewStatus.PENDING
     decision: AnalystDecision | None = None
+    # The analyst's own priority when they change ASTRA's recommendation.
+    # Kept beside ASTRA's priority, never written over it.
+    priority: AstraPriority | None = None
     notes: str | None = None
     reviewed_at: datetime | None = None
 
@@ -122,6 +127,14 @@ class CanonicalFinding(BaseModel):
 
     extraction_confidence: float | None = None
     requires_review: bool = False
+
+    status: FindingStatus = FindingStatus.OPEN
+    status_updated_at: datetime | None = None
+
+    @property
+    def is_active(self) -> bool:
+        """Open or in remediation; closed findings carry no current risk."""
+        return self.status in ACTIVE_STATUSES
 
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)

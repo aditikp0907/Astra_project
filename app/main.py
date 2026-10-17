@@ -45,7 +45,9 @@ from app.extraction.ai_extractor import (
     ai_extraction_available,
     extract_findings_with_ai,
 )
-from app.domain.models.enums import AnalystDecision
+from app.domain.models.enums import AnalystDecision, AstraPriority, FindingStatus
+from app.assets.inventory import InvalidAssetContext, list_assets, save_asset_context
+from app.persistence.database import get_connection
 from app.security import (
     ALLOWED_ORIGINS,
     SecurityMiddleware,
@@ -95,7 +97,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
     expose_headers=["X-Request-ID"],
 )
@@ -237,6 +239,23 @@ def get_mitre_relationships(technique_id: str):
 class ReviewRequest(ApiModel):
     decision: AnalystDecision
     notes: str | None = None
+    # Required when the analyst changes the priority ("modify").
+    priority: AstraPriority | None = None
+
+
+class StatusRequest(ApiModel):
+    status: FindingStatus
+    note: str | None = None
+
+
+class AssetContextRequest(ApiModel):
+    asset_name: str | None = None
+    asset_ip: str | None = None
+    internet_facing: bool | None = None
+    criticality: str | None = None
+    data_sensitivity: str | None = None
+    owner: str | None = None
+    notes: str | None = None
 
 @app.get("/")
 def root():
@@ -263,7 +282,9 @@ async def assess_finding(request: AssessmentRequest):
         -> response
     """
 
-    finding_id = request.finding_id or "ASTRA-API-001"
+    # A fixed fallback ID would make every ID-less request overwrite the
+    # same stored finding.
+    finding_id = request.finding_id or f"ASTRA-API-{uuid4().hex[:12].upper()}"
 
     try:
         finding = CanonicalFinding(
@@ -319,12 +340,31 @@ def review_finding(
     finding_id: str,
     request: ReviewRequest,
 ):
+    if request.decision == AnalystDecision.MODIFY:
+        if request.priority is None:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "priority_required",
+                    "message": "Choose the priority you are changing this finding to.",
+                },
+            )
+        if not (request.notes or "").strip():
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "reason_required",
+                    "message": "Explain why the priority is being changed.",
+                },
+            )
+
     repository = FindingRepository()
 
     finding = repository.update_review(
         finding_id=finding_id,
         decision=request.decision,
         notes=request.notes,
+        priority=request.priority,
     )
 
     if finding is None:
@@ -336,10 +376,101 @@ def review_finding(
             },
         )
 
+    # The pair (ASTRA priority, analyst priority) is the ground truth for
+    # evaluating the model against expert judgement.
+    astra_priority = (
+        finding.assessment.priority.value if finding.assessment.priority else None
+    )
+    ensure_history_schema()
+    record_history_event(
+        finding_id=finding_id,
+        event_type="analyst_review",
+        previous_score=finding.assessment.astra_score,
+        new_score=finding.assessment.astra_score,
+        previous_priority=astra_priority,
+        new_priority=(
+            request.priority.value if request.priority else astra_priority
+        ),
+        decision=request.decision.value,
+        reason=request.notes,
+        metadata={
+            "astra_priority": astra_priority,
+            "analyst_priority": request.priority.value if request.priority else None,
+            "model_version": finding.assessment.model_version,
+        },
+    )
+
     return {
         "finding": serialize_finding(finding),
         "message": "Analyst review saved successfully.",
     }
+
+@app.patch("/api/findings/{finding_id}/status")
+def update_finding_status(finding_id: str, request: StatusRequest):
+    """Move a finding through open -> in progress -> remediated (or false positive)."""
+    repository = FindingRepository()
+    previous = repository.get_canonical(finding_id)
+
+    if previous is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "not_found",
+                "message": f"Finding '{finding_id}' was not found.",
+            },
+        )
+
+    finding = repository.set_status(finding_id, request.status)
+    priority = (
+        finding.assessment.priority.value if finding.assessment.priority else None
+    )
+    ensure_history_schema()
+    record_history_event(
+        finding_id=finding_id,
+        event_type="status_change",
+        previous_score=finding.assessment.astra_score,
+        new_score=finding.assessment.astra_score,
+        previous_priority=priority,
+        new_priority=priority,
+        decision=request.status.value,
+        reason=request.note,
+        metadata={"from": previous.status.value, "to": request.status.value},
+    )
+
+    return {"finding": serialize_finding(finding)}
+
+
+# ==========================================
+# ASSET INVENTORY
+# ==========================================
+
+@app.get("/api/assets")
+def get_assets():
+    """Assets with their organisational context and current risk."""
+    assets = list_assets(FindingRepository().list_all())
+    return {"count": len(assets), "assets": assets}
+
+
+@app.put("/api/assets/{asset_key}")
+def put_asset_context(asset_key: str, request: AssetContextRequest):
+    """
+    Record an asset's context (exposure, criticality, data sensitivity).
+
+    Applies to every finding on the asset and re-scores them; empty values
+    mean unknown.
+    """
+    try:
+        return save_asset_context(
+            asset_key,
+            FindingRepository(),
+            **request.model_dump(),
+        )
+    except InvalidAssetContext as error:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_asset_context", "message": str(error)},
+        ) from error
+
 
 @app.get("/api/findings")
 def list_findings():
@@ -1075,10 +1206,41 @@ async def import_risk_register(request: RegisterImportRequest):
 
 @app.get("/api/health")
 def health():
+    """Real component checks, so the UI never shows a status it has not verified."""
+    components = {}
+
+    try:
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT status, COUNT(*) AS n FROM findings GROUP BY status"
+            ).fetchall()
+        counts = {row["status"]: row["n"] for row in rows}
+        components["database"] = {
+            "status": "healthy",
+            "findings": sum(counts.values()),
+            "open_findings": counts.get("open", 0) + counts.get("in_progress", 0),
+        }
+    except Exception:
+        error_log.exception("health: database check failed")
+        components["database"] = {"status": "unavailable"}
+
+    refresh = refresh_status()
+    components["intelligence_refresh"] = {
+        "status": "running" if refresh["running"] else "idle",
+        "schedule_hours": refresh["schedule_hours"],
+        "last_finished": refresh["last_finished"],
+        "last_result": refresh["last_result"],
+    }
+    components["scoring_model"] = {"status": "healthy", "version": MODEL_VERSION}
+
+    healthy = components["database"]["status"] == "healthy"
     return {
-        "status": "healthy",
+        "status": "healthy" if healthy else "degraded",
         "service": "ASTRA",
+        "version": app.version,
         "pipeline": "canonical",
+        "components": components,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
 

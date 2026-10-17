@@ -38,6 +38,8 @@ def test_old_database_gains_new_columns(temp_db):
     initialize_database()
 
     with sqlite3.connect(temp_db) as connection:
+        # An old database has neither the columns nor the index on them.
+        connection.execute("DROP INDEX idx_findings_status")
         for column in FINDINGS_ADDED_COLUMNS:
             connection.execute(f"ALTER TABLE findings DROP COLUMN {column}")
 

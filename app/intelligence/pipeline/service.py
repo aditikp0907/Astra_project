@@ -1,3 +1,4 @@
+from app.assets.inventory import apply_inventory
 from app.domain.errors.models import AstraError, AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
 from app.intelligence.enrichment.service import enrich_canonical_finding
@@ -35,7 +36,23 @@ async def assess_canonical_finding(
         errors.append(error)
 
     # ---------------------------------
-    # 2. ASTRA reasoning
+    # 2. Organisational context
+    # ---------------------------------
+    # Context the analyst recorded for this asset applies to new findings.
+    try:
+        apply_inventory(finding)
+    except Exception as error:
+        errors.append(
+            AstraError(
+                code=AstraErrorCode.DATABASE_ERROR,
+                message="Asset inventory unavailable; finding context used as given.",
+                source="asset_inventory",
+                details={"finding_id": finding.finding_id, "error": str(error)},
+            )
+        )
+
+    # ---------------------------------
+    # 3. ASTRA reasoning
     # ---------------------------------
     try:
         finding.assessment = calculate_priority(finding)
@@ -58,7 +75,7 @@ async def assess_canonical_finding(
         errors.append(reasoning_error)
 
     # ---------------------------------
-    # 3. Persistence
+    # 4. Persistence
     # ---------------------------------
     try:
         repository = FindingRepository()

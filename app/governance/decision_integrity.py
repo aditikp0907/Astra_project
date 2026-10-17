@@ -174,6 +174,10 @@ def decision_status(finding, today: date | None = None) -> dict | None:
     Integrity status of the finding's current risk decision, or None when
     there is no active (accepted or deferred) decision.
     """
+    if not finding.is_active:
+        # A remediated or false-positive finding has no risk left to accept.
+        return None
+
     ensure_history_schema()
     today = today or datetime.now(timezone.utc).date()
 

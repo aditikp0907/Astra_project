@@ -33,6 +33,7 @@ def initialize_database() -> None:
 
                 epss_score REAL,
                 kev_listed INTEGER,
+                exploited_in_wild INTEGER,
                 cti_available INTEGER,
                 attack_technique TEXT,
 
@@ -49,8 +50,12 @@ def initialize_database() -> None:
 
                 review_status TEXT NOT NULL DEFAULT 'pending',
                 analyst_decision TEXT,
+                analyst_priority TEXT,
                 analyst_notes TEXT,
                 reviewed_at TEXT,
+
+                status TEXT NOT NULL DEFAULT 'open',
+                status_updated_at TEXT,
 
                 source_name TEXT,
                 source_document TEXT,
@@ -174,6 +179,21 @@ def initialize_database() -> None:
                     ON DELETE CASCADE
             );
 
+            -- Analyst-curated context for an asset. It applies to every
+            -- finding on that asset, so context is entered once, not per
+            -- finding. NULL means unknown, never "safe".
+            CREATE TABLE IF NOT EXISTS assets (
+                asset_key TEXT PRIMARY KEY,
+                asset_name TEXT,
+                asset_ip TEXT,
+                internet_facing INTEGER,
+                criticality TEXT,
+                data_sensitivity TEXT,
+                owner TEXT,
+                notes TEXT,
+                updated_at TEXT NOT NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_attack_paths_finding
                 ON attack_paths(finding_id);
 
@@ -198,6 +218,9 @@ def initialize_database() -> None:
             CREATE INDEX IF NOT EXISTS idx_findings_asset
                 ON findings(asset_name);
 
+            CREATE INDEX IF NOT EXISTS idx_findings_status
+                ON findings(status);
+
             CREATE INDEX IF NOT EXISTS idx_provenance_finding
                 ON intelligence_provenance(finding_id);
 
@@ -214,6 +237,10 @@ FINDINGS_ADDED_COLUMNS = {
     "attack_technique": "TEXT",
     "assessment_factors": "TEXT NOT NULL DEFAULT '[]'",
     "model_version": "TEXT",
+    "exploited_in_wild": "INTEGER",
+    "analyst_priority": "TEXT",
+    "status": "TEXT NOT NULL DEFAULT 'open'",
+    "status_updated_at": "TEXT",
 }
 
 

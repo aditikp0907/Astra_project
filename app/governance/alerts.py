@@ -85,6 +85,7 @@ def list_alerts(limit: int = 30) -> dict:
             FROM prioritization_history h
             LEFT JOIN findings f ON f.finding_id = h.finding_id
             WHERE h.event_type IN ('intelligence_refresh', 'decision_invalidated')
+              AND COALESCE(f.status, 'open') IN ('open', 'in_progress')
             ORDER BY h.id DESC
             LIMIT ?
             """,
