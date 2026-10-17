@@ -404,7 +404,7 @@ export default function DecisionLab({
                     min={new Date().toISOString().slice(0, 10)}
                     value={expiryDate}
                     onChange={(event) => setExpiryDate(event.target.value)}
-                    className={`${ui.input} [color-scheme:dark]`}
+                    className={ui.input}
                   />
                 </label>
               </div>

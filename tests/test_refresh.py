@@ -147,3 +147,32 @@ def test_status_reports_last_run(sources):
     assert status["running"] is False
     assert status["last_finished"] is not None
     assert status["last_result"]["checked"] == 1
+
+
+
+def test_changes_made_during_a_refresh_are_kept(sources, monkeypatch):
+    """The analyst keeps working while NVD, EPSS and KEV are queried."""
+    from app.domain.models.enums import AnalystDecision, FindingStatus
+
+    add_finding("RACE-1")
+    add_finding("RACE-2")
+    repository = FindingRepository()
+    original_kev = sources.get_kev
+
+    async def slow_kev(cve_id):
+        # Mid-refresh: one finding is reviewed, the other remediated.
+        repository.update_review("RACE-1", AnalystDecision.ACCEPT, "checked by analyst")
+        repository.set_status("RACE-2", FindingStatus.REMEDIATED)
+        sources.kev = True
+        return await original_kev(cve_id)
+
+    monkeypatch.setattr(enrichment, "get_kev", slow_kev)
+    run_refresh()
+
+    reviewed = repository.get_canonical("RACE-1")
+    assert reviewed.analyst_review.decision == AnalystDecision.ACCEPT
+    assert reviewed.analyst_review.notes == "checked by analyst"
+    assert reviewed.threat.kev_listed is True
+
+    closed = repository.get_canonical("RACE-2")
+    assert closed.status == FindingStatus.REMEDIATED

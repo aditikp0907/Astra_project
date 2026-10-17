@@ -192,7 +192,7 @@ export async function getSLA(
     throw new Error(`Unable to load SLA (${response.status}).`);
   }
 
-  return (await response.json()) as SLARecord;
+  return (await response.json()) as SLARecord | null;
 }
 
 export async function createOrUpdateSLA(payload: {

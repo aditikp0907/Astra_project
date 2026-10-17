@@ -134,7 +134,7 @@ export default function AskAstra({ open, seed, context, onClose, onNavigate }: P
       className="animate-drawer fixed inset-y-0 right-0 z-[66] flex w-full max-w-[460px] flex-col border-l border-slate-800 bg-canvas shadow-2xl"
       aria-label="Ask ASTRA"
     >
-      <header className="ink flex items-center justify-between gap-3 bg-sidebar px-5 py-4">
+      <header className="flex items-center justify-between gap-3 border-b border-slate-800 bg-sidebar px-5 py-4">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
             <AstraMark size={19} />

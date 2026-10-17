@@ -620,7 +620,7 @@ export default function CommandCenter({ findings, loading, error, governance, on
 
   return (
     <div className="mx-auto max-w-[1680px] p-6 lg:p-8">
-      <header className="ink relative mb-6 overflow-hidden rounded-2xl bg-sidebar">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-slate-800 bg-sidebar shadow-[var(--shadow-card)]">
         <Constellation className="pointer-events-none absolute inset-0 h-full w-full text-cyan-300 [mask-image:linear-gradient(to_left,black_25%,transparent_70%)]" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_0%,color-mix(in_srgb,var(--color-cyan-400)_22%,transparent),transparent_55%)]" />
 

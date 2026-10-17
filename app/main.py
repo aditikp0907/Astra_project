@@ -1728,15 +1728,8 @@ class SLAStatusRequest(ApiModel):
 @app.get("/api/sla/{finding_id}")
 def get_finding_sla(finding_id: str):
     try:
-        record = FindingRepository().get_sla(finding_id)
-
-        if record is None:
-            raise HTTPException(
-                status_code=404,
-                detail="SLA record not found.",
-            )
-
-        return record
+        # No SLA yet is a normal state, not an error: return null.
+        return FindingRepository().get_sla(finding_id)
     except HTTPException:
         raise
     except Exception:

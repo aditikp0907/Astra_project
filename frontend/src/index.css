@@ -3,17 +3,16 @@
 /*
  * ASTRA visual identity
  *
- * A constellation brand ("astra" means stars): deep ink navy for the
- * navigation and briefing panels, a cool, crisp canvas for the work, one
+ * A constellation brand ("astra" means stars): soft mist neutrals in light
+ * mode, deep space navy in dark mode, one
  * brand colour (Astra blue) and a severity scale kept apart from it: red
  * HIGH, amber MEDIUM, green LOW. Blue is never used for risk, so colour
  * always means one thing.
  *
  * Pages are written against one set of Tailwind colour names; each theme
- * remaps those names. "cyan" is the brand colour (Astra blue), "violet" the
- * reasoning/governance accent, "slate" the neutral scale, and "white" the
- * strongest text colour. The `.ink` scope applies the navy palette to one
- * element (sidebar, briefing) whatever the page theme.
+ * remaps those names, so every element follows the active theme. "cyan" is
+ * the brand colour (Astra blue), "violet" the reasoning/governance accent,
+ * "slate" the neutral scale, and "white" the strongest text colour.
  */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system,
@@ -28,40 +27,42 @@
   --radius-2xl: 1rem;
 
   /* Light theme is the default. */
-  --color-canvas: #eef1f6;
-  --color-sidebar: #0a1020;
-  --color-surface: #ffffff;
-  --color-inset: #f5f7fb;
-  --color-field: #ffffff;
+  --color-canvas: #e7ebf1;
+  --color-sidebar: #eef1f6;
+  --color-surface: #f7f8fb;
+  --color-inset: #eef1f5;
+  --color-field: #fbfcfd;
 }
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --shadow-card: 0 1px 2px rgba(10, 16, 32, 0.05), 0 1px 3px rgba(10, 16, 32, 0.04);
-  --shadow-lift: 0 12px 28px -14px rgba(36, 73, 224, 0.32);
+  --shadow-card: 0 1px 2px rgba(20, 27, 45, 0.05), 0 2px 6px -2px rgba(20, 27, 45, 0.06);
+  --shadow-lift: 0 12px 28px -14px rgba(36, 73, 224, 0.28);
   --ring: rgba(47, 91, 255, 0.45);
 
-  --color-canvas: #eef1f6;
-  --color-sidebar: #0a1020;
-  --color-surface: #ffffff;
-  --color-inset: #f5f7fb;
-  --color-field: #ffffff;
+  /* Soft "mist" neutrals: no pure white, so long sessions stay easy on
+     the eyes. */
+  --color-canvas: #e7ebf1;
+  --color-sidebar: #eef1f6;
+  --color-surface: #f7f8fb;
+  --color-inset: #eef1f5;
+  --color-field: #fbfcfd;
 
-  --color-white: #0a1020;
+  --color-white: #141b2d;
   --on-brand: #ffffff;
 
-  --color-slate-50: #0a1020;
-  --color-slate-100: #0a1020;
-  --color-slate-200: #111a2c;
-  --color-slate-300: #253149;
-  --color-slate-400: #445169;
-  --color-slate-500: #5f6b84;
-  --color-slate-600: #8490a6;
-  --color-slate-700: #cbd3e0;
-  --color-slate-800: #dfe4ed;
-  --color-slate-900: #ebeef4;
-  --color-slate-950: #f5f7fb;
+  --color-slate-50: #141b2d;
+  --color-slate-100: #141b2d;
+  --color-slate-200: #1b2436;
+  --color-slate-300: #2c374d;
+  --color-slate-400: #49556c;
+  --color-slate-500: #616d85;
+  --color-slate-600: #8590a5;
+  --color-slate-700: #c6cdd9;
+  --color-slate-800: #d9dee7;
+  --color-slate-900: #e5e9f0;
+  --color-slate-950: #eef1f5;
 
   /* Brand: Astra blue */
   --color-cyan-100: #142b85;
@@ -98,9 +99,8 @@
   --color-emerald-500: #12b76a;
 }
 
-/* Dark: deep space navy. Also the palette of every `.ink` panel. */
-:root[data-theme="dark"],
-.ink {
+/* Dark: deep space navy. */
+:root[data-theme="dark"] {
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-lift: 0 16px 36px -18px rgba(0, 0, 0, 0.75);
   --ring: rgba(109, 140, 255, 0.6);
@@ -159,11 +159,6 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-}
-
-.ink {
-  color-scheme: dark;
-  color: var(--color-slate-300);
 }
 
 :root {

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
 
@@ -24,6 +24,8 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // Browser chrome (mobile address bar) follows the theme too.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#070b16" : "#e7ebf1");
     try {
       localStorage.setItem(STORAGE_KEY, theme);
     } catch {

@@ -130,6 +130,17 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
 
 
 async def _refresh_one(repository: FindingRepository, finding) -> dict | None:
+    old_provenance = list(finding.intelligence_provenance)
+    enriched, errors = await enrich_canonical_finding(finding)
+
+    # Enrichment waits on NVD, EPSS and KEV, and a full refresh takes
+    # minutes. The analyst may have reviewed, closed or re-contextualised the
+    # finding meanwhile, so apply only the refreshed evidence to the current
+    # record instead of saving the copy read when the refresh started.
+    finding = repository.get_canonical(enriched.finding_id)
+    if finding is None or not finding.is_active:
+        return None
+
     before = {
         "score": finding.assessment.astra_score,
         "priority": (
@@ -140,14 +151,17 @@ async def _refresh_one(repository: FindingRepository, finding) -> dict | None:
         "cvss_score": finding.vulnerability.cvss_score,
     }
 
-    old_provenance = list(finding.intelligence_provenance)
-    finding, errors = await enrich_canonical_finding(finding)
+    finding.vulnerability = enriched.vulnerability
+    finding.threat = enriched.threat
+    finding.requires_review = finding.requires_review or enriched.requires_review
 
     # Replace provenance only for sources that answered this time.
-    new_entries = finding.intelligence_provenance[len(old_provenance):]
+    new_entries = enriched.intelligence_provenance[len(old_provenance):]
     refreshed_sources = {entry.source for entry in new_entries}
     finding.intelligence_provenance = [
-        entry for entry in old_provenance if entry.source not in refreshed_sources
+        entry
+        for entry in finding.intelligence_provenance
+        if entry.source not in refreshed_sources
     ] + new_entries
 
     finding.assessment = calculate_priority(finding)

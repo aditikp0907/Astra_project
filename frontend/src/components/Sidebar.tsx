@@ -207,7 +207,7 @@ export default function Sidebar(props: Props) {
     <>
       {/* Desktop */}
       <aside
-        className={`ink hidden shrink-0 border-r border-slate-800/80 bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col ${
+        className={`hidden shrink-0 border-r border-slate-800/80 bg-sidebar transition-[width] duration-200 lg:flex lg:flex-col ${
           collapsed ? "w-[72px]" : "w-[252px]"
         }`}
       >
@@ -237,7 +237,7 @@ export default function Sidebar(props: Props) {
             className="animate-fade absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <aside className="ink animate-sidebar relative flex h-full w-[280px] flex-col border-r border-slate-800 bg-sidebar">
+          <aside className="animate-sidebar relative flex h-full w-[280px] flex-col border-r border-slate-800 bg-sidebar">
             <div className="flex h-16 items-center justify-between border-b border-slate-800/80 px-5">
               <Brand collapsed={false} />
               <button type="button" onClick={onCloseMobile} className="rounded p-1.5 text-slate-500 hover:text-slate-200" aria-label="Close menu">
