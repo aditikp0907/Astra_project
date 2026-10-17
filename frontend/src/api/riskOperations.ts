@@ -219,3 +219,28 @@ export async function completeSLA(
     },
   );
 }
+
+export interface RefreshResult {
+  checked: number;
+  skipped_no_cve: number;
+  changed: number;
+  failed: number;
+}
+
+export interface RefreshStatus {
+  running: boolean;
+  last_started: string | null;
+  last_finished: string | null;
+  last_result: RefreshResult | null;
+  schedule_hours: number;
+}
+
+export async function getRefreshStatus(): Promise<RefreshStatus> {
+  return request<RefreshStatus>("/intelligence/status");
+}
+
+export async function startRefresh(): Promise<{ status: string }> {
+  return request<{ status: string }>("/intelligence/refresh", {
+    method: "POST",
+  });
+}

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -34,6 +34,7 @@ import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 import PageContainer from "./components/PageContainer";
 import ThemeToggle from "./components/ThemeToggle";
+import { useAsyncData } from "./hooks/useAsyncData";
 import { exposureLabel, kevLabel } from "./lib/format";
 
 type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
@@ -539,20 +540,17 @@ const PAGE_TITLES: Record<Page, string> = {
 function App() {
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
   const [page, setPage] = useState<Page>("dashboard");
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Reloaded after anything that changes findings (new finding, upload,
+  // review, intelligence refresh) so every page shows current data.
+  const {
+    data: findingsData,
+    error,
+    loading: findingsLoading,
+    reload: reloadFindings,
+  } = useAsyncData(() => getFindings(), [], "Unable to load findings");
 
-  useEffect(() => {
-    getFindings()
-      .then((data) => setFindings(data.findings))
-      .catch((err) => {
-        setError(
-          err instanceof Error ? err.message : "Unable to load findings",
-        );
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  const findings = findingsData?.findings ?? [];
+  const loading = findingsLoading && !findingsData;
 
   const navigate = (nextPage: Page) => {
     setSelectedFinding(null);
@@ -797,11 +795,12 @@ function App() {
           ) : page === "add-finding" ? (
               <FindingIntake
                 onInvestigate={() => {
+                  reloadFindings();
                   setPage("findings");
                 }}
               />
           ) : page === "threat-intelligence" ? (
-              <ThreatIntelligence findings={findings} />
+              <ThreatIntelligence findings={findings} onDataChanged={reloadFindings} />
           ) : page === "reports" ? (
               <Reports findings={findings} />
           ) : page === "engine-health" ? (
@@ -809,7 +808,10 @@ function App() {
           ) : selectedFinding ? (
                 <Investigation
                   finding={selectedFinding}
-                  onBack={() => setSelectedFinding(null)}
+                  onBack={() => {
+                    setSelectedFinding(null);
+                    reloadFindings();
+                  }}
                 />
               ) : (
                 <Findings

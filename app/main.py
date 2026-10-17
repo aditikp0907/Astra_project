@@ -1,4 +1,6 @@
-﻿from datetime import datetime, timezone
+﻿import asyncio
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -19,6 +21,8 @@ from app.intelligence.pipeline.service import assess_canonical_finding
 from app.reasoning.engine import MODEL_VERSION, calculate_priority
 from app.persistence.repository import FindingRepository
 from app.persistence.schema import initialize_database
+from app.persistence.history import ensure_history_schema, record_history_event
+from app.intelligence.refresh import refresh_all, refresh_status, run_schedule
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
 from app.documents.pdf_service import extract_pdf_text
@@ -43,10 +47,21 @@ from fastapi.concurrency import run_in_threadpool
 from uuid import uuid4
 
 
+@asynccontextmanager
+async def lifespan(_app):
+    # Scheduled threat-intelligence refresh (ASTRA_REFRESH_HOURS, 0 = off).
+    task = asyncio.create_task(run_schedule())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
 app = FastAPI(
     title="ASTRA",
     description="Adaptive Security Threat Reasoning and Assessment",
     version="0.2.0",
+    lifespan=lifespan,
 )
 
 # Create ASTRA tables on a fresh install; safe to run on every start.
@@ -449,6 +464,31 @@ def reassess_findings():
         "failed": failed,
         "results": results,
     }
+
+
+_background_tasks: set[asyncio.Task] = set()
+
+
+@app.post("/api/intelligence/refresh", status_code=202)
+async def refresh_intelligence():
+    """
+    Start re-enriching and re-scoring every finding with a CVE.
+
+    Runs in the background (it is rate-limited by NVD); poll
+    GET /api/intelligence/status for progress and results.
+    """
+    if refresh_status()["running"]:
+        return {"status": "already_running", **refresh_status()}
+
+    task = asyncio.create_task(refresh_all())
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return {"status": "started"}
+
+
+@app.get("/api/intelligence/status")
+def intelligence_status():
+    return refresh_status()
 
 
 @app.get("/api/findings/prioritized")
@@ -983,114 +1023,10 @@ class DecisionLabAcceptanceRequest(ApiModel):
     expiry_date: str | None = None
 
 
-def _ensure_decision_lab_schema():
-    from app.persistence.database import get_connection
-
-    with get_connection() as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS risk_acceptances (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                finding_id TEXT NOT NULL,
-                decision TEXT NOT NULL,
-                reason TEXT NOT NULL,
-                expiry_date TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-
-        connection.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_risk_acceptances_finding
-            ON risk_acceptances(finding_id)
-            """
-        )
-
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS prioritization_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                finding_id TEXT NOT NULL,
-                event_type TEXT NOT NULL,
-                previous_score REAL,
-                new_score REAL,
-                previous_priority TEXT,
-                new_priority TEXT,
-                decision TEXT,
-                reason TEXT,
-                metadata TEXT,
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-
-        connection.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_prioritization_history_finding
-            ON prioritization_history(finding_id)
-            """
-        )
-
-
-def _decision_lab_history(
-    finding_id: str,
-    event_type: str,
-    previous_score=None,
-    new_score=None,
-    previous_priority=None,
-    new_priority=None,
-    decision=None,
-    reason=None,
-    metadata=None,
-):
-    import json
-    from app.persistence.database import get_connection
-
-    now = datetime.now(timezone.utc).isoformat()
-
-    with get_connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO prioritization_history (
-                finding_id,
-                event_type,
-                previous_score,
-                new_score,
-                previous_priority,
-                new_priority,
-                decision,
-                reason,
-                metadata,
-                created_at
-            )
-            VALUES (
-                :finding_id,
-                :event_type,
-                :previous_score,
-                :new_score,
-                :previous_priority,
-                :new_priority,
-                :decision,
-                :reason,
-                :metadata,
-                :created_at
-            )
-            """,
-            {
-                "finding_id": finding_id,
-                "event_type": event_type,
-                "previous_score": previous_score,
-                "new_score": new_score,
-                "previous_priority": previous_priority,
-                "new_priority": new_priority,
-                "decision": decision,
-                "reason": reason,
-                "metadata": json.dumps(metadata or {}),
-                "created_at": now,
-            },
-        )
+# History storage lives in app.persistence.history; these names are kept
+# for the endpoints below.
+_ensure_decision_lab_schema = ensure_history_schema
+_decision_lab_history = record_history_event
 
 
 @app.post("/api/decision-lab/what-if/{finding_id}")

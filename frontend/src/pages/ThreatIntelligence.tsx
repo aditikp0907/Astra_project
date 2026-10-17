@@ -1,10 +1,180 @@
-import { Activity, AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
 import type { Finding } from "../api/findings";
+import {
+  getRefreshStatus,
+  startRefresh,
+  type RefreshStatus,
+} from "../api/riskOperations";
 import PageContainer from "../components/PageContainer";
 import { availabilityLabel, kevLabel } from "../lib/format";
 
 interface ThreatIntelligenceProps {
   findings: Finding[];
+  onDataChanged?: () => void;
+}
+
+const POLL_INTERVAL_MS = 3000;
+
+function formatTimestamp(value: string | null): string {
+  if (!value) return "Never";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function RefreshPanel({ onDataChanged }: { onDataChanged?: () => void }) {
+  const [status, setStatus] = useState<RefreshStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const wasRunning = useRef(false);
+
+  const running = starting || Boolean(status?.running);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+
+    async function poll() {
+      try {
+        const next = await getRefreshStatus();
+        if (cancelled) return;
+        setStatus(next);
+        setError(null);
+
+        if (wasRunning.current && !next.running) {
+          onDataChanged?.();
+        }
+        wasRunning.current = next.running;
+
+        if (next.running) {
+          timer = window.setTimeout(poll, POLL_INTERVAL_MS);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Status unavailable.");
+        }
+      }
+    }
+
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // Re-arm polling whenever a run is started from this page.
+  }, [starting, onDataChanged]);
+
+  async function handleRefresh() {
+    setStarting(true);
+    setError(null);
+    try {
+      await startRefresh();
+      wasRunning.current = true;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Refresh could not start.");
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const result = status?.last_result;
+  const schedule =
+    status && status.schedule_hours > 0
+      ? `Every ${status.schedule_hours} h`
+      : "Manual only";
+
+  return (
+    <section className="mb-6 rounded-xl border border-slate-800 bg-surface p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <RefreshCw
+            size={16}
+            className={running ? "animate-spin text-cyan-400" : "text-cyan-400"}
+          />
+          <h2 className="text-sm font-semibold text-white">
+            Intelligence Refresh
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={running}
+          className="inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-400/20 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCw size={13} />
+          {running ? "Refreshing…" : "Refresh now"}
+        </button>
+      </div>
+
+      <p className="mb-4 text-xs leading-5 text-slate-500">
+        Re-checks NVD, EPSS and CISA KEV for every finding with a CVE and
+        re-scores it. Changes are recorded in the prioritisation history; a
+        source outage keeps the existing evidence. Requests are rate-limited,
+        so large inventories take a few minutes.
+      </p>
+
+      {error && (
+        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-lg border border-slate-800 bg-inset p-4">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+            Schedule
+          </div>
+          <div className="mt-2 text-sm text-slate-200">
+            {status ? schedule : "Unknown"}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-inset p-4">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+            Last completed
+          </div>
+          <div className="mt-2 text-sm text-slate-200">
+            {running ? "Running now" : formatTimestamp(status?.last_finished ?? null)}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-inset p-4">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+            Checked
+          </div>
+          <div className="mt-2 font-mono text-sm text-slate-200">
+            {result ? result.checked : "—"}
+            {result && result.skipped_no_cve > 0 && (
+              <span className="ml-2 font-sans text-xs text-slate-500">
+                ({result.skipped_no_cve} without CVE)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-slate-800 bg-inset p-4">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+            Re-prioritised
+          </div>
+          <div className="mt-2 font-mono text-sm text-slate-200">
+            {result ? result.changed : "—"}
+            {result && result.failed > 0 && (
+              <span className="ml-2 font-sans text-xs text-amber-400">
+                ({result.failed} failed)
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function ThreatBadge({
@@ -39,6 +209,7 @@ function ThreatBadge({
 
 export default function ThreatIntelligence({
   findings,
+  onDataChanged,
 }: ThreatIntelligenceProps) {
   const epssCount = findings.filter(
     (finding) => finding.epss_score !== null,
@@ -89,6 +260,7 @@ export default function ThreatIntelligence({
       title="Threat Intelligence"
       description="EPSS, CISA KEV, CTI availability and MITRE ATT&CK evidence available to ASTRA. Authoritative vulnerability scores are not changed."
     >
+        <RefreshPanel onDataChanged={onDataChanged} />
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <ThreatBadge
