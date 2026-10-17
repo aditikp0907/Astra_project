@@ -19,6 +19,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
+from app.governance.decision_integrity import review_decisions
 from app.intelligence.enrichment.service import enrich_canonical_finding
 from app.persistence.history import ensure_history_schema, record_history_event
 from app.persistence.repository import FindingRepository
@@ -63,6 +64,8 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
             "skipped_no_cve": 0,
             "changed": 0,
             "failed": 0,
+            "stale_decisions": 0,
+            "decisions_flagged": 0,
             "changes": [],
         }
 
@@ -90,6 +93,15 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
                 if change:
                     result["changed"] += 1
                     result["changes"].append(change)
+
+            # New evidence or a passed expiry date can invalidate analyst
+            # risk decisions; flag those for re-review.
+            try:
+                decisions = review_decisions(repository)
+                result["stale_decisions"] = decisions["stale"]
+                result["decisions_flagged"] = decisions["newly_flagged"]
+            except Exception:
+                log.exception("decision review failed")
 
             log.info(
                 "refresh complete checked=%s changed=%s failed=%s",

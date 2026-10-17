@@ -225,6 +225,8 @@ export interface RefreshResult {
   skipped_no_cve: number;
   changed: number;
   failed: number;
+  stale_decisions?: number;
+  decisions_flagged?: number;
 }
 
 export interface RefreshStatus {

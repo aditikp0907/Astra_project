@@ -1,6 +1,6 @@
 ﻿import asyncio
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -23,6 +23,11 @@ from app.persistence.repository import FindingRepository
 from app.persistence.schema import initialize_database
 from app.persistence.history import ensure_history_schema, record_history_event
 from app.intelligence.refresh import refresh_all, refresh_status, run_schedule
+from app.governance.decision_integrity import (
+    decision_status,
+    evidence_snapshot,
+    review_decisions,
+)
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
 from app.documents.pdf_service import extract_pdf_text
@@ -1188,6 +1193,20 @@ def save_decision_lab_acceptance(
             },
         )
 
+    if request.expiry_date:
+        try:
+            expiry = date.fromisoformat(request.expiry_date)
+        except ValueError:
+            expiry = None
+        if expiry is None or expiry < datetime.now(timezone.utc).date():
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "invalid_expiry",
+                    "message": "Expiry date must be today or later (YYYY-MM-DD).",
+                },
+            )
+
     repository = FindingRepository()
     finding = repository.get_canonical(finding_id)
 
@@ -1261,6 +1280,8 @@ def save_decision_lab_acceptance(
         reason=reason,
         metadata={
             "expiry_date": request.expiry_date,
+            # The evidence this decision was made on; see decision_integrity.
+            "evidence": evidence_snapshot(finding),
         },
     )
 
@@ -1268,6 +1289,33 @@ def save_decision_lab_acceptance(
         "status": "saved",
         "acceptance": dict(row),
     }
+
+
+# ==========================================
+# DECISION INTEGRITY
+# ==========================================
+
+@app.get("/api/governance/decisions")
+def list_risk_decisions():
+    """Every active accepted/deferred decision with its integrity status."""
+    statuses = [
+        status
+        for finding in FindingRepository().list_all()
+        if (status := decision_status(finding)) is not None
+    ]
+    statuses.sort(key=lambda status: status["status"] != "stale")
+    return {
+        "count": len(statuses),
+        "stale": sum(status["status"] == "stale" for status in statuses),
+        "decisions": statuses,
+    }
+
+
+@app.post("/api/governance/decisions/review")
+def review_risk_decisions():
+    """Flag stale decisions for analyst review (also runs with each refresh)."""
+    result = review_decisions(FindingRepository())
+    return {key: value for key, value in result.items() if key != "decisions"}
 
 
 @app.get("/api/decision-lab/history/{finding_id}")

@@ -400,6 +400,7 @@ export default function DecisionLab({
                   <span className={ui.label}>Expiry date</span>
                   <input
                     type="date"
+                    min={new Date().toISOString().slice(0, 10)}
                     value={expiryDate}
                     onChange={(event) => setExpiryDate(event.target.value)}
                     className={`${ui.input} [color-scheme:dark]`}

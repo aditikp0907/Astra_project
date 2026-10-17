@@ -14,6 +14,9 @@ public data. The scoring model itself is specified in
    banding of EPSS?
 4. **RQ4.** What workload and coverage do ASTRA's priority tiers produce
    compared with common CVSS threshold policies?
+5. **RQ5.** How often does later evidence invalidate a priority set at a
+   single point in time? This motivates continuous reassessment and decision
+   integrity (see the main README).
 
 ## Method
 
@@ -79,6 +82,13 @@ Summary:
   banded and continuous EPSS perform the same (+0.2 points, CI −4.3 to +5.0).
 - **RQ4:** HIGH + MEDIUM flags 28.1% of CVEs and catches 68.1% of
   later-exploited ones; "CVSS ≥ 9" flags 14.9% and catches 36.2%.
+- **RQ5:** 84 of the 116 later-exploited CVEs (72%) were below HIGH at T0
+  (47 MEDIUM, 37 LOW; tier table in the results file). A one-time
+  assessment would have left them below HIGH, and any risk acceptance or
+  deferral made on them would have stood unchallenged once they were added
+  to KEV. ASTRA's KEV floor lifts each of them to HIGH when the refresh sees
+  the listing, and decision integrity returns their open risk decisions to
+  the analyst.
 
 ## Threats to validity
 
@@ -99,3 +109,5 @@ Summary:
   truth for whether ASTRA's priorities match expert judgement.
 - Repeat the evaluation at several snapshot dates to test stability over time.
 - Compare against an SSVC decision-tree baseline.
+- Measure decision integrity directly: replay KEV additions after T0 against
+  recorded risk decisions and report the time from listing to re-review.

@@ -9,6 +9,7 @@ import {
   Target,
 } from "lucide-react";
 import PageContainer from "../components/PageContainer";
+import DecisionIntegrity from "../components/DecisionIntegrity";
 
 const API = "http://localhost:8000";
 
@@ -239,6 +240,8 @@ export default function DecisionCenter() {
             icon={<GitMerge size={16} />}
           />
         </section>
+
+        <DecisionIntegrity onFlagged={loadQueue} />
 
         <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
 

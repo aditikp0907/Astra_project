@@ -63,7 +63,9 @@ python -m pip_audit -r requirements.txt   # Python dependency CVEs
 cd frontend; npm audit                    # frontend dependency CVEs
 ```
 
-`astra.ps1 check` runs all of them.
+`.stra.ps1 check` runs all of them, plus eslint and the production build.
+GitHub Actions runs the same gate on every push and pull request
+([.github/workflows/ci.yml](../.github/workflows/ci.yml)).
 
 ## Deployment rules
 
@@ -72,4 +74,7 @@ cd frontend; npm audit                    # frontend dependency CVEs
 - If the UI is served from another address, set `ASTRA_ALLOWED_ORIGINS`
   (comma-separated) to that origin only.
 - Set `ASTRA_AI_EXTRACTION=off` for reports that must not leave the machine.
+- The intelligence refresh sends CVE identifiers (never report content) to
+  NVD, FIRST EPSS and CISA once a day. Set `ASTRA_REFRESH_HOURS=0` on
+  machines that must make no outbound requests on their own.
 - Review `logs/astra.log` for `astra.security` warnings.

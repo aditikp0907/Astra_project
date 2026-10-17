@@ -170,6 +170,11 @@ function RefreshPanel({ onDataChanged }: { onDataChanged?: () => void }) {
                 ({result.failed} failed)
               </span>
             )}
+            {result && (result.decisions_flagged ?? 0) > 0 && (
+              <span className="ml-2 font-sans text-xs text-amber-400">
+                ({result.decisions_flagged} risk decision(s) need re-review)
+              </span>
+            )}
           </div>
         </div>
       </div>
