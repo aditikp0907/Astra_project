@@ -131,7 +131,7 @@ def main():
 
     params = "?startIndex=0&resultsPerPage=20"
 
-    with urlopen(NVD_URL + params, timeout=60) as response:
+    with urlopen(NVD_URL + params, timeout=60) as response:  # nosec B310
         data = json.load(response)
 
     vulnerabilities = data.get("vulnerabilities", [])

@@ -25,7 +25,7 @@ def fetch_page(offset):
         headers={"User-Agent": "ASTRA-Vulnerability-Research/1.0"},
     )
 
-    with urllib.request.urlopen(request, timeout=120) as response:
+    with urllib.request.urlopen(request, timeout=120) as response:  # nosec B310
         return json.loads(response.read().decode("utf-8"))
 
 

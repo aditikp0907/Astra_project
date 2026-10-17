@@ -217,11 +217,15 @@ main.extract_pdf_text = lambda path: REPORT
 
 
 def upload(extraction):
+    before = set(Path("data/uploads").glob("*.pdf"))
     response = client.post(
         f"/api/documents/upload?extraction={extraction}",
         files={"file": ("test_ai_report.pdf", io.BytesIO(b"%PDF-1.4"), "application/pdf")},
     )
-    Path("data/uploads/test_ai_report.pdf").unlink(missing_ok=True)
+    # Uploads are stored under a server-generated id; remove whatever this
+    # request created, including when processing failed afterwards.
+    for path in set(Path("data/uploads").glob("*.pdf")) - before:
+        path.unlink(missing_ok=True)
     return response
 
 

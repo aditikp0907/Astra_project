@@ -8,7 +8,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.errors.models import AstraError
 from app.domain.models.canonical_finding import CanonicalFinding
@@ -29,6 +29,18 @@ from app.extraction.ai_extractor import (
     extract_findings_with_ai,
 )
 from app.domain.models.enums import AnalystDecision
+from app.security import (
+    ALLOWED_ORIGINS,
+    SecurityMiddleware,
+    audit,
+    configure_logging,
+    error_log,
+    safe_display_name,
+    validate_cve_id,
+)
+from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
+from uuid import uuid4
 
 
 app = FastAPI(
@@ -45,15 +57,19 @@ initialize_database()
 # CORS
 # ==========================================
 
+configure_logging()
+
+# Added before CORS so CORS is the outermost layer and also decorates
+# responses rejected by the security checks.
+app.add_middleware(SecurityMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
+    expose_headers=["X-Request-ID"],
 )
 
 
@@ -61,13 +77,19 @@ app.add_middleware(
 # API REQUEST MODELS
 # ==========================================
 
-class MitreMappingRequest(BaseModel):
+class ApiModel(BaseModel):
+    """Base for request bodies: bounded, trimmed strings (OWASP A03/A04)."""
+
+    model_config = ConfigDict(str_max_length=5000, str_strip_whitespace=True)
+
+
+class MitreMappingRequest(ApiModel):
     technique_id: str
     rationale: str | None = None
     confidence: int = Field(default=100, ge=0, le=100)
 
 
-class AssessmentRequest(BaseModel):
+class AssessmentRequest(ApiModel):
     finding_id: str | None = None
     title: str | None = None
     description: str | None = None
@@ -90,7 +112,19 @@ class AssessmentRequest(BaseModel):
 # ==========================================
 
 def serialize_error(error: AstraError) -> dict:
-    return error.model_dump()
+    """Client-safe error: raw exception text stays in the server log."""
+    data = error.model_dump()
+    details = dict(data.get("details") or {})
+    internal = details.pop("error", None)
+    if internal:
+        error_log.warning(
+            "pipeline error code=%s source=%s detail=%s",
+            data.get("code"),
+            data.get("source"),
+            internal,
+        )
+    data["details"] = details
+    return data
 
 
 def serialize_finding(finding: CanonicalFinding) -> dict:
@@ -172,7 +206,7 @@ def get_mitre_relationships(technique_id: str):
 # ==========================================
 
 
-class ReviewRequest(BaseModel):
+class ReviewRequest(ApiModel):
     decision: AnalystDecision
     notes: str | None = None
 
@@ -219,12 +253,19 @@ async def assess_finding(request: AssessmentRequest):
             requires_review=request.requires_review,
         )
 
-    except Exception as error:
+    except ValidationError as error:
         raise HTTPException(
-            status_code=400,
+            status_code=422,
             detail={
                 "code": "invalid_input",
-                "message": str(error),
+                "message": "The finding contains invalid fields.",
+                "fields": [
+                    {
+                        "field": ".".join(str(part) for part in item["loc"]),
+                        "problem": item["msg"],
+                    }
+                    for item in error.errors()
+                ],
             },
         ) from error
 
@@ -302,7 +343,8 @@ def correlate_findings():
             "correlation": result,
         }
 
-    except Exception as error:
+    except Exception:
+        error_log.exception("correlation failed")
         return {
             "status": "degraded",
             "message": "Correlation failed safely. Existing findings were preserved.",
@@ -313,7 +355,7 @@ def correlate_findings():
             },
             "error": {
                 "code": "correlation_error",
-                "message": str(error),
+                "message": "Correlation is temporarily unavailable.",
             },
         }
 
@@ -344,9 +386,13 @@ def reassess_findings():
         try:
             finding.assessment = calculate_priority(finding)
             repository.save(finding)
-        except Exception as error:
+        except Exception:
+            error_log.exception("reassessment failed finding=%s", finding.finding_id)
             failed.append(
-                {"finding_id": finding.finding_id, "error": str(error)}
+                {
+                    "finding_id": finding.finding_id,
+                    "error": "Re-assessment failed; see server log.",
+                }
             )
             continue
 
@@ -374,11 +420,14 @@ def reassess_findings():
                         "model_version": finding.assessment.model_version,
                     },
                 )
-            except Exception as error:
+            except Exception:
+                error_log.exception(
+                    "history not recorded finding=%s", finding.finding_id
+                )
                 failed.append(
                     {
                         "finding_id": finding.finding_id,
-                        "error": f"History not recorded: {error}",
+                        "error": "History not recorded; see server log.",
                     }
                 )
 
@@ -642,7 +691,7 @@ def get_finding_mitre_evidence(finding_id: str):
 @app.get("/api/enrichment/cve/{cve_id}")
 async def get_cve_enrichment(cve_id: str):
     try:
-        return await get_cve(cve_id)
+        return await get_cve(validate_cve_id(cve_id))
 
     except AstraError as error:
         status_code = 404 if error.code.value == "not_found" else 502
@@ -656,7 +705,7 @@ async def get_cve_enrichment(cve_id: str):
 @app.get("/api/enrichment/epss/{cve_id}")
 async def get_epss_enrichment(cve_id: str):
     try:
-        return await get_epss(cve_id)
+        return await get_epss(validate_cve_id(cve_id))
 
     except AstraError as error:
         status_code = 404 if error.code.value == "not_found" else 502
@@ -670,7 +719,7 @@ async def get_epss_enrichment(cve_id: str):
 @app.get("/api/enrichment/kev/{cve_id}")
 async def get_kev_enrichment(cve_id: str):
     try:
-        return await get_kev(cve_id)
+        return await get_kev(validate_cve_id(cve_id))
 
     except AstraError as error:
         status_code = 404 if error.code.value == "not_found" else 502
@@ -685,8 +734,12 @@ async def get_kev_enrichment(cve_id: str):
 # DOCUMENT UPLOAD
 # ==========================================
 
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
 @app.post("/api/documents/upload")
 async def upload_document(
+    request: Request,
     file: UploadFile = File(...),
     extraction: str = "auto",
 ):
@@ -725,21 +778,59 @@ async def upload_document(
             detail="Only PDF files are supported currently.",
         )
 
+    # The client filename is for display only. It is never used as a path,
+    # which prevents path traversal ("../../x.pdf", "C:\\x.pdf").
+    display_name = safe_display_name(file.filename)
+
+    # Read in chunks with a hard cap instead of loading any size into memory.
+    content = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        content.extend(chunk)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    f"The file exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB "
+                    "upload limit."
+                ),
+            )
+
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="The file is not a valid PDF document.",
+        )
+
     upload_dir = Path(__file__).resolve().parents[1] / "data" / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
-    destination = upload_dir / file.filename
-
-    content = await file.read()
+    document_id = uuid4().hex
+    destination = upload_dir / f"{document_id}.pdf"
     destination.write_bytes(content)
 
+    audit(
+        request,
+        "document_upload",
+        document_id=document_id,
+        filename=display_name,
+        bytes=len(content),
+        extraction=extraction,
+    )
+
     try:
-        extracted_text = extract_pdf_text(str(destination))
+        # PDF parsing and OCR are CPU-bound; keep the event loop free.
+        extracted_text = await run_in_threadpool(
+            extract_pdf_text, str(destination)
+        )
     except Exception as error:
         destination.unlink(missing_ok=True)
+        error_log.exception("pdf processing failed document=%s", document_id)
         raise HTTPException(
-            status_code=500,
-            detail=f"Document processing failed: {error}",
+            status_code=422,
+            detail=(
+                "The PDF could not be read. It may be damaged, encrypted or "
+                "an unsupported format."
+            ),
         ) from error
 
     # ==========================================
@@ -781,13 +872,14 @@ async def upload_document(
 
         canonical_findings = finding_to_canonical(
             parsed,
-            source_document=file.filename,
+            source_document=display_name,
         )
 
     except Exception as error:
+        error_log.exception("finding extraction failed document=%s", document_id)
         raise HTTPException(
             status_code=500,
-            detail=f"Finding extraction failed: {error}",
+            detail="Findings could not be extracted from this document.",
         ) from error
 
     # ==========================================
@@ -810,14 +902,18 @@ async def upload_document(
                 }
             )
 
-        except Exception as error:
+        except Exception:
+            error_log.exception(
+                "assessment pipeline failed finding=%s", finding.finding_id
+            )
             assessed_findings.append(
                 {
                     "finding": serialize_finding(finding),
                     "errors": [
                         {
                             "code": "pipeline_error",
-                            "message": str(error),
+                            "message": "Assessment failed for this finding; "
+                            "it was kept for analyst review.",
                         }
                     ],
                 }
@@ -828,8 +924,8 @@ async def upload_document(
     # ==========================================
 
     return {
-        "filename": file.filename,
-        "path": str(destination),
+        "filename": display_name,
+        "document_id": document_id,
         "text_length": len(extracted_text),
         "findings_found": len(assessed_findings),
         "document_classification": parsed.get(
@@ -872,7 +968,7 @@ def health():
 # DECISION LAB
 # ==========================================
 
-class DecisionLabWhatIfRequest(BaseModel):
+class DecisionLabWhatIfRequest(ApiModel):
     internet_facing: bool | None = None
     asset_criticality: str | None = None
     data_sensitivity: str | None = None
@@ -881,7 +977,7 @@ class DecisionLabWhatIfRequest(BaseModel):
     availability: str | None = None
 
 
-class DecisionLabAcceptanceRequest(BaseModel):
+class DecisionLabAcceptanceRequest(ApiModel):
     decision: str
     reason: str
     expiry_date: str | None = None
@@ -1276,7 +1372,7 @@ def get_decision_lab_history(finding_id: str):
 # ATTACK PATHS
 # ==========================================
 
-class AttackPathRequest(BaseModel):
+class AttackPathRequest(ApiModel):
     finding_id: str
     path_name: str
     source_asset: str | None = None
@@ -1346,7 +1442,7 @@ def remove_attack_path(path_id: int):
 # REMEDIATION ACTIONS
 # ==========================================
 
-class RemediationActionRequest(BaseModel):
+class RemediationActionRequest(ApiModel):
     finding_id: str
     action_title: str
     action_description: str | None = None
@@ -1356,7 +1452,7 @@ class RemediationActionRequest(BaseModel):
     notes: str | None = None
 
 
-class RemediationActionUpdateRequest(BaseModel):
+class RemediationActionUpdateRequest(ApiModel):
     status: str
     owner: str | None = None
     notes: str | None = None
@@ -1424,14 +1520,14 @@ def edit_remediation_action(
 # SLA / DUE DATE TRACKING
 # ==========================================
 
-class SLARequest(BaseModel):
+class SLARequest(ApiModel):
     finding_id: str
     priority: str
     sla_days: int = 7
     due_date: str | None = None
 
 
-class SLAStatusRequest(BaseModel):
+class SLAStatusRequest(ApiModel):
     status: str
     overdue: bool = False
 

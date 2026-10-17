@@ -32,7 +32,7 @@ def main():
             },
         )
 
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with urllib.request.urlopen(request, timeout=120) as response:  # nosec B310
             payload = json.loads(
                 response.read().decode("utf-8")
             )

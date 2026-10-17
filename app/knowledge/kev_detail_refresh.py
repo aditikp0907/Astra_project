@@ -29,7 +29,7 @@ def main():
             },
         )
 
-        with urllib.request.urlopen(
+        with urllib.request.urlopen(  # nosec B310
             request,
             timeout=120
         ) as response:

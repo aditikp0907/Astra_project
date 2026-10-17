@@ -1,0 +1,75 @@
+# ASTRA Security
+
+This document records ASTRA's threat model, the OWASP Top 10 (2021) review
+of the application, and how to deploy it safely. Controls live in
+`app/security.py`; each is exercised by an attack test in
+`tests/test_security.py`.
+
+## Threat model
+
+ASTRA is a **single-user tool bound to localhost** (`uvicorn` default
+`127.0.0.1:8000`), used from its own web UI on `localhost:5173`. It stores
+vulnerability findings, which are sensitive.
+
+Primary risks:
+
+1. Other websites open in the same browser sending requests to the local
+   API (cross-site request forgery).
+2. Malicious or oversized uploads.
+3. Leaking internal details (paths, SQL errors) through API errors.
+4. Untrusted report content steering the AI extractor (prompt injection).
+
+Out of scope: multi-user access control. **Do not expose ASTRA beyond
+localhost** (for example with `--host 0.0.0.0`) unless it is behind an
+authenticating reverse proxy with TLS.
+
+## OWASP Top 10 review
+
+| Category | Finding | Status |
+|---|---|---|
+| A01 Broken Access Control | PDF upload wrote to `uploads/<client filename>`, allowing path traversal (`..\..\x.pdf`, `C:\...\x.pdf`) to write files anywhere | **Fixed:** files stored as `<random id>.pdf`; client name is display-only and sanitised |
+| A01 Broken Access Control | Uploads and body-less POSTs are "simple" requests that skip CORS preflight, so any website could trigger them (CSRF) | **Fixed:** state-changing requests from browsers must carry an allowed `Origin`; cross-site `Sec-Fetch-Site` without Origin is rejected |
+| A01 Broken Access Control | No user authentication | Accepted for localhost single-user use; see deployment rules |
+| A02 Cryptographic Failures | Anthropic API key stored in `.env` | `.env` is git-ignored and was never committed; no other secrets |
+| A03 Injection | All SQL uses bound parameters; schema DDL uses constant identifiers only | No issue |
+| A03 Injection | CVE IDs from URLs were forwarded to external APIs unvalidated | **Fixed:** strict `CVE-YYYY-NNNN` validation before any lookup |
+| A03 Injection | Frontend renders data through React escaping; no `innerHTML`/`dangerouslySetInnerHTML`; printing uses `window.print()` | No issue |
+| A04 Insecure Design | Uploads read fully into memory with no size limit; no file-type check | **Fixed:** 25 MB cap enforced while streaming, 30 MB request cap, PDF signature check |
+| A04 Insecure Design | No rate limiting on uploads or AI extraction (cost abuse) | **Fixed:** 10 uploads/min and 120 writes/min per client |
+| A04 Insecure Design | Free-text fields unbounded | **Fixed:** request strings capped at 5,000 characters |
+| A04 Insecure Design | PDF parsing and OCR blocked the event loop | **Fixed:** run in a worker thread |
+| A05 Security Misconfiguration | Raw exception text returned in ~10 responses; absolute upload path returned | **Fixed:** generic messages with a request ID; details logged server-side |
+| A05 Security Misconfiguration | No security headers | **Fixed:** `nosniff`, `X-Frame-Options: DENY`, strict CSP, `no-referrer`, `no-store`, Permissions-Policy |
+| A05 Security Misconfiguration | CORS allowed all methods and headers with credentials | **Fixed:** UI origins only, used methods, `Content-Type` header, no credentials |
+| A06 Vulnerable Components | `npm audit`: 1 high (source-map-js) | **Fixed** (`npm audit fix`); `pip-audit`: no known vulnerabilities |
+| A07 Identification & Auth Failures | No sessions or passwords exist | Not applicable (see A01) |
+| A08 Software & Data Integrity | AI output could carry injected or invented values | Mitigated: every security identifier is checked against the report text and dropped if absent; AI findings are marked unverified and require review |
+| A09 Logging & Monitoring | No security or audit logging | **Fixed:** `logs/astra.log` (rotating) records blocked requests, rate limiting, uploads, every state-changing request and server errors with request IDs |
+| A10 SSRF | Outbound requests go only to fixed NVD, FIRST and CISA URLs; user input is a validated query parameter | No issue |
+
+### Static analysis notes
+
+`bandit` reports B310 (`urllib.urlopen`) in the offline knowledge importers
+(`app/knowledge/*_importer.py`, `kev_detail_refresh.py`). Each call opens a
+fixed `https://` URL with no user input, so these are suppressed with
+`# nosec B310` after review.
+
+## Running the checks
+
+```powershell
+python -m pytest tests                    # includes tests/test_security.py
+python -m bandit -r app -q                # Python static analysis
+python -m pip_audit -r requirements.txt   # Python dependency CVEs
+cd frontend; npm audit                    # frontend dependency CVEs
+```
+
+`astra.ps1 check` runs all of them.
+
+## Deployment rules
+
+- Keep the API on `127.0.0.1`. To serve other machines, put it behind a
+  reverse proxy that enforces authentication and TLS.
+- If the UI is served from another address, set `ASTRA_ALLOWED_ORIGINS`
+  (comma-separated) to that origin only.
+- Set `ASTRA_AI_EXTRACTION=off` for reports that must not leave the machine.
+- Review `logs/astra.log` for `astra.security` warnings.

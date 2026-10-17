@@ -44,7 +44,7 @@ def download_year(year):
 
     print(f"Downloading NVD {year} feed...")
     try:
-        urllib.request.urlretrieve(
+        urllib.request.urlretrieve(  # nosec B310
             f"{BASE_URL}/nvdcve-2.0-{year}.json.zip",
             zip_path
         )
