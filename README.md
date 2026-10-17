@@ -220,6 +220,39 @@ Example response:
 
 The frontend also provides an **Engine Health** page for checking the ASTRA service and assessment pipeline.
 
+## AI-Assisted Report Extraction
+
+When a VAPT PDF is uploaded, ASTRA can use Claude to extract each finding in the report as structured data. Without AI, the rule-based parser is used, which combines a report into a single finding.
+
+AI is used for **extraction only**:
+
+* Every CVE, CWE, CVSS score/vector, IP address, port, hostname, product and version returned by the model is checked against the report text and **discarded if it does not appear there**. The discarded values are listed in the upload result.
+* The evidence quote must appear verbatim in the report, or the finding's extraction confidence is capped at 30%.
+* AI-extracted findings are always marked for analyst review and carry `AI_EXTRACTION` provenance with status `unverified`.
+* Priority is still calculated by the rule-based engine. Official NVD / EPSS / KEV enrichment runs as before.
+* If AI is not configured or fails, ASTRA falls back to the rule-based parser.
+
+### Setup
+
+Create a `.env` file in the project root (it is git-ignored):
+
+```text
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Restart the backend. The upload page shows **AI extraction on** when a key is found.
+
+Optional settings:
+
+```text
+ASTRA_AI_EXTRACTION=off           # disable AI extraction
+ASTRA_AI_MODEL=claude-opus-5-5    # model used for extraction
+```
+
+`POST /api/documents/upload?extraction=auto|ai|rules` selects the method per upload (default `auto`).
+
+> **Data handling:** with AI enabled, the extracted report text is sent to the Anthropic API. Set `ASTRA_AI_EXTRACTION=off` for reports that must stay on this machine.
+
 ## Current Reasoning Model
 
 ASTRA currently follows a transparent rule-based reasoning approach.

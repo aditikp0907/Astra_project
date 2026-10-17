@@ -6,6 +6,7 @@ from app.domain.models.canonical_finding import (
     AssetContext,
     ImpactContext,
 )
+from app.domain.models.provenance import IntelligenceProvenance
 
 
 def finding_to_canonical(
@@ -43,21 +44,25 @@ def finding_to_canonical(
             internet_facing = False
 
         cia = item.get("cia_impact") or {}
+        hostnames = item.get("hostnames") or []
 
         finding = CanonicalFinding(
             finding_id=f"ASTRA-{uuid4().hex[:12].upper()}",
             title=item.get("title"),
-            description=item.get("evidence"),
+            description=item.get("description") or item.get("evidence"),
 
             vulnerability=VulnerabilityContext(
                 cve_id=cve_id,
                 cwe_id=cwe_id,
                 cvss_score=cvss_score,
+                cvss_vector=item.get("cvss_vector"),
             ),
 
             asset=AssetContext(
                 asset_ip=asset_ips[0] if asset_ips else None,
+                hostname=hostnames[0] if hostnames else None,
                 port=ports[0] if ports else None,
+                protocol=item.get("protocol"),
                 internet_facing=internet_facing,
             ),
 
@@ -72,9 +77,37 @@ def finding_to_canonical(
 
             raw_fields=item,
 
-            extraction_confidence=None,
+            extraction_confidence=item.get("extraction_confidence"),
             requires_review=item.get("requires_review", True),
         )
+
+        if item.get("extraction_method") == "ai":
+            # Report-derived values are unverified until an analyst
+            # reviews them; official enrichment adds its own provenance.
+            finding.intelligence_provenance.append(
+                IntelligenceProvenance(
+                    source="AI_EXTRACTION",
+                    source_record_id=source_document,
+                    status="unverified",
+                    fields=[
+                        field
+                        for field, value in (
+                            ("cve_id", cve_id),
+                            ("cwe_id", cwe_id),
+                            ("cvss_score", cvss_score),
+                            ("asset_ip", asset_ips),
+                            ("port", ports),
+                            ("internet_facing", internet_facing),
+                        )
+                        if value not in (None, [])
+                    ],
+                    metadata={
+                        "model": item.get("extraction_model"),
+                        "evidence_grounded": item.get("evidence_grounded"),
+                        "grounding_warnings": item.get("grounding_warnings", []),
+                    },
+                )
+            )
 
         canonical_findings.append(finding)
 

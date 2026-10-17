@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import {
   AlertTriangle,
@@ -6,8 +6,16 @@ import {
   FileText,
   Loader2,
   Shield,
+  Sparkles,
   Upload,
 } from "lucide-react";
+
+const API_BASE_URL = "http://localhost:8000";
+
+interface AIStatus {
+  ai_extraction_available: boolean;
+  model: string;
+}
 
 interface VAPTUploadProps {
   onInvestigate: () => void;
@@ -36,6 +44,7 @@ interface AssessmentResult {
     reasons?: string[];
   };
   requires_review?: boolean;
+  extraction_confidence?: number | null;
 }
 
 interface UploadResponse {
@@ -43,6 +52,9 @@ interface UploadResponse {
   text_length: number;
   findings_found: number;
   document_classification?: string;
+  extraction_method?: "ai" | "rules";
+  extraction_model?: string | null;
+  extraction_warnings?: string[];
   findings: Array<{
     finding: AssessmentResult;
     errors?: Array<{
@@ -59,6 +71,15 @@ export default function FindingIntake({
   const [result, setResult] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<AIStatus | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/ai/status`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((status: AIStatus | null) => setAiStatus(status))
+      .catch(() => setAiStatus(null));
+  }, []);
 
   const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0] ?? null;
@@ -84,13 +105,14 @@ export default function FindingIntake({
     setLoading(true);
     setError(null);
     setResult(null);
+    setSelectedIndex(0);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
 
       const response = await fetch(
-        "http://localhost:8000/api/documents/upload",
+        `${API_BASE_URL}/api/documents/upload`,
         {
           method: "POST",
           body: formData,
@@ -118,8 +140,10 @@ export default function FindingIntake({
     }
   };
 
-  const firstResult = result?.findings?.[0]?.finding ?? null;
-  const firstErrors = result?.findings?.[0]?.errors ?? [];
+  const firstResult = result?.findings?.[selectedIndex]?.finding ?? null;
+  const firstErrors = result?.findings?.[selectedIndex]?.errors ?? [];
+  const aiExtracted = result?.extraction_method === "ai";
+  const extractionWarnings = result?.extraction_warnings ?? [];
 
   const priority = firstResult?.assessment?.priority ?? null;
 
@@ -189,6 +213,21 @@ export default function FindingIntake({
               <p className="mt-1 text-[11px] text-slate-600">
                 PDF format is currently supported.
               </p>
+
+              {aiStatus && (
+                <div
+                  className={`mt-3 inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                    aiStatus.ai_extraction_available
+                      ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
+                      : "border-slate-800 text-slate-500"
+                  }`}
+                >
+                  <Sparkles size={11} />
+                  {aiStatus.ai_extraction_available
+                    ? `AI extraction on · ${aiStatus.model}`
+                    : "AI extraction off · rule-based parser"}
+                </div>
+              )}
             </div>
 
             <div className="p-6">
@@ -268,10 +307,57 @@ export default function FindingIntake({
                 </p>
               </div>
 
-              <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
-                Pipeline complete
-              </span>
+              <div className="flex flex-wrap gap-2">
+                <span
+                  className={`rounded-md border px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                    aiExtracted
+                      ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
+                      : "border-slate-800 text-slate-400"
+                  }`}
+                >
+                  {aiExtracted
+                    ? `AI-extracted · ${result.extraction_model ?? "Claude"}`
+                    : "Rule-based extraction"}
+                </span>
+
+                <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                  Pipeline complete
+                </span>
+              </div>
             </div>
+
+            {extractionWarnings.length > 0 && (
+              <div className="border-b border-slate-800 px-6 py-4">
+                <div className="flex gap-2">
+                  <AlertTriangle
+                    size={14}
+                    className="mt-0.5 shrink-0 text-amber-400"
+                  />
+
+                  <div>
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.15em] text-amber-300">
+                      Extraction checks
+                    </div>
+
+                    <div className="mt-1 text-[10px] leading-5 text-slate-500">
+                      Values not found in the report text were discarded, not
+                      stored.
+                    </div>
+
+                    <ul className="mt-2 space-y-1">
+                      {extractionWarnings.map((warning, index) => (
+                        <li
+                          key={index}
+                          className="text-[10px] leading-5 text-slate-500"
+                        >
+                          {warning}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {result.findings.length === 0 ? (
               <div className="p-8">
@@ -291,6 +377,38 @@ export default function FindingIntake({
               </div>
             ) : (
               <div className="p-6">
+
+                {result.findings.length > 1 && (
+                  <div className="mb-6 space-y-2">
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                      Extracted findings
+                    </div>
+
+                    {result.findings.map((item, index) => (
+                      <button
+                        key={item.finding.finding_id ?? index}
+                        type="button"
+                        onClick={() => setSelectedIndex(index)}
+                        className={`flex w-full items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition ${
+                          index === selectedIndex
+                            ? "border-cyan-400/30 bg-cyan-400/[0.05]"
+                            : "border-slate-800 bg-[#080e17] hover:border-slate-700"
+                        }`}
+                      >
+                        <span className="text-[11px] font-medium text-slate-200">
+                          {item.finding.title ?? "Unidentified finding"}
+                        </span>
+
+                        <span className="shrink-0 text-[9px] uppercase tracking-[0.12em] text-slate-500">
+                          {item.finding.assessment?.priority ?? "UNKNOWN"}
+                          {item.finding.vulnerability?.cve_id
+                            ? ` · ${item.finding.vulnerability.cve_id}`
+                            : ""}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {firstResult && (
                   <>
@@ -405,6 +523,19 @@ export default function FindingIntake({
                                 : "Not identified as internet-facing"
                             }
                           />
+
+                          {aiExtracted && (
+                            <InfoRow
+                              label="Extraction confidence"
+                              value={
+                                firstResult.extraction_confidence != null
+                                  ? `${Math.round(
+                                      firstResult.extraction_confidence * 100,
+                                    )}% · analyst review required`
+                                  : "Unknown · analyst review required"
+                              }
+                            />
+                          )}
                         </div>
                       </div>
 

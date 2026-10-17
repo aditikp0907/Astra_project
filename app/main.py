@@ -1,5 +1,11 @@
 ﻿from datetime import datetime, timezone
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load ANTHROPIC_API_KEY etc. before modules that read the environment.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -16,6 +22,12 @@ from app.persistence.schema import initialize_database
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
 from app.documents.pdf_service import extract_pdf_text
+from app.extraction.ai_extractor import (
+    AI_MODEL,
+    AIExtractionError,
+    ai_extraction_available,
+    extract_findings_with_ai,
+)
 from app.domain.models.enums import AnalystDecision
 
 
@@ -590,7 +602,33 @@ async def get_kev_enrichment(cve_id: str):
 # ==========================================
 
 @app.post("/api/documents/upload")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(
+    file: UploadFile = File(...),
+    extraction: str = "auto",
+):
+    """
+    extraction:
+        auto  - AI extraction when configured, otherwise rule-based
+        ai    - AI extraction only (fails if unavailable)
+        rules - rule-based parser only
+    """
+    extraction = extraction.strip().lower()
+
+    if extraction not in {"auto", "ai", "rules"}:
+        raise HTTPException(
+            status_code=400,
+            detail="extraction must be 'auto', 'ai' or 'rules'.",
+        )
+
+    if extraction == "ai" and not ai_extraction_available():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI extraction is not configured. Set ANTHROPIC_API_KEY "
+                "in the .env file and restart ASTRA."
+            ),
+        )
+
     if not file.filename:
         raise HTTPException(
             status_code=400,
@@ -624,11 +662,38 @@ async def upload_document(file: UploadFile = File(...)):
     # FINDING EXTRACTION
     # ==========================================
 
+    extraction_method = "rules"
+    extraction_model = None
+    extraction_warnings: list[str] = []
+    parsed = None
+
+    if extraction == "ai" or (
+        extraction == "auto" and ai_extraction_available()
+    ):
+        try:
+            parsed = await extract_findings_with_ai(extracted_text)
+            extraction_method = "ai"
+            extraction_model = parsed.get("model")
+            extraction_warnings.extend(parsed.get("warnings", []))
+
+        except AIExtractionError as error:
+            if extraction == "ai":
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"AI extraction failed: {error}",
+                ) from error
+
+            extraction_warnings.append(
+                f"AI extraction unavailable ({error}); "
+                "used the rule-based parser instead."
+            )
+
     try:
         from app.extraction.finding_parser import extract_findings
         from app.extraction.canonical_adapter import finding_to_canonical
 
-        parsed = extract_findings(extracted_text)
+        if parsed is None:
+            parsed = extract_findings(extracted_text)
 
         canonical_findings = finding_to_canonical(
             parsed,
@@ -686,7 +751,18 @@ async def upload_document(file: UploadFile = File(...)):
         "document_classification": parsed.get(
             "document_classification"
         ),
+        "extraction_method": extraction_method,
+        "extraction_model": extraction_model,
+        "extraction_warnings": extraction_warnings,
         "findings": assessed_findings,
+    }
+
+
+@app.get("/api/ai/status")
+def ai_status():
+    return {
+        "ai_extraction_available": ai_extraction_available(),
+        "model": AI_MODEL,
     }
 
 
