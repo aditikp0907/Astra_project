@@ -26,7 +26,7 @@ function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
 
   return (
     <span
-      className={`inline-flex rounded-md border px-2 py-1 text-[9px] font-bold tracking-[0.12em] ${styles[priority]}`}
+      className={`inline-flex rounded-md border px-2 py-1 text-[10.5px] font-bold tracking-[0.12em] ${styles[priority]}`}
     >
       {priority}
     </span>
@@ -42,10 +42,10 @@ function SignalBadge({
 }) {
   return (
     <span
-      className={`inline-flex min-w-[46px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${
+      className={`inline-flex min-w-[46px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] ${
         active
           ? "border-cyan-400/15 bg-cyan-400/[0.05] text-cyan-300"
-          : "border-slate-800 bg-[#080e17] text-slate-700"
+          : "border-slate-800 bg-[#080e17] text-slate-500"
       }`}
     >
       <span
@@ -66,7 +66,7 @@ function ReviewBadge({
 }) {
   if (status !== "reviewed") {
     return (
-      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
         Pending
       </span>
     );
@@ -89,7 +89,7 @@ function ReviewBadge({
 
   if (!decision) {
     return (
-      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+      <span className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
         Reviewed
       </span>
     );
@@ -97,7 +97,7 @@ function ReviewBadge({
 
   return (
     <span
-      className={`inline-flex rounded-md border px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] ${styles[decision]}`}
+      className={`inline-flex rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${styles[decision]}`}
     >
       {labels[decision]}
     </span>
@@ -109,10 +109,10 @@ function ScoreBar({ score }: { score: number }) {
   return (
     <div className="w-24">
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[8px] uppercase tracking-[0.12em] text-slate-600">
+        <span className="text-[10px] uppercase tracking-[0.12em] text-slate-600">
           ASTRA
         </span>
-        <span className="text-[11px] font-semibold text-cyan-300">
+        <span className="text-xs font-semibold text-cyan-300">
           {score}
         </span>
       </div>
@@ -183,7 +183,7 @@ export default function Findings({
       actions={
           <>
             <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
-              <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                 Findings
               </div>
               <div className="mt-1 text-sm font-semibold text-white">
@@ -192,7 +192,7 @@ export default function Findings({
             </div>
 
             <div className="rounded-lg border border-red-400/10 bg-red-400/[0.025] px-4 py-3">
-              <div className="text-[8px] uppercase tracking-[0.18em] text-red-300/50">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-red-300/50">
                 KEV
               </div>
               <div className="mt-1 text-sm font-semibold text-red-300">
@@ -211,7 +211,7 @@ export default function Findings({
                 <div className="text-xs font-semibold text-slate-300">
                   No findings available
                 </div>
-                <div className="mt-1 text-[10px] text-slate-600">
+                <div className="mt-1 text-[11px] text-slate-600">
                   ASTRA returned no persisted findings. Check the assessment
                   pipeline or API connection.
                 </div>
@@ -224,10 +224,10 @@ export default function Findings({
           <section className="mb-5 rounded-xl border border-slate-800 bg-[#080e17] p-3">
             <div className="flex items-center gap-2">
               <AlertTriangle size={13} className="text-amber-300/60" />
-              <span className="text-[9px] uppercase tracking-[0.14em] text-slate-500">
+              <span className="text-[10.5px] uppercase tracking-[0.14em] text-slate-500">
                 Some context is unavailable
               </span>
-              <span className="text-[9px] text-slate-700">
+              <span className="text-[10.5px] text-slate-500">
                 ASTRA preserves unknown values instead of fabricating context.
               </span>
             </div>
@@ -255,7 +255,7 @@ export default function Findings({
                     : "border-slate-800 bg-[#0a1019] hover:border-slate-700"
                 }`}
               >
-                <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
+                <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                   {label}
                 </div>
                 <div className="mt-2 text-2xl font-semibold text-white">
@@ -271,20 +271,20 @@ export default function Findings({
             <div className="relative flex-1">
               <Search
                 size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
               />
 
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search CVE, CWE, asset, IP or finding..."
-                className="h-10 w-full rounded-lg border border-slate-800 bg-[#070c13] pl-9 pr-9 text-xs text-slate-300 outline-none transition placeholder:text-slate-700 focus:border-cyan-400/20"
+                className="h-10 w-full rounded-lg border border-slate-800 bg-[#070c13] pl-9 pr-9 text-xs text-slate-300 outline-none transition placeholder:text-slate-600 focus:border-cyan-400/20"
               />
 
               {query && (
                 <button
                   onClick={() => setQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-700 hover:text-slate-400"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-400"
                 >
                   <X size={14} />
                 </button>
@@ -306,13 +306,13 @@ export default function Findings({
 
           {showFilters && (
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#080e17] px-4 py-3">
-              <Filter size={13} className="mr-1 text-slate-700" />
+              <Filter size={13} className="mr-1 text-slate-500" />
 
               {(["ALL", "HIGH", "MEDIUM", "LOW"] as const).map((item) => (
                 <button
                   key={item}
                   onClick={() => setPriority(item)}
-                  className={`rounded-md border px-3 py-1.5 text-[9px] font-semibold tracking-wider transition ${
+                  className={`rounded-md border px-3 py-1.5 text-[10.5px] font-semibold tracking-wider transition ${
                     priority === item
                       ? "border-cyan-400/20 bg-cyan-400/[0.06] text-cyan-300"
                       : "border-slate-800 text-slate-600 hover:text-slate-300"
@@ -340,7 +340,7 @@ export default function Findings({
                   ].map((heading) => (
                     <th
                       key={heading}
-                      className="px-5 py-3 text-left text-[8px] font-semibold uppercase tracking-[0.16em] text-slate-700"
+                      className="px-5 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500"
                     >
                       {heading}
                     </th>
@@ -370,34 +370,34 @@ export default function Findings({
                           </span>
 
                           {finding.kev_listed && (
-                            <span className="rounded-md border border-red-400/20 bg-red-400/[0.06] px-1.5 py-0.5 text-[7px] font-bold text-red-300">
+                            <span className="rounded-md border border-red-400/20 bg-red-400/[0.06] px-1.5 py-0.5 text-[10px] font-bold text-red-300">
                               KEV
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-1 max-w-[250px] truncate text-[9px] text-slate-500">
+                        <div className="mt-1 max-w-[250px] truncate text-[10.5px] text-slate-500">
                           {finding.title ?? "Vulnerability finding"}
                         </div>
 
-                        <div className="mt-1 font-mono text-[8px] text-cyan-500/50">
+                        <div className="mt-1 font-mono text-[10px] text-cyan-500/50">
                           ID: {finding.finding_id ?? "unassigned"}
                         </div>
                       </button>
                     </td>
 
                     <td className="px-5 py-4">
-                      <div className="text-[11px] text-slate-300">
+                      <div className="text-xs text-slate-300">
                         {finding.asset_name}
                       </div>
-                      <div className="mt-1 text-[9px] text-slate-600">
+                      <div className="mt-1 text-[10.5px] text-slate-600">
                         {finding.asset_ip ?? "IP unavailable"}
                       </div>
                     </td>
 
                     <td className="px-5 py-4">
                       <div className="flex flex-col gap-1">
-                        <span className="text-[8px] uppercase tracking-wider text-slate-600">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-600">
                           CVSS
                         </span>
                         <span className="text-sm font-semibold text-white">
@@ -405,7 +405,7 @@ export default function Findings({
                         </span>
                       </div>
 
-                      <div className="mt-2 text-[8px] text-slate-600">
+                      <div className="mt-2 text-[10px] text-slate-600">
                         {finding.cwe_id ?? "CWE unavailable"}
                       </div>
                     </td>
@@ -418,18 +418,18 @@ export default function Findings({
                         />
                         <SignalBadge
                           label="KEV"
-                          active={finding.kev_listed}
+                          active={finding.kev_listed === true}
                         />
                         <SignalBadge
                           label="CTI"
-                          active={finding.cti_available}
+                          active={finding.cti_available === true}
                         />
                       </div>
                     </td>
 
                     <td className="px-5 py-4">
                       <div className="min-w-[90px]">
-                        <div className="mb-1 text-[8px] uppercase tracking-wider text-slate-600">
+                        <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-600">
                           Score
                         </div>
                         <ScoreBar score={finding.astra_score} />
@@ -450,7 +450,7 @@ export default function Findings({
                     <td className="px-5 py-4 text-right">
                       <button
                         onClick={() => onInvestigate(finding)}
-                        className="rounded-md p-2 text-slate-700 transition hover:bg-white/[0.04] hover:text-cyan-300"
+                        className="rounded-md p-2 text-slate-500 transition hover:bg-white/[0.04] hover:text-cyan-300"
                         title="Investigate finding"
                       >
                         <ArrowUpRight size={14} />
@@ -481,17 +481,17 @@ export default function Findings({
                       <PriorityBadge priority={finding.priority} />
                     </div>
 
-                    <div className="mt-1 text-[9px] text-slate-600">
+                    <div className="mt-1 text-[10.5px] text-slate-600">
                       {finding.asset_name}
                     </div>
                   </div>
 
-                  <ChevronRight size={15} className="text-slate-700" />
+                  <ChevronRight size={15} className="text-slate-500" />
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-2">
                   <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
-                    <div className="text-[7px] uppercase text-slate-700">
+                    <div className="text-[10px] uppercase text-slate-500">
                       CVSS
                     </div>
                     <div className="mt-1 text-xs text-white">
@@ -500,7 +500,7 @@ export default function Findings({
                   </div>
 
                   <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
-                    <div className="text-[7px] uppercase text-slate-700">
+                    <div className="text-[10px] uppercase text-slate-500">
                       ASTRA
                     </div>
                     <div className="mt-1 text-xs text-cyan-300">
@@ -509,7 +509,7 @@ export default function Findings({
                   </div>
 
                   <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
-                    <div className="text-[7px] uppercase text-slate-700">
+                    <div className="text-[10px] uppercase text-slate-500">
                       Confidence
                     </div>
                     <div className="mt-1 text-xs text-slate-300">
@@ -525,23 +525,23 @@ export default function Findings({
             <div className="p-14 text-center">
               <AlertTriangle
                 size={24}
-                className="mx-auto mb-3 text-slate-700"
+                className="mx-auto mb-3 text-slate-500"
               />
               <div className="text-sm text-slate-400">
                 No findings match the current filters.
               </div>
-              <div className="mt-1 text-[10px] text-slate-700">
+              <div className="mt-1 text-[11px] text-slate-500">
                 Adjust the search or priority filter and try again.
               </div>
             </div>
           )}
 
           <div className="flex items-center justify-between border-t border-slate-800 px-5 py-3">
-            <div className="text-[9px] uppercase tracking-wider text-slate-700">
+            <div className="text-[10.5px] uppercase tracking-wider text-slate-500">
               Showing {filteredFindings.length} of {findings.length} findings
             </div>
 
-            <div className="flex items-center gap-2 text-[9px] text-slate-700">
+            <div className="flex items-center gap-2 text-[10.5px] text-slate-500">
               <Target size={12} />
               Contextual prioritisation
               <Zap size={12} />

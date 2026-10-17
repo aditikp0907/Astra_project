@@ -84,7 +84,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
   const invalidCount = Math.max(findings.length - validPoints.length, 0);
 
   const highContextCount = validPoints.filter(
-    (point) => point.finding.astra_score >= 70
+    (point) => point.finding.priority === "HIGH"
   ).length;
 
   const divergenceCount = validPoints.filter((point) => {
@@ -132,20 +132,20 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
         <section className="grid gap-4 md:grid-cols-3">
           {[
             ["Findings plotted", validPoints.length, "Findings with CVSS and ASTRA scores", "text-white"],
-            ["High contextual risk", highContextCount, "ASTRA score of 70 or above", "text-red-300"],
+            ["High contextual risk", highContextCount, "Findings ASTRA rates HIGH", "text-red-300"],
             ["Significant divergence", divergenceCount, "ASTRA and CVSS differ by 2+ points", "text-amber-300"],
           ].map(([label, value, detail, color]) => (
             <div
               key={String(label)}
               className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
             >
-              <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                 {label}
               </span>
               <div className={`mt-4 text-3xl font-semibold tracking-tight ${color}`}>
                 {value}
               </div>
-              <div className="mt-2 text-[11px] text-slate-600">{detail}</div>
+              <div className="mt-2 text-xs text-slate-600">{detail}</div>
             </div>
           ))}
         </section>
@@ -160,14 +160,14 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
 
         <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
           <div className="border-b border-slate-800 px-6 py-5">
-            <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+            <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
               <BarChart3 size={13} />
               Prioritisation comparison
             </div>
             <h2 className="mt-2 text-lg font-medium text-white">
               Technical severity vs contextual priority
             </h2>
-            <p className="mt-1 text-[11px] text-slate-600">
+            <p className="mt-1 text-xs text-slate-600">
               Findings above the midline receive more attention from ASTRA
               than their CVSS score alone suggests.
             </p>
@@ -175,7 +175,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
 
           <div className="p-6">
             <div className="flex gap-3">
-              <div className="flex w-6 flex-col items-center justify-between py-1 text-[9px] text-slate-600">
+              <div className="flex w-6 flex-col items-center justify-between py-1 text-[10.5px] text-slate-600">
                 <span>100</span>
                 <span className="-rotate-90 whitespace-nowrap uppercase tracking-[0.16em]">
                   ASTRA score
@@ -190,10 +190,10 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
                   <div className="absolute bottom-0 left-1/2 top-0 border-l border-dashed border-slate-700" />
                   <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-700" />
 
-                  <div className="absolute left-3 top-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-red-300/70">
+                  <div className="absolute left-3 top-3 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-red-300/70">
                     Higher contextual priority
                   </div>
-                  <div className="absolute bottom-3 right-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-300/70">
+                  <div className="absolute bottom-3 right-3 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-emerald-300/70">
                     Lower contextual priority
                   </div>
 
@@ -225,7 +225,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-2 flex justify-between text-[9px] text-slate-600">
+                <div className="mt-2 flex justify-between text-[10.5px] text-slate-600">
                   <span>0</span>
                   <span className="uppercase tracking-[0.16em]">
                     CVSS technical severity
@@ -235,7 +235,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-slate-800 pt-4 text-[10px] text-slate-500">
+            <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-slate-800 pt-4 text-[11px] text-slate-500">
               <span className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
                 HIGH

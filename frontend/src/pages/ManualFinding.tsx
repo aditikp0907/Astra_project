@@ -1,5 +1,6 @@
 ﻿import { useState } from "react"
-import type { Finding } from "../api/findings"
+import { toFinding } from "../api/findings"
+import type { CanonicalFinding, Finding } from "../api/findings"
 import { Search, ShieldCheck } from "lucide-react"
 import { ui } from "../components/ui"
 
@@ -111,49 +112,7 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
         )
       }
 
-      const finding = data.finding
-      const assessment = data.finding.assessment
-
-      const assessedFinding: Finding = {
-        finding_id: finding.finding_id,
-        title: finding.title ?? null,
-        description: finding.description ?? null,
-
-        cve_id: finding.vulnerability?.cve_id ?? null,
-        cwe_id: finding.vulnerability?.cwe_id ?? null,
-        cvss_score: finding.vulnerability?.cvss_score ?? null,
-
-        epss_score: finding.threat?.epss_score ?? null,
-        kev_listed: finding.threat?.kev_listed ?? false,
-        cti_available: finding.threat?.cti_available ?? false,
-
-        asset_name:
-          finding.asset?.asset_name ?? assetName.trim(),
-
-        asset_ip:
-          finding.asset?.asset_ip ?? (assetIp.trim() || null),
-
-        internet_facing:
-          finding.asset?.internet_facing ?? internetFacing,
-
-        asset_criticality:
-          finding.asset?.criticality ?? assetCriticality,
-
-        data_sensitivity:
-          finding.asset?.data_sensitivity ?? dataSensitivity,
-
-        priority: assessment.priority ?? "LOW",
-        astra_score: assessment.astra_score ?? 0,
-        confidence: assessment.confidence ?? 0,
-        reasons: assessment.reasons ?? [],
-        review_status: "pending",
-        analyst_decision: null,
-        analyst_notes: null,
-        attack_technique: null,
-        reviewed_at: null,
-}
-
-      onInvestigate(assessedFinding)
+      onInvestigate(toFinding(data.finding as CanonicalFinding))
     } catch (err) {
       setError(
         err instanceof Error
@@ -317,10 +276,10 @@ function SelectField({
 function Step({ number, text }: { number: string; text: string }) {
   return (
     <div className={`flex gap-3 p-3 ${ui.inset}`}>
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[9px] font-semibold text-cyan-300">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-300">
         {number}
       </span>
-      <span className="self-center text-[11px] leading-5 text-slate-400">
+      <span className="self-center text-xs leading-5 text-slate-400">
         {text}
       </span>
     </div>

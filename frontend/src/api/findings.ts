@@ -5,26 +5,40 @@
   cve_id: string | null
   cwe_id: string | null
   cvss_score: number | null
+  cvss_vector: string | null
   epss_score: number | null
-  kev_listed: boolean
-  cti_available: boolean
+  // null = unknown; never coerced to false
+  kev_listed: boolean | null
+  cti_available: boolean | null
   attack_technique: string | null
   asset_name: string
   asset_ip: string | null
-  internet_facing: boolean
-  asset_criticality: string
-  data_sensitivity: string
+  internet_facing: boolean | null
+  asset_criticality: string | null
+  data_sensitivity: string | null
   priority: "LOW" | "MEDIUM" | "HIGH"
   astra_score: number
   confidence: number
   reasons: string[]
+  factors: AssessmentFactor[]
+  model_version: string | null
+  requires_review: boolean
   review_status: "pending" | "reviewed"
   analyst_decision: "accept" | "modify" | "reject" | null
   analyst_notes: string | null
   reviewed_at: string | null
 }
 
-interface CanonicalFinding {
+export interface AssessmentFactor {
+  name: string
+  value: number
+  weight: number
+  contribution: number
+  source: "observed" | "default"
+  detail: string
+}
+
+export interface CanonicalFinding {
   finding_id: string
   title: string | null
   description: string | null
@@ -44,15 +58,18 @@ interface CanonicalFinding {
   threat?: {
     epss_score: number | null
     kev_listed: boolean | null
-    cti_available: boolean
-  attack_technique: string | null | null
+    cti_available: boolean | null
+    attack_technique: string | null
   } | null
   assessment?: {
     priority: "LOW" | "MEDIUM" | "HIGH" | null
     astra_score: number | null
     confidence: number | null
     reasons?: string[] | null
+    factors?: AssessmentFactor[] | null
+    model_version?: string | null
   } | null
+  requires_review?: boolean | null
   analyst_review?: {
     status: "pending" | "reviewed"
     decision: "accept" | "modify" | "reject" | null
@@ -68,7 +85,7 @@ export interface FindingsResponse {
 
 const API_BASE_URL = "http://127.0.0.1:8000"
 
-function toFinding(item: CanonicalFinding): Finding {
+export function toFinding(item: CanonicalFinding): Finding {
   const vulnerability = item.vulnerability
   const asset = item.asset
   const threat = item.threat
@@ -83,17 +100,18 @@ function toFinding(item: CanonicalFinding): Finding {
     cve_id: vulnerability?.cve_id ?? null,
     cwe_id: vulnerability?.cwe_id ?? null,
     cvss_score: vulnerability?.cvss_score ?? null,
+    cvss_vector: vulnerability?.cvss_vector ?? null,
 
     epss_score: threat?.epss_score ?? null,
-    kev_listed: threat?.kev_listed ?? false,
-    cti_available: threat?.cti_available ?? false,
+    kev_listed: threat?.kev_listed ?? null,
+    cti_available: threat?.cti_available ?? null,
     attack_technique: threat?.attack_technique ?? null,
 
-    asset_name: asset?.asset_name ?? "Unknown asset",
+    asset_name: asset?.asset_name ?? "Unnamed asset",
     asset_ip: asset?.asset_ip ?? null,
-    internet_facing: asset?.internet_facing ?? false,
-    asset_criticality: asset?.criticality ?? "unknown",
-    data_sensitivity: asset?.data_sensitivity ?? "unknown",
+    internet_facing: asset?.internet_facing ?? null,
+    asset_criticality: asset?.criticality ?? null,
+    data_sensitivity: asset?.data_sensitivity ?? null,
 
     priority: assessment?.priority ?? "LOW",
     astra_score: assessment?.astra_score ?? 0,
@@ -101,6 +119,9 @@ function toFinding(item: CanonicalFinding): Finding {
     reasons: Array.isArray(assessment?.reasons)
       ? assessment.reasons
       : [],
+    factors: Array.isArray(assessment?.factors) ? assessment.factors : [],
+    model_version: assessment?.model_version ?? null,
+    requires_review: item.requires_review ?? false,
 
     review_status: analystReview?.status ?? "pending",
     analyst_decision: analystReview?.decision ?? null,

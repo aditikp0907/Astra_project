@@ -8,6 +8,7 @@ import {
 import type { Finding } from "../api/findings";
 import PageContainer from "../components/PageContainer";
 import { ui } from "../components/ui";
+import { availabilityLabel, exposureLabel, kevLabel, levelLabel } from "../lib/format";
 
 interface ReportsProps {
   findings: Finding[];
@@ -79,20 +80,14 @@ export default function Reports({ findings }: ReportsProps) {
       "ASSET CONTEXT",
       `Asset: ${selectedFinding.asset_name}`,
       `IP: ${selectedFinding.asset_ip ?? "N/A"}`,
-      `Internet-facing: ${
-        selectedFinding.internet_facing ? "Yes" : "No"
-      }`,
-      `Asset criticality: ${selectedFinding.asset_criticality}`,
-      `Data sensitivity: ${selectedFinding.data_sensitivity}`,
+      `Exposure: ${exposureLabel(selectedFinding.internet_facing)}`,
+      `Asset criticality: ${levelLabel(selectedFinding.asset_criticality)}`,
+      `Data sensitivity: ${levelLabel(selectedFinding.data_sensitivity)}`,
       "",
       "THREAT EVIDENCE",
       `EPSS: ${selectedFinding.epss_score ?? "N/A"}`,
-      `CISA KEV: ${
-        selectedFinding.kev_listed ? "Listed" : "Not listed"
-      }`,
-      `CTI: ${
-        selectedFinding.cti_available ? "Available" : "Unavailable"
-      }`,
+      `CISA KEV: ${kevLabel(selectedFinding.kev_listed)}`,
+      `CTI: ${availabilityLabel(selectedFinding.cti_available)}`,
       "",
       "ASTRA REASONING",
       ...(selectedFinding.reasons.length > 0
@@ -165,7 +160,7 @@ export default function Reports({ findings }: ReportsProps) {
         <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5 print:hidden">
 
           <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
-            <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
               Findings
             </div>
             <div className="mt-2 text-2xl font-semibold text-white">
@@ -174,7 +169,7 @@ export default function Reports({ findings }: ReportsProps) {
           </div>
 
           <div className="rounded-xl border border-red-400/10 bg-[#0a1019] p-4">
-            <div className="text-[9px] uppercase tracking-[0.16em] text-red-400/70">
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-red-400/70">
               High
             </div>
             <div className="mt-2 text-2xl font-semibold text-red-300">
@@ -183,7 +178,7 @@ export default function Reports({ findings }: ReportsProps) {
           </div>
 
           <div className="rounded-xl border border-amber-400/10 bg-[#0a1019] p-4">
-            <div className="text-[9px] uppercase tracking-[0.16em] text-amber-400/70">
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-amber-400/70">
               Medium
             </div>
             <div className="mt-2 text-2xl font-semibold text-amber-300">
@@ -192,7 +187,7 @@ export default function Reports({ findings }: ReportsProps) {
           </div>
 
           <div className="rounded-xl border border-emerald-400/10 bg-[#0a1019] p-4">
-            <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-400/70">
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-emerald-400/70">
               Low
             </div>
             <div className="mt-2 text-2xl font-semibold text-emerald-300">
@@ -201,7 +196,7 @@ export default function Reports({ findings }: ReportsProps) {
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
-            <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
               Reviewed
             </div>
             <div className="mt-2 text-2xl font-semibold text-white">
@@ -255,13 +250,13 @@ export default function Reports({ findings }: ReportsProps) {
                     </div>
 
                     <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="truncate text-[10px] text-slate-600">
+                      <span className="truncate text-[11px] text-slate-600">
                         {finding.cve_id ||
                           finding.finding_id}
                       </span>
 
                       <span
-                        className={`rounded border px-1.5 py-0.5 text-[8px] font-semibold ${priorityClass(
+                        className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${priorityClass(
                           finding.priority,
                         )}`}
                       >
@@ -281,7 +276,7 @@ export default function Reports({ findings }: ReportsProps) {
               <div className="p-12 text-center">
                 <FileText
                   size={24}
-                  className="mx-auto mb-3 text-slate-700"
+                  className="mx-auto mb-3 text-slate-500"
                 />
 
                 <p className="text-sm text-slate-500">
@@ -296,7 +291,7 @@ export default function Reports({ findings }: ReportsProps) {
                   <div className="flex items-start justify-between gap-4">
 
                     <div>
-                      <div className="mb-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400">
+                      <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400">
                         ASTRA Security Assessment Report
                       </div>
 
@@ -320,7 +315,7 @@ export default function Reports({ findings }: ReportsProps) {
                         selectedFinding.priority,
                       )}`}
                     >
-                      <div className="text-[8px] uppercase tracking-[0.15em]">
+                      <div className="text-[10px] uppercase tracking-[0.15em]">
                         Priority
                       </div>
 
@@ -331,7 +326,7 @@ export default function Reports({ findings }: ReportsProps) {
 
                   </div>
 
-                  <div className="mt-4 text-[10px] text-slate-600">
+                  <div className="mt-4 text-[11px] text-slate-600">
                     Generated {reportDate}
                   </div>
 
@@ -340,7 +335,7 @@ export default function Reports({ findings }: ReportsProps) {
                 <div className="mb-8 grid gap-3 sm:grid-cols-3">
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       ASTRA Score
                     </div>
 
@@ -353,7 +348,7 @@ export default function Reports({ findings }: ReportsProps) {
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       Confidence
                     </div>
 
@@ -363,7 +358,7 @@ export default function Reports({ findings }: ReportsProps) {
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       CVSS
                     </div>
 
@@ -440,12 +435,10 @@ export default function Reports({ findings }: ReportsProps) {
 
                       <div className="flex justify-between gap-4 border-b border-slate-800/60 py-2">
                         <span className="text-slate-600">
-                          Internet-facing
+                          Exposure
                         </span>
                         <span className="text-slate-300">
-                          {selectedFinding.internet_facing
-                            ? "Yes"
-                            : "No"}
+                          {exposureLabel(selectedFinding.internet_facing)}
                         </span>
                       </div>
 
@@ -454,7 +447,7 @@ export default function Reports({ findings }: ReportsProps) {
                           Criticality
                         </span>
                         <span className="text-slate-300">
-                          {selectedFinding.asset_criticality}
+                          {levelLabel(selectedFinding.asset_criticality)}
                         </span>
                       </div>
 
@@ -463,7 +456,7 @@ export default function Reports({ findings }: ReportsProps) {
                           Data sensitivity
                         </span>
                         <span className="text-slate-300">
-                          {selectedFinding.data_sensitivity}
+                          {levelLabel(selectedFinding.data_sensitivity)}
                         </span>
                       </div>
 
@@ -491,9 +484,7 @@ export default function Reports({ findings }: ReportsProps) {
                           CISA KEV
                         </span>
                         <span className="text-slate-300">
-                          {selectedFinding.kev_listed
-                            ? "Listed"
-                            : "Not listed"}
+                          {kevLabel(selectedFinding.kev_listed)}
                         </span>
                       </div>
 
@@ -502,9 +493,7 @@ export default function Reports({ findings }: ReportsProps) {
                           CTI
                         </span>
                         <span className="text-slate-300">
-                          {selectedFinding.cti_available
-                            ? "Available"
-                            : "Unavailable"}
+                          {availabilityLabel(selectedFinding.cti_available)}
                         </span>
                       </div>
 
@@ -588,7 +577,7 @@ export default function Reports({ findings }: ReportsProps) {
                   </div>
                 </div>
 
-                <div className="mt-8 border-t border-slate-800 pt-5 text-[10px] leading-5 text-slate-600">
+                <div className="mt-8 border-t border-slate-800 pt-5 text-[11px] leading-5 text-slate-600">
                   ASTRA reports document assessment evidence and
                   reasoning. Authoritative CVSS values remain
                   unchanged.
@@ -601,7 +590,7 @@ export default function Reports({ findings }: ReportsProps) {
 
         </div>
 
-        <div className="mt-6 text-center text-[9px] uppercase tracking-[0.18em] text-slate-700 print:hidden">
+        <div className="mt-6 text-center text-[10.5px] uppercase tracking-[0.18em] text-slate-500 print:hidden">
           ASTRA v0.2.0 · Assessment reporting layer
         </div>
     </PageContainer>

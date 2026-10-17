@@ -3,6 +3,7 @@ import { useState } from "react"
 import type { Finding } from "../api/findings"
 import PageContainer from "../components/PageContainer"
 import { ui } from "../components/ui"
+import { exposureLabel, levelLabel } from "../lib/format";
 
 interface AssetsProps {
   findings: Finding[]
@@ -61,36 +62,16 @@ export default function Assets({ findings }: AssetsProps) {
       .map((item) => Number(item.astra_score))
       .filter((score) => Number.isFinite(score) && score >= 0 && score <= 100)
 
+    // Priority tiers come from the backend engine only; the frontend does
+    // not re-derive them from scores.
     const highestScore =
       validScores.length > 0 ? Math.max(...validScores) : null
-
-    const averageRisk =
-      validScores.length > 0
-        ? Math.round(
-            validScores.reduce((sum, score) => sum + score, 0) /
-              validScores.length
-          )
-        : null
-
-    const riskScore = highestScore ?? averageRisk
-
-    const riskLevel =
-      riskScore === null
-        ? "UNKNOWN"
-        : riskScore >= 70
-          ? "HIGH"
-          : riskScore >= 40
-            ? "MEDIUM"
-            : "LOW"
 
     return {
       assetName,
       assetFindings,
       highestPriority,
       highestScore,
-      averageRisk,
-      riskScore,
-      riskLevel,
       first: assetFindings[0],
     }
   })
@@ -121,7 +102,7 @@ export default function Assets({ findings }: AssetsProps) {
       title="Asset Intelligence"
       description="Understand the systems behind your findings and the environmental factors that influence ASTRA prioritisation."
       actions={
-        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[10px] font-medium text-slate-400">
+        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-medium text-slate-400">
           <ShieldCheck size={13} className="text-emerald-400" />
           Context engine active
         </div>
@@ -140,7 +121,7 @@ export default function Assets({ findings }: AssetsProps) {
               className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                   {label}
                 </span>
                 <span className="opacity-70">{icon}</span>
@@ -150,7 +131,7 @@ export default function Assets({ findings }: AssetsProps) {
                 {value}
               </div>
 
-              <div className="mt-2 text-[11px] text-slate-600">
+              <div className="mt-2 text-xs text-slate-600">
                 {detail}
               </div>
             </div>
@@ -161,7 +142,7 @@ export default function Assets({ findings }: AssetsProps) {
           <div className="relative max-w-md flex-1">
             <Search
               size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
             />
 
             <input
@@ -173,7 +154,7 @@ export default function Assets({ findings }: AssetsProps) {
             />
           </div>
 
-          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-slate-600">
             {visibleAssets.length} of {assets.length} asset{assets.length === 1 ? "" : "s"}
           </p>
         </section>
@@ -200,12 +181,11 @@ export default function Assets({ findings }: AssetsProps) {
                     "Exposure",
                     "Findings",
                     "Highest priority",
-                    "ASTRA score",
-                    "Asset risk",
+                    "Highest ASTRA score",
                   ].map((heading) => (
                     <th
                       key={heading}
-                      className="px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400"
+                      className="px-5 py-4 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400"
                     >
                       {heading}
                     </th>
@@ -230,19 +210,19 @@ export default function Assets({ findings }: AssetsProps) {
                             {asset.assetName}
                           </p>
 
-                          <p className="mt-1 text-xs text-slate-400">
-                            {asset.first.asset_ip ?? "IP unavailable"}
+                          <p className="mt-1 font-mono text-xs text-slate-400">
+                            {asset.first.asset_ip ?? "IP unknown"}
                           </p>
                         </div>
                       </div>
                     </td>
 
                     <td className="px-5 py-5">
-                      <LevelBadge value={asset.first.asset_criticality} />
+                      <LevelBadge value={levelLabel(asset.first.asset_criticality)} />
                     </td>
 
                     <td className="px-5 py-5">
-                      <LevelBadge value={asset.first.data_sensitivity} />
+                      <LevelBadge value={levelLabel(asset.first.data_sensitivity)} />
                     </td>
 
                     <td className="px-5 py-5">
@@ -257,7 +237,7 @@ export default function Assets({ findings }: AssetsProps) {
                         />
 
                         <span className="text-sm text-slate-300">
-                          {asset.first.internet_facing ? "External" : "Internal"}
+                          {exposureLabel(asset.first.internet_facing)}
                         </span>
                       </div>
                     </td>
@@ -275,21 +255,9 @@ export default function Assets({ findings }: AssetsProps) {
                     </td>
 
                     <td className="px-5 py-5">
-                      <span className="text-sm font-semibold text-slate-200">
+                      <span className="font-mono text-sm font-semibold text-slate-200">
                         {asset.highestScore ?? "—"}
                       </span>
-                    </td>
-
-                    <td className="px-5 py-5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-200">
-                          {asset.riskScore ?? "—"}
-                        </span>
-
-                        <LevelBadge
-                          value={asset.riskLevel}
-                        />
-                      </div>
                     </td>
                   </tr>
                 ))}
@@ -299,7 +267,7 @@ export default function Assets({ findings }: AssetsProps) {
 
           {visibleAssets.length === 0 && (
             <div className="px-6 py-16 text-center">
-              <Server size={28} className="mx-auto text-slate-700" />
+              <Server size={28} className="mx-auto text-slate-500" />
 
               <p className="mt-3 text-sm font-medium text-slate-400">
                 {assets.length === 0

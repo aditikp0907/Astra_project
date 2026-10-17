@@ -1,7 +1,7 @@
 ﻿import type { ReactNode } from "react";
 
 interface PageContainerProps {
-  eyebrow: string;
+  eyebrow: ReactNode;
   icon: ReactNode;
   title: string;
   description?: ReactNode;
@@ -25,7 +25,7 @@ export default function PageContainer({
     <div className="mx-auto max-w-[1680px] p-6 lg:p-8">
       <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between print:hidden">
         <div>
-          <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
+          <div className="mb-3 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
             {icon}
             {eyebrow}
           </div>

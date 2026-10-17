@@ -1,6 +1,7 @@
 import { Activity, AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import type { Finding } from "../api/findings";
 import PageContainer from "../components/PageContainer";
+import { availabilityLabel, kevLabel } from "../lib/format";
 
 interface ThreatIntelligenceProps {
   findings: Finding[];
@@ -18,7 +19,7 @@ function ThreatBadge({
   return (
     <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           {label}
         </span>
 
@@ -125,7 +126,7 @@ export default function ThreatIntelligence({
 
           <div className="grid gap-3 md:grid-cols-3">
             <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-              <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 EPSS
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">
@@ -135,7 +136,7 @@ export default function ThreatIntelligence({
             </div>
 
             <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-              <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 CISA KEV
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">
@@ -145,7 +146,7 @@ export default function ThreatIntelligence({
             </div>
 
             <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
-              <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 MITRE ATT&amp;CK
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-500">
@@ -198,7 +199,7 @@ export default function ThreatIntelligence({
                   </div>
 
                   <div>
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       EPSS
                     </div>
 
@@ -210,19 +211,19 @@ export default function ThreatIntelligence({
                   </div>
 
                   <div>
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       KEV / CTI
                     </div>
 
                     <div className="mt-1 text-sm text-slate-300">
-                      {finding.kev_listed ? "KEV listed" : "Not KEV"}
+                      {`KEV ${kevLabel(finding.kev_listed).toLowerCase()}`}
                       {" · "}
-                      {finding.cti_available ? "CTI available" : "No CTI"}
+                      {`CTI ${availabilityLabel(finding.cti_available).toLowerCase()}`}
                     </div>
                   </div>
 
                   <div>
-                    <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       MITRE ATT&amp;CK
                     </div>
 

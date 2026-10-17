@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useState } from "react";
+import { useAsyncData } from "../hooks/useAsyncData";
 import {
   createAttackPath,
   createOrUpdateSLA,
@@ -18,17 +19,45 @@ import { ui } from "../components/ui";
 
 interface RiskOperationsProps {
   findingId: string;
+  priority: string;
+}
+
+interface RiskOperationsData {
+  attackPaths: AttackPath[];
+  remediations: RemediationAction[];
+  sla: SLARecord | null;
 }
 
 export default function RiskOperations({
   findingId,
+  priority,
 }: RiskOperationsProps) {
-  const [attackPaths, setAttackPaths] = useState<AttackPath[]>([]);
-  const [remediations, setRemediations] = useState<RemediationAction[]>([]);
-  const [sla, setSla] = useState<SLARecord | null>(null);
+  // Server data is the source of truth: changes reload it, and switching
+  // findings discards responses for the previous one.
+  const {
+    data,
+    error: loadError,
+    loading,
+    reload,
+  } = useAsyncData<RiskOperationsData>(
+    async () => {
+      const [attackPaths, remediations, sla] = await Promise.all([
+        getAttackPaths(findingId),
+        getRemediationActions(findingId),
+        getSLA(findingId),
+      ]);
+      return { attackPaths, remediations, sla };
+    },
+    [findingId],
+    "Unable to load risk operations.",
+  );
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const attackPaths = data?.attackPaths ?? [];
+  const remediations = data?.remediations ?? [];
+  const sla = data?.sla ?? null;
+
+  const [actionError, setError] = useState("");
+  const error = actionError || loadError || "";
 
   const [pathName, setPathName] = useState("");
   const [targetAsset, setTargetAsset] = useState("");
@@ -41,35 +70,6 @@ export default function RiskOperations({
 
   const [slaDays, setSlaDays] = useState(7);
 
-  async function loadData() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const [paths, actions, currentSla] = await Promise.all([
-        getAttackPaths(findingId),
-        getRemediationActions(findingId),
-        getSLA(findingId),
-      ]);
-
-      setAttackPaths(paths);
-      setRemediations(actions);
-      setSla(currentSla);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load risk operations.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void loadData();
-  }, [findingId]);
-
   async function handleAddAttackPath() {
     if (!pathName.trim()) {
       setError("Attack path name is required.");
@@ -79,7 +79,7 @@ export default function RiskOperations({
     try {
       setError("");
 
-      const created = await createAttackPath({
+      await createAttackPath({
         finding_id: findingId,
         path_name: pathName.trim(),
         target_asset: targetAsset.trim() || undefined,
@@ -87,7 +87,7 @@ export default function RiskOperations({
         technique_id: techniqueId.trim() || undefined,
       });
 
-      setAttackPaths((current) => [...current, created]);
+      reload();
       setPathName("");
       setTargetAsset("");
       setAttackStage("");
@@ -105,9 +105,7 @@ export default function RiskOperations({
     try {
       setError("");
       await deleteAttackPath(pathId);
-      setAttackPaths((current) =>
-        current.filter((path) => path.id !== pathId),
-      );
+      reload();
     } catch (err) {
       setError(
         err instanceof Error
@@ -126,14 +124,14 @@ export default function RiskOperations({
     try {
       setError("");
 
-      const created = await createRemediationAction({
+      await createRemediationAction({
         finding_id: findingId,
         action_title: actionTitle.trim(),
         action_description: actionDescription.trim() || undefined,
         owner: owner.trim() || undefined,
       });
 
-      setRemediations((current) => [...current, created]);
+      reload();
       setActionTitle("");
       setActionDescription("");
       setOwner("");
@@ -150,15 +148,11 @@ export default function RiskOperations({
     try {
       setError("");
 
-      const updated = await updateRemediationAction(actionId, {
+      await updateRemediationAction(actionId, {
         status: "completed",
       });
 
-      setRemediations((current) =>
-        current.map((action) =>
-          action.id === actionId ? updated : action,
-        ),
-      );
+      reload();
     } catch (err) {
       setError(
         err instanceof Error
@@ -172,13 +166,13 @@ export default function RiskOperations({
     try {
       setError("");
 
-      const created = await createOrUpdateSLA({
+      await createOrUpdateSLA({
         finding_id: findingId,
-        priority: "ASTRA",
+        priority,
         sla_days: slaDays,
       });
 
-      setSla(created);
+      reload();
     } catch (err) {
       setError(
         err instanceof Error
@@ -188,7 +182,7 @@ export default function RiskOperations({
     }
   }
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <section className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
         <p className="text-sm text-slate-400">

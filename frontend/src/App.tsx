@@ -33,6 +33,7 @@ import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 import PageContainer from "./components/PageContainer";
+import { exposureLabel, kevLabel } from "./lib/format";
 
 type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
 
@@ -73,7 +74,7 @@ function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
 
   return (
     <span
-      className={`inline-flex rounded-md border px-2 py-1 text-[9px] font-bold tracking-[0.12em] ${styles[priority]}`}
+      className={`inline-flex rounded-md border px-2 py-1 text-[10.5px] font-bold tracking-[0.12em] ${styles[priority]}`}
     >
       {priority}
     </span>
@@ -103,7 +104,7 @@ function StatCard({
   return (
     <div className={`rounded-xl border bg-[#0a1019] p-5 ${accents[accent]}`}>
       <div className="flex items-center justify-between">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}
         </span>
         <span className="opacity-70">{icon}</span>
@@ -113,7 +114,7 @@ function StatCard({
         {value}
       </div>
 
-      <div className="mt-2 text-[11px] text-slate-600">{detail}</div>
+      <div className="mt-2 text-xs text-slate-600">{detail}</div>
     </div>
   );
 }
@@ -146,6 +147,9 @@ function Dashboard({
           findings.length,
       )
     : 0;
+
+  const modelVersion =
+    findings.find((finding) => finding.model_version)?.model_version ?? null;
 
   const averageConfidence = findings.length
     ? Math.round(
@@ -193,21 +197,21 @@ function Dashboard({
       actions={
         <>
             <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
-              <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                 Reasoning engine
               </div>
-              <div className="mt-1 flex items-center gap-2 text-[10px] font-medium text-emerald-300">
+              <div className="mt-1 flex items-center gap-2 text-[11px] font-medium text-emerald-300">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
                 OPERATIONAL
               </div>
             </div>
 
             <div className="rounded-lg border border-cyan-400/10 bg-cyan-400/[0.03] px-4 py-3">
-              <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                 Decision model
               </div>
-              <div className="mt-1 text-[10px] text-cyan-300">
-                RULE-BASED · v0.1
+              <div className="mt-1 text-[11px] text-cyan-300">
+                RULE-BASED · {modelVersion ? `MODEL ${modelVersion}` : "NOT ASSESSED"}
               </div>
             </div>
         </>
@@ -249,14 +253,14 @@ function Dashboard({
         <section className="mt-6 overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019]">
           <div className="flex flex-col justify-between gap-2 border-b border-slate-800 px-6 py-5 md:flex-row md:items-center">
             <div>
-              <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+              <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
                 <CircleDot size={13} />
                 Decision intelligence
               </div>
               <h2 className="mt-2 text-lg font-medium text-white">
                 Highest-priority assessment
               </h2>
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-xs text-slate-600">
                 Signals contributing to ASTRA's current recommendation.
               </p>
             </div>
@@ -269,7 +273,7 @@ function Dashboard({
               <div className="border-b border-slate-800 p-6 lg:border-b-0 lg:border-r">
                 <div className="flex items-start justify-between gap-5">
                   <div className="min-w-0">
-                    <div className="text-[9px] uppercase tracking-[0.18em] text-slate-600">
+                    <div className="text-[10.5px] uppercase tracking-[0.18em] text-slate-600">
                       Vulnerability
                     </div>
 
@@ -284,7 +288,7 @@ function Dashboard({
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
+                    <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                       ASTRA score
                     </div>
                     <div className="mt-1 text-3xl font-semibold text-cyan-300">
@@ -298,7 +302,7 @@ function Dashboard({
 
                 <div className="mt-7 grid grid-cols-2 gap-2">
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
-                    <div className="text-[8px] uppercase tracking-[0.15em] text-slate-600">
+                    <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       CVSS
                     </div>
                     <div className="mt-1 text-sm font-medium text-white">
@@ -307,7 +311,7 @@ function Dashboard({
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
-                    <div className="text-[8px] uppercase tracking-[0.15em] text-slate-600">
+                    <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       EPSS
                     </div>
                     <div className="mt-1 text-sm font-medium text-white">
@@ -318,7 +322,7 @@ function Dashboard({
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
-                    <div className="text-[8px] uppercase tracking-[0.15em] text-slate-600">
+                    <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       KEV
                     </div>
                     <div
@@ -328,16 +332,16 @@ function Dashboard({
                           : "text-slate-400"
                       }`}
                     >
-                      {highest.kev_listed ? "Listed" : "Not listed"}
+                      {kevLabel(highest.kev_listed)}
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
-                    <div className="text-[8px] uppercase tracking-[0.15em] text-slate-600">
+                    <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       Exposure
                     </div>
                     <div className="mt-1 text-sm font-medium text-white">
-                      {highest.internet_facing ? "External" : "Internal"}
+                      {exposureLabel(highest.internet_facing)}
                     </div>
                   </div>
                 </div>
@@ -352,7 +356,7 @@ function Dashboard({
               </div>
 
               <div className="p-6">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                   Assessment rationale
                 </div>
 
@@ -363,11 +367,11 @@ function Dashboard({
                         key={`${reason}-${index}`}
                         className="flex gap-3 rounded-lg border border-slate-800 bg-[#080e17] p-3"
                       >
-                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[9px] font-semibold text-cyan-400">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-400">
                           {String(index + 1).padStart(2, "0")}
                         </div>
 
-                        <span className="text-[11px] leading-5 text-slate-400">
+                        <span className="text-xs leading-5 text-slate-400">
                           {reason}
                         </span>
                       </div>
@@ -394,12 +398,12 @@ function Dashboard({
                 <h2 className="text-sm font-medium text-white">
                   Analyst attention queue
                 </h2>
-                <p className="mt-1 text-[10px] text-slate-600">
+                <p className="mt-1 text-[11px] text-slate-600">
                   Current findings available for investigation
                 </p>
               </div>
 
-              <span className="rounded-md border border-slate-800 px-2 py-1 text-[9px] uppercase tracking-wider text-slate-600">
+              <span className="rounded-md border border-slate-800 px-2 py-1 text-[10.5px] uppercase tracking-wider text-slate-600">
                 {findings.length} findings
               </span>
             </div>
@@ -433,14 +437,14 @@ function Dashboard({
                         <PriorityBadge priority={finding.priority} />
                       </div>
 
-                      <div className="mt-1 truncate text-[10px] text-slate-600">
+                      <div className="mt-1 truncate text-[11px] text-slate-600">
                         {finding.asset_name}
                         {finding.asset_ip ? ` · ${finding.asset_ip}` : ""}
                       </div>
                     </div>
 
                     <div className="hidden text-right sm:block">
-                      <div className="text-[8px] uppercase tracking-wider text-slate-700">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500">
                         Confidence
                       </div>
                       <div className="mt-1 text-xs text-slate-400">
@@ -450,7 +454,7 @@ function Dashboard({
 
                     <ChevronRight
                       size={14}
-                      className="text-slate-700 transition group-hover:translate-x-0.5 group-hover:text-slate-400"
+                      className="text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-slate-400"
                     />
                   </button>
                 ))
@@ -467,7 +471,7 @@ function Dashboard({
               <h2 className="text-sm font-medium text-white">
                 Priority distribution
               </h2>
-              <p className="mt-1 text-[10px] text-slate-600">
+              <p className="mt-1 text-[11px] text-slate-600">
                 Current ASTRA recommendations
               </p>
             </div>
@@ -486,7 +490,7 @@ function Dashboard({
 
                 return (
                   <div key={String(label)}>
-                    <div className="mb-2 flex justify-between text-[9px] uppercase tracking-[0.15em]">
+                    <div className="mb-2 flex justify-between text-[10.5px] uppercase tracking-[0.15em]">
                       <span className="text-slate-500">{label}</span>
                       <span className="text-slate-600">{numericCount}</span>
                     </div>
@@ -505,7 +509,7 @@ function Dashboard({
             <div className="border-t border-slate-800 p-5">
               <div className="flex gap-3">
                 <Activity size={15} className="mt-0.5 shrink-0 text-cyan-400" />
-                <p className="text-[10px] leading-5 text-slate-500">
+                <p className="text-[11px] leading-5 text-slate-500">
                   ASTRA separates technical severity from contextual priority
                   and records the evidence supporting each recommendation.
                 </p>
@@ -569,21 +573,21 @@ function App() {
                 <div className="text-base font-semibold tracking-[0.16em] text-white">
                   ASTRA
                 </div>
-                <div className="mt-0.5 text-[8px] uppercase tracking-[0.17em] text-slate-600">
+                <div className="mt-0.5 text-[10px] uppercase tracking-[0.17em] text-slate-600">
                   Security reasoning platform
                 </div>
               </div>
             </div>
 
             <div className="mt-4 rounded-lg border border-slate-800 bg-[#060b12] px-3 py-2.5">
-              <div className="text-[8px] leading-4 uppercase tracking-[0.15em] text-slate-700">
+              <div className="text-[10px] leading-4 uppercase tracking-[0.15em] text-slate-500">
                 Adaptive Security Threat Reasoning and Assessment
               </div>
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto p-4">
-            <div className="mb-3 px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-700">
+            <div className="mb-3 px-3 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-500">
               Operations
             </div>
 
@@ -633,7 +637,7 @@ function App() {
 />
             </div>
 
-            <div className="mb-3 mt-8 px-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-700">
+            <div className="mb-3 mt-8 px-3 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-500">
               Governance
             </div>
 
@@ -673,16 +677,16 @@ function App() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  <span className="text-[10px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-slate-400">
                     Reasoning engine
                   </span>
                 </div>
-                <span className="text-[8px] font-medium text-emerald-400">
+                <span className="text-[10px] font-medium text-emerald-400">
                   ONLINE
                 </span>
               </div>
 
-              <div className="mt-2 text-[9px] leading-4 text-slate-700">
+              <div className="mt-2 text-[10.5px] leading-4 text-slate-500">
                 Transparent rule-based reasoning
                 <br />
                 Human-in-the-loop architecture
@@ -693,29 +697,29 @@ function App() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/70 bg-[#070c13]/95 px-5 backdrop-blur-xl lg:px-7">
-            <div className="flex items-center gap-3 text-[9px] uppercase tracking-[0.18em]">
+            <div className="flex items-center gap-3 text-[10.5px] uppercase tracking-[0.18em]">
               <span className="text-slate-600">ASTRA</span>
-              <ChevronRight size={11} className="text-slate-700" />
+              <ChevronRight size={11} className="text-slate-500" />
               <span className="text-slate-400">
                 {PAGE_TITLES[page]}
               </span>
               {page === "findings" && selectedFinding && (
                 <>
-                  <ChevronRight size={11} className="text-slate-700" />
+                  <ChevronRight size={11} className="text-slate-500" />
                   <span className="text-slate-400">Investigation</span>
                 </>
               )}
             </div>
 
             <div className="flex items-center gap-4">
-              <div className="hidden items-center gap-2 text-[8px] uppercase tracking-[0.16em] text-slate-700 sm:flex">
+              <div className="hidden items-center gap-2 text-[10px] uppercase tracking-[0.16em] text-slate-500 sm:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 Local analysis
               </div>
 
               <div className="h-4 w-px bg-slate-800" />
 
-              <div className="flex items-center gap-2 text-[9px] text-slate-600">
+              <div className="flex items-center gap-2 text-[10.5px] text-slate-600">
                 <Shield size={13} />
                 ASTRA v0.2.0
               </div>
@@ -776,7 +780,11 @@ function App() {
               }
             >
               {selectedFinding ? (
-                <RiskOperations findingId={selectedFinding.finding_id} />
+                <RiskOperations
+                  key={selectedFinding.finding_id}
+                  findingId={selectedFinding.finding_id}
+                  priority={selectedFinding.priority}
+                />
               ) : (
                 <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6 text-sm text-slate-500">
                   Add a finding first to manage attack paths, remediation and SLA.

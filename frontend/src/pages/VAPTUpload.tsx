@@ -180,7 +180,7 @@ export default function FindingIntake({
           <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
 
             <div className="border-b border-slate-800 px-6 py-5">
-              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
                 Document intake
               </div>
 
@@ -188,13 +188,13 @@ export default function FindingIntake({
                 Upload VAPT report
               </h2>
 
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-xs text-slate-600">
                 PDF format is currently supported.
               </p>
 
               {aiStatus && (
                 <div
-                  className={`mt-3 inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                  className={`mt-3 inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${
                     aiStatus.ai_extraction_available
                       ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
                       : "border-slate-800 text-slate-500"
@@ -232,13 +232,13 @@ export default function FindingIntake({
                     : "Select a VAPT PDF report"}
                 </div>
 
-                <div className="mt-2 max-w-md text-[11px] leading-5 text-slate-600">
+                <div className="mt-2 max-w-md text-xs leading-5 text-slate-600">
                   {file
                     ? `${(file.size / 1024 / 1024).toFixed(2)} MB selected`
                     : "ASTRA will extract the report text and identify potential vulnerability findings."}
                 </div>
 
-                <div className="mt-5 rounded-md border border-slate-800 px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-slate-500 transition group-hover:text-cyan-300">
+                <div className="mt-5 rounded-md border border-slate-800 px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-500 transition group-hover:text-cyan-300">
                   Choose PDF
                 </div>
               </label>
@@ -246,7 +246,7 @@ export default function FindingIntake({
               <button
                 type="submit"
                 disabled={!file || loading}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.07] px-5 py-3.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-cyan-300 transition hover:bg-cyan-400/[0.12] disabled:cursor-not-allowed disabled:opacity-40"
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.07] px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-300 transition hover:bg-cyan-400/[0.12] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {loading ? (
                   <>
@@ -269,7 +269,7 @@ export default function FindingIntake({
 
             <div className="flex flex-col gap-3 border-b border-slate-800 px-6 py-5 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-emerald-400/80">
+                <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-400/80">
                   <CheckCircle2 size={13} />
                   Assessment completed
                 </div>
@@ -278,7 +278,7 @@ export default function FindingIntake({
                   {result.filename}
                 </h2>
 
-                <p className="mt-1 text-[11px] text-slate-600">
+                <p className="mt-1 text-xs text-slate-600">
                   {result.findings_found} finding(s) identified
                   {" • "}
                   {result.text_length.toLocaleString()} characters extracted
@@ -287,7 +287,7 @@ export default function FindingIntake({
 
               <div className="flex flex-wrap gap-2">
                 <span
-                  className={`rounded-md border px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] ${
+                  className={`rounded-md border px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${
                     aiExtracted
                       ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
                       : "border-slate-800 text-slate-400"
@@ -298,7 +298,7 @@ export default function FindingIntake({
                     : "Rule-based extraction"}
                 </span>
 
-                <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-3 py-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
                   Pipeline complete
                 </span>
               </div>
@@ -313,11 +313,11 @@ export default function FindingIntake({
                   />
 
                   <div>
-                    <div className="text-[9px] font-semibold uppercase tracking-[0.15em] text-amber-300">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.15em] text-amber-300">
                       Extraction checks
                     </div>
 
-                    <div className="mt-1 text-[10px] leading-5 text-slate-500">
+                    <div className="mt-1 text-[11px] leading-5 text-slate-500">
                       Values not found in the report text were discarded, not
                       stored.
                     </div>
@@ -326,7 +326,7 @@ export default function FindingIntake({
                       {extractionWarnings.map((warning, index) => (
                         <li
                           key={index}
-                          className="text-[10px] leading-5 text-slate-500"
+                          className="text-[11px] leading-5 text-slate-500"
                         >
                           {warning}
                         </li>
@@ -344,7 +344,7 @@ export default function FindingIntake({
                     No identifiable vulnerability finding
                   </div>
 
-                  <div className="mt-2 text-[11px] leading-5 text-slate-600">
+                  <div className="mt-2 text-xs leading-5 text-slate-600">
                     ASTRA did not invent a finding from this document.
                     Classification:
                     {" "}
@@ -358,7 +358,7 @@ export default function FindingIntake({
 
                 {result.findings.length > 1 && (
                   <div className="mb-6 space-y-2">
-                    <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                       Extracted findings
                     </div>
 
@@ -373,11 +373,11 @@ export default function FindingIntake({
                             : "border-slate-800 bg-[#080e17] hover:border-slate-700"
                         }`}
                       >
-                        <span className="text-[11px] font-medium text-slate-200">
+                        <span className="text-xs font-medium text-slate-200">
                           {item.finding.title ?? "Unidentified finding"}
                         </span>
 
-                        <span className="shrink-0 text-[9px] uppercase tracking-[0.12em] text-slate-500">
+                        <span className="shrink-0 text-[10.5px] uppercase tracking-[0.12em] text-slate-500">
                           {item.finding.assessment?.priority ?? "UNKNOWN"}
                           {item.finding.vulnerability?.cve_id
                             ? ` · ${item.finding.vulnerability.cve_id}`
@@ -428,7 +428,7 @@ export default function FindingIntake({
                     <div className="mt-6 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
 
                       <div className="rounded-lg border border-slate-800 bg-[#080e17] p-5">
-                        <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                           Vulnerability intelligence
                         </div>
 
@@ -518,7 +518,7 @@ export default function FindingIntake({
                       </div>
 
                       <div className="rounded-lg border border-slate-800 bg-[#080e17] p-5">
-                        <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                           ASTRA reasoning
                         </div>
 
@@ -530,11 +530,11 @@ export default function FindingIntake({
                                   key={`${reason}-${index}`}
                                   className="flex gap-3 rounded-lg border border-slate-800 bg-[#0a1019] p-3"
                                 >
-                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[9px] font-semibold text-cyan-300">
+                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-300">
                                     {String(index + 1).padStart(2, "0")}
                                   </div>
 
-                                  <div className="text-[11px] leading-5 text-slate-400">
+                                  <div className="text-xs leading-5 text-slate-400">
                                     {reason}
                                   </div>
                                 </div>
@@ -556,7 +556,7 @@ export default function FindingIntake({
                               />
 
                               <div>
-                                <div className="text-[9px] font-semibold uppercase tracking-[0.15em] text-amber-300">
+                                <div className="text-[10.5px] font-semibold uppercase tracking-[0.15em] text-amber-300">
                                   Processing notes
                                 </div>
 
@@ -565,7 +565,7 @@ export default function FindingIntake({
                                     (item, index) => (
                                       <div
                                         key={index}
-                                        className="text-[10px] leading-5 text-slate-500"
+                                        className="text-[11px] leading-5 text-slate-500"
                                       >
                                         {item.message ??
                                           item.code ??
@@ -585,7 +585,7 @@ export default function FindingIntake({
                       <button
                         type="button"
                         onClick={onInvestigate}
-                        className="flex-1 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-cyan-300 hover:bg-cyan-400/[0.1]"
+                        className="flex-1 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-cyan-300 hover:bg-cyan-400/[0.1]"
                       >
                         Open Findings
                       </button>
@@ -597,7 +597,7 @@ export default function FindingIntake({
                           setResult(null);
                           setError(null);
                         }}
-                        className="flex-1 rounded-lg border border-slate-800 bg-[#080e17] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                        className="flex-1 rounded-lg border border-slate-800 bg-[#080e17] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400 hover:border-slate-700 hover:text-slate-200"
                       >
                         Upload Another Report
                       </button>
@@ -625,7 +625,7 @@ function ResultMetric({
     <div
       className={`rounded-lg border border-slate-800 bg-[#080e17] p-4 ${className}`}
     >
-      <div className="text-[8px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
         {label}
       </div>
 
@@ -645,11 +645,11 @@ function InfoRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-5 border-b border-slate-800/70 pb-2.5 last:border-0 last:pb-0">
-      <span className="text-[9px] uppercase tracking-[0.12em] text-slate-700">
+      <span className="text-[10.5px] uppercase tracking-[0.12em] text-slate-500">
         {label}
       </span>
 
-      <span className="text-right text-[10px] font-medium text-slate-300">
+      <span className="text-right text-[11px] font-medium text-slate-300">
         {value}
       </span>
     </div>

@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
+import { useAsyncData } from "../hooks/useAsyncData";
 import type { Finding } from "../api/findings";
 import { FlaskConical, Gavel, History, Play, Save, SlidersHorizontal } from "lucide-react";
 import PageContainer from "../components/PageContainer";
@@ -44,9 +45,11 @@ export default function DecisionLab({
   findings,
   selectedFinding,
 }: DecisionLabProps) {
-  const [findingId, setFindingId] = useState(
-    selectedFinding?.finding_id || findings[0]?.finding_id || "",
-  );
+  // Only an explicit choice is stored; otherwise fall back to the selected
+  // or first finding, so the page also works when findings load later.
+  const [chosenId, setFindingId] = useState("");
+  const findingId =
+    chosenId || selectedFinding?.finding_id || findings[0]?.finding_id || "";
 
   const [internetFacing, setInternetFacing] =
     useState<boolean | null>(null);
@@ -66,55 +69,39 @@ export default function DecisionLab({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyError, setHistoryError] = useState("");
-
   const finding = useMemo(
     () => findings.find((item) => item.finding_id === findingId) || null,
     [findings, findingId],
   );
 
-  useEffect(() => {
-    if (selectedFinding?.finding_id) {
-      setFindingId(selectedFinding.finding_id);
-    }
-  }, [selectedFinding?.finding_id]);
-
-  const loadHistory = async () => {
-    if (!finding) return;
-
-    try {
-      setHistoryError("");
+  const {
+    data: historyData,
+    error: historyLoadError,
+    reload: loadHistory,
+  } = useAsyncData<HistoryItem[]>(
+    async (signal) => {
+      if (!findingId) return [];
 
       const response = await fetch(
-        `${API}/api/decision-lab/history/${encodeURIComponent(
-          finding.finding_id,
-        )}`,
+        `${API}/api/decision-lab/history/${encodeURIComponent(findingId)}`,
+        { signal },
       );
 
-      if (response.status === 404) {
-        setHistory([]);
-        return;
-      }
+      if (response.status === 404) return [];
 
       if (!response.ok) {
-        throw new Error("Unable to load prioritization history.");
+        throw new Error("Unable to load prioritisation history.");
       }
 
       const data = await response.json();
-      setHistory(data.history || []);
-    } catch (err) {
-      setHistoryError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load prioritization history.",
-      );
-    }
-  };
+      return data.history || [];
+    },
+    [findingId],
+    "Unable to load prioritisation history.",
+  );
 
-  useEffect(() => {
-    void loadHistory();
-  }, [findingId]);
+  const history = historyData ?? [];
+  const historyError = historyLoadError ?? "";
 
   const runWhatIf = async () => {
     if (!finding) return;
@@ -206,7 +193,7 @@ export default function DecisionLab({
       }
 
       setMessage("Risk decision saved successfully.");
-      await loadHistory();
+      loadHistory();
     } catch (err) {
       setMessage(
         err instanceof Error
@@ -476,12 +463,12 @@ export default function DecisionLab({
                     <span className="text-xs font-medium capitalize text-slate-200">
                       {item.event_type.replaceAll("_", " ")}
                     </span>
-                    <span className="text-[10px] text-slate-600">
+                    <span className="text-[11px] text-slate-600">
                       {new Date(item.created_at).toLocaleString()}
                     </span>
                   </div>
 
-                  <div className="mt-2 text-[11px] text-slate-500">
+                  <div className="mt-2 text-xs text-slate-500">
                     Score {item.previous_score ?? "—"} → {item.new_score ?? "—"}
                     {" · "}
                     Priority {item.previous_priority || "—"} →{" "}
@@ -489,13 +476,13 @@ export default function DecisionLab({
                   </div>
 
                   {item.decision && (
-                    <div className="mt-1 text-[11px] text-slate-400">
+                    <div className="mt-1 text-xs text-slate-400">
                       Decision: <span className="capitalize">{item.decision}</span>
                     </div>
                   )}
 
                   {item.reason && (
-                    <div className="mt-1 text-[11px] text-slate-400">
+                    <div className="mt-1 text-xs text-slate-400">
                       Reason: {item.reason}
                     </div>
                   )}
@@ -562,7 +549,7 @@ function ResultBox({
       >
         {value ?? "—"}
       </div>
-      <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-slate-500">
+      <div className="mt-1 text-[11px] uppercase tracking-[0.12em] text-slate-500">
         {detail || "—"}
       </div>
     </div>

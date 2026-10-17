@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useState } from "react";
+﻿import { useState } from "react";
+import { useAsyncData } from "../hooks/useAsyncData";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -56,37 +57,32 @@ interface CorrelationResponse {
 }
 
 export default function DecisionCenter() {
-  const [data, setData] = useState<PriorityResponse | null>(null);
-  const [loading, setLoading] = useState(true);
   const [correlating, setCorrelating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch(`${API}/api/findings/prioritized`);
+  const {
+    data,
+    error: loadError,
+    loading,
+    reload: loadQueue,
+  } = useAsyncData<PriorityResponse>(
+    async (signal) => {
+      const response = await fetch(`${API}/api/findings/prioritized`, {
+        signal,
+      });
 
       if (!response.ok) {
-        throw new Error(
-          `Priority API returned HTTP ${response.status}`,
-        );
+        throw new Error(`Priority API returned HTTP ${response.status}`);
       }
 
-      const result: PriorityResponse = await response.json();
-      setData(result);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load ASTRA priority queue.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      return response.json();
+    },
+    [],
+    "Unable to load ASTRA priority queue.",
+  );
+
+  const error = actionError ?? loadError;
 
   const runCorrelation = async () => {
     setCorrelating(true);
@@ -119,7 +115,7 @@ export default function DecisionCenter() {
         `Correlation completed: ${candidates} candidate relationship(s), ${persisted} new record(s).`,
       );
 
-      await loadQueue();
+      loadQueue();
     } catch (err) {
       setError(
         err instanceof Error
@@ -130,10 +126,6 @@ export default function DecisionCenter() {
       setCorrelating(false);
     }
   };
-
-  useEffect(() => {
-    void loadQueue();
-  }, [loadQueue]);
 
   const findings =
     data?.ranking.map((item) => item.finding) ?? [];
@@ -163,9 +155,12 @@ export default function DecisionCenter() {
       actions={
           <>
             <button
-              onClick={() => void loadQueue()}
+              onClick={() => {
+                setError(null);
+                loadQueue();
+              }}
               disabled={loading}
-              className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 hover:border-cyan-400/20 hover:text-cyan-300 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 hover:border-cyan-400/20 hover:text-cyan-300 disabled:opacity-50"
             >
               <RefreshCw
                 size={13}
@@ -177,7 +172,7 @@ export default function DecisionCenter() {
             <button
               onClick={() => void runCorrelation()}
               disabled={correlating}
-              className="flex items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-cyan-300 hover:bg-cyan-400/[0.1] disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-300 hover:bg-cyan-400/[0.1] disabled:opacity-50"
             >
               <GitMerge
                 size={13}
@@ -249,7 +244,7 @@ export default function DecisionCenter() {
 
           <div className="flex items-center justify-between border-b border-slate-800 px-6 py-5">
             <div>
-              <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
                 Remediation queue
               </div>
 
@@ -257,14 +252,14 @@ export default function DecisionCenter() {
                 ASTRA global priority ranking
               </h2>
 
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-xs text-slate-600">
                 Findings are ranked independently of which report
                 they originated from.
               </p>
             </div>
 
             <div className="text-right">
-              <div className="text-[9px] uppercase tracking-[0.15em] text-slate-700">
+              <div className="text-[10.5px] uppercase tracking-[0.15em] text-slate-500">
                 Low priority
               </div>
               <div className="mt-1 text-lg font-semibold text-slate-400">
@@ -318,7 +313,7 @@ function Metric({
   return (
     <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
       <div className="flex items-center justify-between">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}
         </span>
 
@@ -360,7 +355,7 @@ function PriorityRow({
   return (
     <div className="grid gap-4 px-6 py-5 lg:grid-cols-[48px_1fr_100px_100px_120px] lg:items-center">
 
-      <div className="text-xs font-mono text-slate-700">
+      <div className="text-xs font-mono text-slate-500">
         #{String(rank).padStart(2, "0")}
       </div>
 
@@ -369,7 +364,7 @@ function PriorityRow({
           {finding.title || "Untitled finding"}
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-600">
+        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-slate-600">
           {finding.vulnerability?.cve_id && (
             <span>
               {finding.vulnerability.cve_id}
@@ -391,7 +386,7 @@ function PriorityRow({
       </div>
 
       <div>
-        <div className="text-[8px] uppercase tracking-[0.15em] text-slate-700">
+        <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">
           ASTRA
         </div>
         <div className="mt-1 text-xl font-semibold text-white">
@@ -400,7 +395,7 @@ function PriorityRow({
       </div>
 
       <div>
-        <div className="text-[8px] uppercase tracking-[0.15em] text-slate-700">
+        <div className="text-[10px] uppercase tracking-[0.15em] text-slate-500">
           Confidence
         </div>
         <div className="mt-1 text-sm font-medium text-slate-300">
@@ -410,13 +405,13 @@ function PriorityRow({
 
       <div>
         <span
-          className={`inline-flex rounded-md border px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] ${priorityClass}`}
+          className={`inline-flex rounded-md border px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${priorityClass}`}
         >
           {priority}
         </span>
 
         {finding.requires_review && (
-          <div className="mt-2 text-[8px] uppercase tracking-[0.12em] text-amber-500/70">
+          <div className="mt-2 text-[10px] uppercase tracking-[0.12em] text-amber-500/70">
             Review required
           </div>
         )}

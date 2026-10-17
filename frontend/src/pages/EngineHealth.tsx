@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useAsyncData } from "../hooks/useAsyncData";
 import {
   Activity,
   CheckCircle2,
@@ -16,41 +16,31 @@ interface HealthResponse {
 }
 
 export default function EngineHealth() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [checkedAt, setCheckedAt] = useState<string | null>(null);
-
-  const checkHealth = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await fetch("http://localhost:8000/api/health");
+  const {
+    data: result,
+    error,
+    loading,
+    reload: checkHealth,
+  } = useAsyncData(
+    async (signal) => {
+      const response = await fetch("http://localhost:8000/api/health", {
+        signal,
+      });
 
       if (!response.ok) {
         throw new Error(`Health endpoint returned HTTP ${response.status}`);
       }
 
-      const data: HealthResponse = await response.json();
-      setHealth(data);
-      setCheckedAt(new Date().toLocaleString());
-    } catch (err) {
-      setHealth(null);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to reach the ASTRA health endpoint.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      const health: HealthResponse = await response.json();
+      return { health, checkedAt: new Date().toLocaleString() };
+    },
+    [],
+    "Unable to reach the ASTRA health endpoint.",
+  );
 
-  useEffect(() => {
-    void checkHealth();
-  }, [checkHealth]);
-
+  // A failed check must not keep showing the last healthy response.
+  const health = error ? null : (result?.health ?? null);
+  const checkedAt = result?.checkedAt ?? null;
   const healthy = health?.status === "healthy";
 
   return (
@@ -63,7 +53,7 @@ export default function EngineHealth() {
           <button
             onClick={() => void checkHealth()}
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             Refresh health
@@ -110,13 +100,13 @@ export default function EngineHealth() {
 
             <section className="mt-6 rounded-xl border border-slate-800 bg-[#0a1019]">
               <div className="border-b border-slate-800 px-6 py-5">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
                   Runtime architecture
                 </div>
                 <h2 className="mt-2 text-lg font-medium text-white">
                   ASTRA reasoning components
                 </h2>
-                <p className="mt-1 text-[11px] text-slate-600">
+                <p className="mt-1 text-xs text-slate-600">
                   These architectural states describe the current implemented
                   design rather than independent health endpoints.
                 </p>
@@ -149,7 +139,7 @@ export default function EngineHealth() {
             <section className="mt-6 grid gap-6 xl:grid-cols-[1fr_0.7fr]">
               <div className="rounded-xl border border-slate-800 bg-[#0a1019]">
                 <div className="border-b border-slate-800 px-6 py-5">
-                  <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-600">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-600">
                     Health response
                   </div>
                   <h2 className="mt-2 text-sm font-medium text-white">
@@ -163,7 +153,7 @@ export default function EngineHealth() {
               </div>
 
               <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6">
-                <div className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-600">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-600">
                   Last verification
                 </div>
 
@@ -176,17 +166,17 @@ export default function EngineHealth() {
                     <div className="text-sm font-medium text-white">
                       {healthy ? "Healthy" : "Unavailable"}
                     </div>
-                    <div className="mt-1 text-[10px] text-slate-600">
+                    <div className="mt-1 text-[11px] text-slate-600">
                       {checkedAt ?? "Health check pending"}
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-6 rounded-lg border border-slate-800 bg-[#080e17] p-4">
-                  <div className="text-[8px] uppercase tracking-[0.16em] text-slate-700">
+                  <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
                     Endpoint
                   </div>
-                  <div className="mt-2 font-mono text-[11px] text-slate-400">
+                  <div className="mt-2 font-mono text-xs text-slate-400">
                     GET /api/health
                   </div>
                 </div>
@@ -212,7 +202,7 @@ function HealthCard({
   return (
     <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
       <div className="flex items-center justify-between">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}
         </span>
         <span className={healthy ? "text-emerald-300" : "text-slate-600"}>
@@ -230,7 +220,7 @@ function HealthCard({
         <span className="text-xl font-semibold text-white">{value}</span>
       </div>
 
-      <div className="mt-2 text-[10px] text-slate-600">
+      <div className="mt-2 text-[11px] text-slate-600">
         {healthy ? "Verified by health endpoint" : "Awaiting verification"}
       </div>
     </div>
@@ -251,12 +241,12 @@ function ArchitectureRow({
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-slate-200">{title}</div>
-          <div className="mt-1 text-[10px] leading-5 text-slate-600">
+          <div className="mt-1 text-[11px] leading-5 text-slate-600">
             {description}
           </div>
         </div>
 
-        <span className="shrink-0 rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-2 py-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
+        <span className="shrink-0 rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
           {status}
         </span>
       </div>
