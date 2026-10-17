@@ -1,0 +1,54 @@
+# Same quality gate as `.\astra.ps1 check`, run on every push and pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      PYTHONIOENCODING: utf-8
+      # Tests never call Claude or start the refresh schedule.
+      ASTRA_AI_EXTRACTION: "off"
+      ASTRA_REFRESH_HOURS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Tests
+        run: |
+          python -m pytest tests -q
+          python test_ai_extractor.py
+      - name: Static analysis (bandit)
+        run: python -m bandit -q -r app
+      - name: Dependency audit (pip-audit)
+        run: python -m pip_audit -r requirements.txt --progress-spinner off
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate
+      - name: Lint
+        run: npm run lint
+      - name: Type-check and build
+        run: npm run build
