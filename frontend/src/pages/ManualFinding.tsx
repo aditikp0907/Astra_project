@@ -1,14 +1,15 @@
-﻿import { useState } from "react"
+import { useState } from "react"
 import { toFinding } from "../api/findings"
 import type { CanonicalFinding, Finding } from "../api/findings"
 import { Search, ShieldCheck } from "lucide-react"
 import { ui } from "../components/ui"
+import { API_ORIGIN } from "../lib/api";
 
 interface FindingIntakeProps {
   onInvestigate: (finding: Finding) => void
 }
 
-const API_BASE_URL = "http://127.0.0.1:8000"
+const API_BASE_URL = API_ORIGIN;
 
 export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
   const [cveId, setCveId] = useState("")

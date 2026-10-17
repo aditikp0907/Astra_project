@@ -1,4 +1,6 @@
-const API_BASE = "http://127.0.0.1:8000/api";
+import { API_ORIGIN } from "../lib/api";
+
+const API_BASE = `${API_ORIGIN}/api`;
 
 export type Verdict =
   | "accepted_while_exploited"

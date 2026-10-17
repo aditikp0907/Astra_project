@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import sqlite3
 
@@ -8,7 +9,8 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-DATABASE_PATH = DATA_DIR / "astra.db"
+# ASTRA_DB_PATH selects another database, e.g. a separate one for demos.
+DATABASE_PATH = Path(os.getenv("ASTRA_DB_PATH") or DATA_DIR / "astra.db")
 
 
 def get_connection() -> sqlite3.Connection:

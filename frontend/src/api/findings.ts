@@ -1,4 +1,10 @@
-﻿export interface Finding {
+import { API_ORIGIN, apiRequest } from "../lib/api"
+
+export type Priority = "LOW" | "MEDIUM" | "HIGH"
+export type FindingStatus = "open" | "in_progress" | "remediated" | "false_positive"
+export type ReviewDecision = "accept" | "modify" | "reject"
+
+export interface Finding {
   finding_id: string
   title?: string | null
   description?: string | null
@@ -9,6 +15,7 @@
   epss_score: number | null
   // null = unknown; never coerced to false
   kev_listed: boolean | null
+  exploited_in_wild: boolean | null
   cti_available: boolean | null
   attack_technique: string | null
   asset_name: string
@@ -24,9 +31,26 @@
   model_version: string | null
   requires_review: boolean
   review_status: "pending" | "reviewed"
-  analyst_decision: "accept" | "modify" | "reject" | null
+  analyst_decision: ReviewDecision | null
+  // The analyst's own priority when they changed ASTRA's recommendation.
+  analyst_priority: Priority | null
   analyst_notes: string | null
   reviewed_at: string | null
+  status: FindingStatus
+  status_updated_at: string | null
+  source_name: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+/** Open or in remediation: the findings that still carry risk. */
+export function isActive(finding: Pick<Finding, "status">): boolean {
+  return finding.status === "open" || finding.status === "in_progress"
+}
+
+/** The priority work is planned on: the analyst's when they changed it. */
+export function effectivePriority(finding: Finding): Priority {
+  return finding.analyst_priority ?? finding.priority
 }
 
 export interface AssessmentFactor {
@@ -58,6 +82,7 @@ export interface CanonicalFinding {
   threat?: {
     epss_score: number | null
     kev_listed: boolean | null
+    exploited_in_wild?: boolean | null
     cti_available: boolean | null
     attack_technique: string | null
   } | null
@@ -72,10 +97,16 @@ export interface CanonicalFinding {
   requires_review?: boolean | null
   analyst_review?: {
     status: "pending" | "reviewed"
-    decision: "accept" | "modify" | "reject" | null
+    decision: ReviewDecision | null
+    priority?: Priority | null
     notes: string | null
     reviewed_at: string | null
   } | null
+  status?: FindingStatus | null
+  status_updated_at?: string | null
+  source_name?: string | null
+  created_at?: string | null
+  updated_at?: string | null
 }
 
 export interface FindingsResponse {
@@ -83,7 +114,7 @@ export interface FindingsResponse {
   findings: Finding[]
 }
 
-const API_BASE_URL = "http://127.0.0.1:8000"
+const API_BASE_URL = API_ORIGIN
 
 export function toFinding(item: CanonicalFinding): Finding {
   const vulnerability = item.vulnerability
@@ -104,6 +135,7 @@ export function toFinding(item: CanonicalFinding): Finding {
 
     epss_score: threat?.epss_score ?? null,
     kev_listed: threat?.kev_listed ?? null,
+    exploited_in_wild: threat?.exploited_in_wild ?? null,
     cti_available: threat?.cti_available ?? null,
     attack_technique: threat?.attack_technique ?? null,
 
@@ -125,8 +157,15 @@ export function toFinding(item: CanonicalFinding): Finding {
 
     review_status: analystReview?.status ?? "pending",
     analyst_decision: analystReview?.decision ?? null,
+    analyst_priority: analystReview?.priority ?? null,
     analyst_notes: analystReview?.notes ?? null,
     reviewed_at: analystReview?.reviewed_at ?? null,
+
+    status: item.status ?? "open",
+    status_updated_at: item.status_updated_at ?? null,
+    source_name: item.source_name ?? null,
+    created_at: item.created_at ?? null,
+    updated_at: item.updated_at ?? null,
   }
 }
 
@@ -181,8 +220,9 @@ export async function getFindings(): Promise<FindingsResponse> {
 
 export async function reviewFinding(
   findingId: string,
-  decision: "accept" | "modify" | "reject",
+  decision: ReviewDecision,
   notes?: string,
+  priority?: Priority,
 ): Promise<Finding> {
   if (!findingId.trim()) {
     throw new Error("Finding ID is required.")
@@ -201,6 +241,7 @@ export async function reviewFinding(
         body: JSON.stringify({
           decision,
           notes: notes ?? null,
+          priority: priority ?? null,
         }),
       },
     )
@@ -368,4 +409,105 @@ export async function getFindingMitre(
         ? payload.version
         : null,
   }
+}
+
+export async function getFinding(findingId: string): Promise<Finding> {
+  const body = await apiRequest<{ finding: CanonicalFinding }>(
+    `/api/findings/${encodeURIComponent(findingId)}`,
+  )
+  return toFinding(body.finding)
+}
+
+export async function setFindingStatus(
+  findingId: string,
+  status: FindingStatus,
+  note?: string,
+): Promise<Finding> {
+  const body = await apiRequest<{ finding: CanonicalFinding }>(
+    `/api/findings/${encodeURIComponent(findingId)}/status`,
+    { method: "PATCH", body: JSON.stringify({ status, note: note ?? null }) },
+  )
+  return toFinding(body.finding)
+}
+
+// ------------------------------------------------------------ asset inventory
+
+export interface AssetContext {
+  internet_facing: boolean | null
+  criticality: string | null
+  data_sensitivity: string | null
+}
+
+export interface AssetRecord {
+  asset_key: string
+  asset_name: string
+  asset_ip: string | null
+  in_inventory: boolean
+  context: AssetContext
+  owner: string | null
+  notes: string | null
+  updated_at: string | null
+  finding_count: number
+  open_count: number
+  priorities: Record<Priority, number>
+  kev_count: number
+  max_score: number | null
+  finding_ids: string[]
+}
+
+export interface RescoredFinding {
+  finding_id: string
+  title: string | null
+  cve_id: string | null
+  previous_score: number | null
+  new_score: number
+  previous_priority: Priority | null
+  new_priority: Priority
+  direction: "up" | "down"
+}
+
+export interface AssetUpdate {
+  asset_name?: string | null
+  asset_ip?: string | null
+  internet_facing: boolean | null
+  criticality: string | null
+  data_sensitivity: string | null
+  owner?: string | null
+  notes?: string | null
+}
+
+export async function getAssets(): Promise<AssetRecord[]> {
+  const body = await apiRequest<{ assets: AssetRecord[] }>("/api/assets")
+  return body.assets
+}
+
+export async function saveAssetContext(
+  assetKey: string,
+  update: AssetUpdate,
+): Promise<{ rescored: RescoredFinding[]; decisions_flagged: number }> {
+  return apiRequest(`/api/assets/${encodeURIComponent(assetKey)}`, {
+    method: "PUT",
+    body: JSON.stringify(update),
+  })
+}
+
+// --------------------------------------------------------------------- health
+
+export interface HealthReport {
+  status: "healthy" | "degraded"
+  version: string
+  components: {
+    database: { status: string; findings?: number; open_findings?: number }
+    intelligence_refresh: {
+      status: "running" | "idle"
+      schedule_hours: number
+      last_finished: string | null
+    }
+    scoring_model: { status: string; version: string }
+  }
+  checked_at: string
+}
+
+export function getHealth(signal?: AbortSignal): Promise<HealthReport> {
+  return apiRequest<HealthReport>("/api/health", { signal })
 }

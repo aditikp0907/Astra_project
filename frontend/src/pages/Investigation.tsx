@@ -1,21 +1,30 @@
 ﻿import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   CircleDot,
   Clock3,
+  Database,
   FileText,
+  FlaskConical,
   LockKeyhole,
   Shield,
   Target,
   TrendingUp,
+  Wrench,
   XCircle,
-  Zap,
 } from "lucide-react";
 import { useState } from "react";
 import { useAsyncData } from "../hooks/useAsyncData";
-import { getFindingMitre, reviewFinding } from "../api/findings";
-import type { Finding } from "../api/findings";
+import { getFindingMitre, reviewFinding, setFindingStatus } from "../api/findings";
+import type { Finding, FindingStatus, Priority, ReviewDecision } from "../api/findings";
+import type { Page } from "../lib/routes";
+import CountUp from "../components/CountUp";
+import FactorBar from "../components/FactorBar";
+import { FindingPriority, KevBadge, PriorityBadge } from "../components/Badges";
+import { STATUS_LABELS } from "../lib/labels";
+import { useToast } from "../components/Toast";
 import PageContainer from "../components/PageContainer";
 import { ui } from "../components/ui";
 import { FACTOR_LABELS, UNKNOWN, availabilityLabel, cvssLabel, epssLabel, exposureLabel, kevLabel, levelLabel } from "../lib/format";
@@ -23,22 +32,8 @@ import { FACTOR_LABELS, UNKNOWN, availabilityLabel, cvssLabel, epssLabel, exposu
 interface InvestigationProps {
   finding: Finding;
   onBack: () => void;
-}
-
-function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
-  const styles = {
-    HIGH: "border-red-500/30 bg-red-500/10 text-red-400",
-    MEDIUM: "border-amber-500/30 bg-amber-500/10 text-amber-400",
-    LOW: "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-  };
-
-  return (
-    <span
-      className={`rounded-md border px-2 py-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${styles[priority]}`}
-    >
-      {priority}
-    </span>
-  );
+  onChanged: () => void;
+  onNavigate: (page: Page, options?: { findingId?: string | null }) => void;
 }
 
 function MitreEvidencePanel({ finding }: { finding: Finding }) {
@@ -322,63 +317,175 @@ function EvidenceGrid({ finding }: { finding: Finding }) {
   );
 }
 
+const STEPS: { status: FindingStatus; label: string; hint: string }[] = [
+  { status: "open", label: "Open", hint: "Awaiting a fix or a risk decision" },
+  { status: "in_progress", label: "In remediation", hint: "A fix is under way" },
+  { status: "remediated", label: "Remediated", hint: "Fixed; no longer refreshed" },
+];
+
+function Lifecycle({
+  status,
+  busy,
+  onChange,
+}: {
+  status: FindingStatus;
+  busy: boolean;
+  onChange: (status: FindingStatus) => void;
+}) {
+  const falsePositive = status === "false_positive";
+  const reached = STEPS.findIndex((step) => step.status === status);
+
+  return (
+    <section className={`${ui.panel} p-5`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={ui.eyebrow}>
+          <Wrench size={13} />
+          Lifecycle
+        </div>
+        {falsePositive && (
+          <span className="text-xs text-slate-500">Closed as a false positive. Agree with the assessment to reopen it.</span>
+        )}
+      </div>
+
+      <ol className="mt-4 grid gap-2 sm:grid-cols-3">
+        {STEPS.map((step, index) => {
+          const done = !falsePositive && index < reached;
+          const current = !falsePositive && index === reached;
+          return (
+            <li key={step.status}>
+              <button
+                type="button"
+                disabled={busy || current || falsePositive}
+                onClick={() => onChange(step.status)}
+                className={`group flex w-full items-center gap-3 rounded-lg border p-3 text-left transition disabled:cursor-default ${
+                  current
+                    ? "border-cyan-400/30 bg-cyan-400/[0.07]"
+                    : done
+                      ? "border-emerald-400/20 bg-emerald-400/[0.03]"
+                      : "border-slate-800 bg-inset enabled:hover:border-slate-700"
+                } ${falsePositive ? "opacity-40" : ""}`}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold ${
+                    current
+                      ? "border-cyan-400/40 text-cyan-300"
+                      : done
+                        ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+                        : "border-slate-700 text-slate-500"
+                  }`}
+                >
+                  {done ? <CheckCircle2 size={14} /> : index + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={`block text-xs font-medium ${current ? "text-cyan-200" : "text-slate-300"}`}>
+                    {step.label}
+                  </span>
+                  <span className="block truncate text-[11px] text-slate-500">
+                    {current ? step.hint : done ? "Done" : `Move to ${step.label.toLowerCase()}`}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+const CHOICE_STYLES: Record<Priority, string> = {
+  HIGH: "border-red-400/40 bg-red-400/10 text-red-300",
+  MEDIUM: "border-amber-400/40 bg-amber-400/10 text-amber-300",
+  LOW: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
+};
+
 export default function Investigation({
-  finding,
+  finding: initial,
   onBack,
+  onChanged,
+  onNavigate,
 }: InvestigationProps) {
-  const [reviewStatus, setReviewStatus] = useState(finding.review_status);
-  const [reviewDecision, setReviewDecision] = useState(
-    finding.analyst_decision,
-  );
-  const [reviewNotes, setReviewNotes] = useState(
-    finding.analyst_notes ?? "",
-  );
-  const [overrideOpen, setOverrideOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const toast = useToast();
+  const [finding, setFinding] = useState(initial);
+  const [mode, setMode] = useState<"idle" | "modify" | "reject">("idle");
+  const [notes, setNotes] = useState(initial.analyst_notes ?? "");
+  const [chosen, setChosen] = useState<Priority>(initial.analyst_priority ?? initial.priority);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const saveReview = async (
-    decision: "accept" | "modify" | "reject",
-    notes?: string,
-  ) => {
-    if (!finding.finding_id) {
-      setError("Finding ID is missing. Review cannot be saved.");
-      return;
-    }
-
-    setLoading(true);
+  const saveReview = async (decision: ReviewDecision) => {
+    setBusy(true);
     setError(null);
-
     try {
       const updated = await reviewFinding(
         finding.finding_id,
         decision,
-        notes,
+        notes.trim() || undefined,
+        decision === "modify" ? chosen : undefined,
       );
-
-      setReviewStatus(updated.review_status);
-      setReviewDecision(updated.analyst_decision);
-      setReviewNotes(updated.analyst_notes ?? "");
-      setOverrideOpen(false);
+      setFinding(updated);
+      setMode("idle");
+      onChanged();
+      toast({
+        tone: decision === "reject" ? "warning" : "success",
+        title:
+          decision === "accept"
+            ? `ASTRA priority ${updated.priority} confirmed`
+            : decision === "modify"
+              ? `Priority changed to ${updated.analyst_priority}`
+              : "Closed as false positive",
+        message:
+          decision === "reject"
+            ? "It no longer counts toward open risk. Agreeing with the assessment reopens it."
+            : "Your review is recorded in the history beside ASTRA's recommendation.",
+      });
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to save analyst review.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to save analyst review.");
     } finally {
-      setLoading(false);
+      setBusy(false);
+    }
+  };
+
+  const changeStatus = async (status: FindingStatus) => {
+    setBusy(true);
+    try {
+      const updated = await setFindingStatus(finding.finding_id, status);
+      setFinding(updated);
+      onChanged();
+      toast({
+        tone: status === "remediated" ? "success" : "info",
+        title: `Marked ${STATUS_LABELS[status].toLowerCase()}`,
+        message:
+          status === "remediated"
+            ? "Closed findings are no longer refreshed or counted as open risk."
+            : status === "in_progress"
+              ? "Track actions and SLA in Risk Operations."
+              : undefined,
+        action:
+          status === "in_progress"
+            ? {
+                label: "Open Risk Operations",
+                onClick: () => onNavigate("risk-operations", { findingId: finding.finding_id }),
+              }
+            : undefined,
+      });
+    } catch (err) {
+      toast({ tone: "error", title: "Status not changed", message: err instanceof Error ? err.message : undefined });
+    } finally {
+      setBusy(false);
     }
   };
 
   const lowConfidence = finding.confidence < 50;
+  const reviewed = finding.review_status === "reviewed";
 
   return (
     <PageContainer
       eyebrow={
         <>
-          Vulnerability investigation
-          <PriorityBadge priority={finding.priority} />
+          Investigation
+          <FindingPriority finding={finding} />
+          {finding.kev_listed && <KevBadge />}
           {finding.requires_review && (
             <span className="rounded border border-amber-400/20 bg-amber-400/[0.06] px-1.5 py-0.5 text-[11px] tracking-[0.12em] text-amber-300">
               Review required
@@ -388,18 +495,29 @@ export default function Investigation({
       }
       icon={<Shield size={13} />}
       title={finding.title || finding.cve_id || "Untitled finding"}
-      description={
-        finding.description || "No vulnerability description is available."
-      }
+      description={finding.description || "No vulnerability description is available."}
       actions={
-        <button type="button" onClick={onBack} className={ui.buttonSecondary}>
-          <ArrowLeft size={13} />
-          Back to findings
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => onNavigate("decision-lab")}
+            className={ui.buttonSecondary}
+            title="Simulate context or record a risk acceptance"
+          >
+            <FlaskConical size={13} />
+            Decision Lab
+          </button>
+          <button type="button" onClick={onBack} className={ui.buttonSecondary}>
+            <ArrowLeft size={13} />
+            Back
+          </button>
+        </>
       }
     >
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
+          <Lifecycle status={finding.status} busy={busy} onChange={changeStatus} />
+
           <section className={ui.panel}>
             <div className={ui.panelHeader}>
               <div className={ui.eyebrow}>
@@ -408,56 +526,47 @@ export default function Investigation({
               </div>
               <h2 className={ui.sectionTitle}>How this priority was calculated</h2>
               <p className={ui.sectionDescription}>
-                Each factor contributes up to its weight. Defaults are used
-                where evidence is missing and lower the confidence.
+                Each factor contributes up to its weight. Defaults are used where evidence is missing and lower the
+                confidence.
               </p>
             </div>
 
             <div className="grid gap-6 p-6 lg:grid-cols-[240px_minmax(0,1fr)]">
               <div className="space-y-4">
-                <div className="rounded-lg border border-cyan-400/15 bg-cyan-400/[0.03] p-5">
+                <div className="rounded-lg border border-cyan-400/15 bg-gradient-to-br from-cyan-400/[0.06] to-transparent p-5">
                   <div className={ui.label}>ASTRA score</div>
                   <div className="mt-2 flex items-baseline gap-1">
                     <span className="font-mono text-5xl font-semibold tracking-tight text-white">
-                      {finding.astra_score}
+                      <CountUp value={finding.astra_score} />
                     </span>
                     <span className="text-sm text-slate-600">/100</span>
                   </div>
                   <div className="mt-3">
                     <PriorityBadge priority={finding.priority} />
                   </div>
+                  <div className="mt-4">
+                    <FactorBar finding={finding} height="h-2" />
+                  </div>
                 </div>
 
                 <div className={`${ui.inset} p-4`}>
                   <div className="flex items-baseline justify-between">
                     <span className={ui.label}>Confidence</span>
-                    <span
-                      className={`font-mono text-sm font-semibold ${
-                        lowConfidence ? "text-amber-300" : "text-slate-200"
-                      }`}
-                    >
+                    <span className={`font-mono text-sm font-semibold ${lowConfidence ? "text-amber-300" : "text-slate-200"}`}>
                       {finding.confidence}%
                     </span>
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
                     <div
-                      className={`h-full rounded-full ${
-                        lowConfidence ? "bg-amber-400" : "bg-cyan-400"
-                      }`}
-                      style={{
-                        width: `${Math.min(Math.max(finding.confidence, 0), 100)}%`,
-                      }}
+                      className={`h-full rounded-full transition-all duration-700 ${lowConfidence ? "bg-amber-400" : "bg-cyan-400"}`}
+                      style={{ width: `${Math.min(Math.max(finding.confidence, 0), 100)}%` }}
                     />
                   </div>
-                  <p className="mt-2 text-xs leading-4 text-slate-600">
-                    Share of the score based on observed evidence.
-                  </p>
+                  <p className="mt-2 text-xs leading-4 text-slate-600">Share of the score based on observed evidence.</p>
                 </div>
 
                 {finding.model_version && (
-                  <div className="text-xs text-slate-600">
-                    Scoring model {finding.model_version} · CVSS unchanged
-                  </div>
+                  <div className="text-xs text-slate-600">Scoring model {finding.model_version} · CVSS unchanged</div>
                 )}
               </div>
 
@@ -469,14 +578,8 @@ export default function Investigation({
               {finding.reasons.length > 0 ? (
                 <ul className="mt-3 grid gap-x-6 gap-y-2 md:grid-cols-2">
                   {finding.reasons.map((reason, index) => (
-                    <li
-                      key={`${reason}-${index}`}
-                      className="flex items-start gap-2 text-xs leading-5 text-slate-400"
-                    >
-                      <CircleDot
-                        size={12}
-                        className="mt-1 shrink-0 text-cyan-400/60"
-                      />
+                    <li key={`${reason}-${index}`} className="flex items-start gap-2 text-xs leading-5 text-slate-400">
+                      <CircleDot size={12} className="mt-1 shrink-0 text-cyan-400/60" />
                       {reason}
                     </li>
                   ))}
@@ -488,15 +591,21 @@ export default function Investigation({
           </section>
 
           <section className={ui.panel}>
-            <div className={ui.panelHeader}>
-              <div className={ui.eyebrow}>
-                <Target size={13} />
-                Evidence
+            <div className={`${ui.panelHeader} flex flex-wrap items-end justify-between gap-3`}>
+              <div>
+                <div className={ui.eyebrow}>
+                  <Target size={13} />
+                  Evidence
+                </div>
+                <h2 className={ui.sectionTitle}>Signals available to ASTRA</h2>
+                <p className={ui.sectionDescription}>Unknown values are shown as unknown; ASTRA does not infer them.</p>
               </div>
-              <h2 className={ui.sectionTitle}>Signals available to ASTRA</h2>
-              <p className={ui.sectionDescription}>
-                Unknown values are shown as unknown; ASTRA does not infer them.
-              </p>
+              {(finding.internet_facing === null || !finding.asset_criticality) && (
+                <button type="button" onClick={() => onNavigate("assets")} className={ui.buttonSecondary}>
+                  <Database size={13} />
+                  Add asset context
+                </button>
+              )}
             </div>
             <div className="p-6">
               <EvidenceGrid finding={finding} />
@@ -506,41 +615,51 @@ export default function Investigation({
           <MitreEvidencePanel finding={finding} />
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-6 xl:sticky xl:top-6 xl:self-start">
           <section className={ui.panel}>
             <div className={ui.panelHeader}>
               <div className={ui.eyebrow}>
                 <Clock3 size={13} />
-                Analyst decision
+                Analyst review
               </div>
-              <h2 className={ui.sectionTitle}>Review this assessment</h2>
+              <h2 className={ui.sectionTitle}>Do you agree with ASTRA?</h2>
+              <p className={ui.sectionDescription}>
+                Your decision is stored beside ASTRA's. It never changes the score or CVSS.
+              </p>
             </div>
 
             <div className="p-6">
               <div className={`mb-4 ${ui.inset} p-4`}>
-                <div className={ui.label}>Current state</div>
-
-                {reviewStatus === "reviewed" ? (
+                {reviewed ? (
                   <>
-                    <div className="mt-2 flex items-center gap-2 text-xs text-emerald-400">
+                    <div className="flex items-center gap-2 text-xs text-emerald-300">
                       <CheckCircle2 size={13} />
-                      Review saved
+                      {finding.analyst_decision === "accept"
+                        ? "Priority confirmed"
+                        : finding.analyst_decision === "modify"
+                          ? "Priority changed"
+                          : "Rejected as false positive"}
                     </div>
-                    <div className="mt-2 text-xs text-slate-500">
-                      Decision:{" "}
-                      <span className="capitalize text-slate-300">
-                        {reviewDecision}
-                      </span>
-                    </div>
-                    {reviewNotes && (
-                      <div className="mt-3 border-t border-slate-800 pt-3 text-xs leading-5 text-slate-500">
-                        {reviewNotes}
+                    {finding.analyst_decision === "modify" && finding.analyst_priority && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                        ASTRA <PriorityBadge priority={finding.priority} size="sm" />
+                        <ArrowRight size={12} />
+                        Analyst <PriorityBadge priority={finding.analyst_priority} size="sm" />
                       </div>
+                    )}
+                    {finding.analyst_notes && (
+                      <div className="mt-3 border-t border-slate-800 pt-3 text-xs leading-5 text-slate-400">
+                        “{finding.analyst_notes}”
+                      </div>
+                    )}
+                    {finding.reviewed_at && (
+                      <div className="mt-2 text-[10.5px] text-slate-600">{new Date(finding.reviewed_at).toLocaleString()}</div>
                     )}
                   </>
                 ) : (
-                  <div className="mt-2 text-xs text-slate-400">
-                    Awaiting analyst decision
+                  <div className="flex items-center gap-2 text-xs text-amber-300">
+                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    Awaiting your decision
                   </div>
                 )}
               </div>
@@ -552,102 +671,122 @@ export default function Investigation({
                 </div>
               )}
 
-              {!overrideOpen ? (
+              {mode === "idle" ? (
                 <div className="space-y-2">
                   <button
-                    disabled={loading}
+                    type="button"
+                    disabled={busy}
                     onClick={() => saveReview("accept")}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.05] px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300 transition hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/10 disabled:opacity-50"
                   >
-                    <CheckCircle2 size={13} />
-                    {loading ? "Saving..." : "Accept recommendation"}
+                    <CheckCircle2 size={14} />
+                    Agree: keep {finding.priority}
                   </button>
-
                   <button
-                    disabled={loading}
-                    onClick={() => setOverrideOpen(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.05] px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-amber-300 transition hover:bg-amber-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setMode("modify")}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/20 bg-amber-400/[0.05] px-4 py-3 text-xs font-semibold text-amber-300 transition hover:bg-amber-400/10 disabled:opacity-50"
                   >
-                    <FileText size={13} />
-                    Change priority
+                    <FileText size={14} />
+                    Change the priority
                   </button>
-
                   <button
-                    disabled={loading}
-                    onClick={() => saveReview("reject")}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-400/20 bg-red-400/[0.05] px-4 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-red-300 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    type="button"
+                    disabled={busy || finding.status === "false_positive"}
+                    onClick={() => setMode("reject")}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-800 px-4 py-3 text-xs font-semibold text-slate-400 transition hover:border-red-400/20 hover:text-red-300 disabled:opacity-50"
                   >
-                    <XCircle size={13} />
-                    Reject finding
+                    <XCircle size={14} />
+                    Not a real vulnerability
                   </button>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="animate-pop space-y-4">
+                  {mode === "modify" && (
+                    <div>
+                      <div className={ui.label}>Your priority</div>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        {(["HIGH", "MEDIUM", "LOW"] as Priority[]).map((level) => (
+                          <button
+                            key={level}
+                            type="button"
+                            onClick={() => setChosen(level)}
+                            className={`rounded-lg border py-2.5 text-xs font-bold tracking-wider transition ${
+                              chosen === level ? CHOICE_STYLES[level] : "border-slate-800 text-slate-500 hover:text-slate-300"
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        ))}
+                      </div>
+                      {chosen === finding.priority && (
+                        <p className="mt-2 text-[11px] text-slate-500">
+                          That is ASTRA's priority. Pick a different one, or use Agree.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   <label className="block space-y-2">
-                    <span className={ui.label}>Decision reason</span>
+                    <span className={ui.label}>{mode === "modify" ? "Why?" : "Why is it not real?"}</span>
                     <textarea
-                      value={reviewNotes}
-                      onChange={(event) => setReviewNotes(event.target.value)}
-                      placeholder="Explain why the recommended priority is being changed..."
-                      rows={5}
+                      value={notes}
+                      onChange={(event) => setNotes(event.target.value)}
+                      placeholder={
+                        mode === "modify"
+                          ? "e.g. Handles card payments; the compensating WAF rule is not in place..."
+                          : "e.g. Installed version is not affected; the scanner matched on the banner only..."
+                      }
+                      rows={4}
+                      autoFocus
                       className={`${ui.input} resize-none leading-5`}
                     />
                   </label>
 
-                  <button
-                    disabled={loading || !reviewNotes.trim()}
-                    onClick={() => saveReview("modify", reviewNotes.trim())}
-                    className={`w-full ${ui.buttonPrimary}`}
-                  >
-                    <CheckCircle2 size={13} />
-                    {loading ? "Saving..." : "Save decision"}
-                  </button>
-
-                  <button
-                    disabled={loading}
-                    onClick={() => {
-                      setOverrideOpen(false);
-                      setReviewNotes(finding.analyst_notes ?? "");
-                      setError(null);
-                    }}
-                    className={`w-full ${ui.buttonSecondary}`}
-                  >
-                    Cancel
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setMode("idle");
+                        setError(null);
+                      }}
+                      className={ui.buttonSecondary}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !notes.trim() || (mode === "modify" && chosen === finding.priority)}
+                      onClick={() => saveReview(mode === "modify" ? "modify" : "reject")}
+                      className={ui.buttonPrimary}
+                    >
+                      {busy ? "Saving…" : "Save"}
+                    </button>
+                  </div>
                 </div>
               )}
 
               <div className="mt-4 flex items-start gap-2 text-xs leading-4 text-slate-600">
                 <LockKeyhole size={12} className="mt-0.5 shrink-0" />
-                The analyst decision is recorded separately; it never changes
-                the automated assessment or CVSS.
+                Accepting or deferring the risk itself is done in Decision Lab, where ASTRA keeps re-checking it.
               </div>
             </div>
           </section>
 
           <section className={ui.panel}>
-            <div className={ui.panelHeader}>
-              <div className={ui.eyebrow}>
-                <Zap size={13} />
-                Record
-              </div>
-            </div>
-
             <dl className="space-y-3 p-6 text-xs">
               {[
                 ["Finding ID", finding.finding_id || UNKNOWN],
-                ["Review status", reviewStatus],
+                ["Status", STATUS_LABELS[finding.status]],
+                ["Source", finding.source_name ?? UNKNOWN],
                 ["Scoring model", finding.model_version ?? "Pre-2.0"],
-                [
-                  "Last reviewed",
-                  finding.reviewed_at
-                    ? new Date(finding.reviewed_at).toLocaleString()
-                    : "Not reviewed",
-                ],
+                ["Added", finding.created_at ? new Date(finding.created_at).toLocaleDateString() : UNKNOWN],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-4">
                   <dt className="text-slate-500">{label}</dt>
-                  <dd className="max-w-[180px] truncate font-mono capitalize text-slate-300">
+                  <dd className="max-w-[200px] truncate font-mono text-slate-300" title={value}>
                     {value}
                   </dd>
                 </div>

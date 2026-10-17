@@ -130,6 +130,167 @@ select option {
   color: var(--color-slate-200);
 }
 
+/* ------------------------------------------------------------------ motion
+ * Short, purposeful motion: content settles into place, nothing bounces.
+ * Durations stay under 400ms so the interface never feels slow.
+ */
+@keyframes astra-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes astra-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes astra-scale-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes astra-slide-in-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes astra-slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+
+@keyframes astra-shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@keyframes astra-ping {
+  0% { transform: scale(1); opacity: 0.6; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes astra-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes astra-highlight {
+  0% { background-color: rgba(56, 189, 248, 0.14); }
+  100% { background-color: transparent; }
+}
+
+.animate-enter {
+  animation: astra-fade-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-fade {
+  animation: astra-fade-in 0.2s ease-out both;
+}
+
+.animate-pop {
+  animation: astra-scale-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-drawer {
+  animation: astra-slide-in-right 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-sidebar {
+  animation: astra-slide-in-left 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-highlight {
+  animation: astra-highlight 1.6s ease-out both;
+}
+
+/* Children enter one after another. */
+.stagger > * {
+  animation: astra-fade-up 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(7) { animation-delay: 240ms; }
+.stagger > *:nth-child(n + 8) { animation-delay: 280ms; }
+
+/* Loading placeholder with a soft sweep. */
+.skeleton {
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    90deg,
+    var(--color-slate-800) 0%,
+    color-mix(in srgb, var(--color-slate-700) 55%, transparent) 50%,
+    var(--color-slate-800) 100%
+  );
+  background-size: 200% 100%;
+  animation: astra-shimmer 1.4s linear infinite;
+  opacity: 0.6;
+}
+
+/* Live indicator: a dot with an expanding ring. */
+.live-dot {
+  position: relative;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: inherit;
+  animation: astra-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Lift on hover for clickable cards. */
+.lift {
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px -18px rgba(56, 189, 248, 0.35);
+}
+.lift:active {
+  transform: translateY(0);
+}
+
+/* Subtle grid behind hero sections. */
+.grid-backdrop {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-slate-800) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-slate-800) 45%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at top left, black 10%, transparent 70%);
+}
+
+.flow-line {
+  stroke-dasharray: 4 8;
+  animation: astra-flow 1.2s linear infinite;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  border: 1px solid var(--color-slate-700);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--color-slate-400);
+  background: var(--color-inset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after,
+  .skeleton,
+  .flow-line {
+    animation: none !important;
+  }
+  .lift:hover {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import PageContainer from "../components/PageContainer";
+import { API_ORIGIN } from "../lib/api";
 
 interface HealthResponse {
   status: string;
@@ -23,7 +24,7 @@ export default function EngineHealth() {
     reload: checkHealth,
   } = useAsyncData(
     async (signal) => {
-      const response = await fetch("http://localhost:8000/api/health", {
+      const response = await fetch(`${API_ORIGIN}/api/health`, {
         signal,
       });
 

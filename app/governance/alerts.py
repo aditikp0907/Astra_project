@@ -5,6 +5,8 @@ ASTRA records every automatic change in the prioritisation history. This
 module selects the ones that need attention and phrases them for the UI:
 
 - newly_exploited  a refresh found the CVE newly listed in CISA KEV
+- kev_confirmed    the first successful KEV check found the CVE listed
+                   (it was unknown before, so it is not called "new")
 - priority_raised  a refresh raised the ASTRA priority
 - decision_stale   an accepted/deferred decision no longer matches the evidence
 
@@ -38,6 +40,14 @@ def _alert_for(row) -> dict | None:
 
     if row["event_type"] == "intelligence_refresh":
         kev = metadata.get("changed_evidence", {}).get("kev_listed", {})
+        if kev.get("to") is True and kev.get("from") is None:
+            return {
+                "type": "kev_confirmed",
+                "severity": "critical",
+                "title": f"{label} is listed in CISA KEV",
+                "message": f"First successful KEV check. Priority {previous or 'unknown'} → {new or 'unknown'}.",
+                "target": "finding",
+            }
         if kev.get("to") is True:
             return {
                 "type": "newly_exploited",

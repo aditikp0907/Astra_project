@@ -39,6 +39,7 @@ _status: dict = {
     "last_finished": None,
     "last_result": None,
     "schedule_hours": SCHEDULE_HOURS,
+    "progress": None,
 }
 
 
@@ -76,6 +77,8 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
             findings = repository.list_all()
 
             for index, finding in enumerate(findings):
+                _status["progress"] = {"done": index, "total": len(findings)}
+
                 # Remediated and false-positive findings carry no risk.
                 if not finding.is_active:
                     result["skipped_closed"] += 1
@@ -120,6 +123,7 @@ async def refresh_all(delay_seconds: float | None = None) -> dict:
         finally:
             _status.update(
                 running=False,
+                progress=None,
                 last_finished=_now(),
                 last_result={k: v for k, v in result.items() if k != "changes"},
             )
@@ -171,8 +175,14 @@ async def _refresh_one(repository: FindingRepository, finding) -> dict | None:
         return None
 
     reasons = []
-    if changed_evidence.get("kev_listed", {}).get("to") is True:
-        reasons.append("newly listed in CISA KEV")
+    kev_change = changed_evidence.get("kev_listed", {})
+    if kev_change.get("to") is True:
+        # Unknown -> listed is the first successful check, not a new listing.
+        reasons.append(
+            "newly listed in CISA KEV"
+            if kev_change.get("from") is False
+            else "confirmed in CISA KEV (first successful check)"
+        )
     if "epss_score" in changed_evidence:
         reasons.append("EPSS changed")
     if "cvss_score" in changed_evidence:

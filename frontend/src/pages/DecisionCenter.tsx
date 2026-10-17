@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { useAsyncData } from "../hooks/useAsyncData";
 import {
   AlertTriangle,
@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import PageContainer from "../components/PageContainer";
 import DecisionIntegrity from "../components/DecisionIntegrity";
+import { API_ORIGIN } from "../lib/api";
 
-const API = "http://localhost:8000";
+const API = API_ORIGIN;
 
 interface Finding {
   finding_id: string;

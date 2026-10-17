@@ -47,6 +47,7 @@ from app.extraction.ai_extractor import (
 )
 from app.domain.models.enums import AnalystDecision, AstraPriority, FindingStatus
 from app.assets.inventory import InvalidAssetContext, list_assets, save_asset_context
+from app.demo.service import load_demo, remove_demo
 from app.persistence.database import get_connection
 from app.security import (
     ALLOWED_ORIGINS,
@@ -438,6 +439,30 @@ def update_finding_status(finding_id: str, request: StatusRequest):
     )
 
     return {"finding": serialize_finding(finding)}
+
+
+# ==========================================
+# DEMO ENVIRONMENT
+# ==========================================
+
+@app.post("/api/demo/load")
+async def demo_load():
+    """
+    Load the fictional demo organisation (real CVEs, fictional context) and
+    start a threat-intelligence refresh so live evidence fills in.
+    """
+    result = await load_demo()
+    if not refresh_status()["running"]:
+        task = asyncio.create_task(refresh_all())
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
+    return {**result, "refresh": "started"}
+
+
+@app.delete("/api/demo")
+def demo_remove():
+    """Remove the demo organisation and everything recorded about it."""
+    return remove_demo()
 
 
 # ==========================================

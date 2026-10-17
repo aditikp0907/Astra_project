@@ -1,10 +1,12 @@
-const API_BASE = "http://127.0.0.1:8000/api";
+import { API_ORIGIN } from "../lib/api";
+
+const API_BASE = `${API_ORIGIN}/api`;
 
 export interface Alert {
   id: number;
   finding_id: string;
   created_at: string;
-  type: "newly_exploited" | "priority_raised" | "decision_stale";
+  type: "newly_exploited" | "kev_confirmed" | "priority_raised" | "decision_stale";
   severity: "critical" | "warning";
   title: string;
   message: string;

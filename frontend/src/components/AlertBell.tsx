@@ -34,6 +34,7 @@ function timeAgo(value: string, now: number): string {
 
 const ICONS: Record<Alert["type"], typeof Flame> = {
   newly_exploited: Flame,
+  kev_confirmed: Flame,
   decision_stale: AlertTriangle,
   priority_raised: TrendingUp,
 };

@@ -1,9 +1,10 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useAsyncData } from "../hooks/useAsyncData";
 import type { Finding } from "../api/findings";
 import { FlaskConical, Gavel, History, Play, Save, SlidersHorizontal } from "lucide-react";
 import PageContainer from "../components/PageContainer";
 import { ui } from "../components/ui";
+import { API_ORIGIN } from "../lib/api";
 
 interface DecisionLabProps {
   findings: Finding[];
@@ -39,7 +40,7 @@ interface HistoryItem {
   created_at: string;
 }
 
-const API = "http://127.0.0.1:8000";
+const API = API_ORIGIN;
 
 export default function DecisionLab({
   findings,

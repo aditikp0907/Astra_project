@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Scale, ShieldCheck } from "lucide-react";
 import { useAsyncData } from "../hooks/useAsyncData";
+import { API_ORIGIN } from "../lib/api";
 
-const API = "http://localhost:8000";
+const API = API_ORIGIN;
 
 interface Evidence {
   priority?: string | null;

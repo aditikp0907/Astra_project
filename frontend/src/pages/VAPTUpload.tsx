@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { epssLabel } from "../lib/format";
 import {
@@ -9,8 +9,9 @@ import {
   Shield,
   Sparkles,
 } from "lucide-react";
+import { API_ORIGIN } from "../lib/api";
 
-const API_BASE_URL = "http://localhost:8000";
+const API_BASE_URL = API_ORIGIN;
 
 interface AIStatus {
   ai_extraction_available: boolean;
