@@ -19,7 +19,7 @@ function LevelBadge({ value }: { value: string | null | undefined }) {
         ? "border-amber-400/20 bg-amber-400/10 text-amber-300"
         : normalized === "low"
           ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
-          : "border-slate-800 bg-[#080e17] text-slate-400"
+          : "border-slate-800 bg-inset text-slate-400"
 
   return (
     <span className={`inline-flex rounded-md border px-2.5 py-1 text-xs font-semibold capitalize ${styles}`}>
@@ -102,7 +102,7 @@ export default function Assets({ findings }: AssetsProps) {
       title="Asset Intelligence"
       description="Understand the systems behind your findings and the environmental factors that influence ASTRA prioritisation."
       actions={
-        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-medium text-slate-400">
+        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-surface px-4 py-3 text-[11px] font-medium text-slate-400">
           <ShieldCheck size={13} className="text-emerald-400" />
           Context engine active
         </div>
@@ -118,7 +118,7 @@ export default function Assets({ findings }: AssetsProps) {
           ].map(([label, value, detail, icon]) => (
             <div
               key={String(label)}
-              className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
+              className="rounded-xl border border-slate-800 bg-surface p-5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
@@ -138,7 +138,7 @@ export default function Assets({ findings }: AssetsProps) {
           ))}
         </section>
 
-        <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0a1019] p-4 md:flex-row md:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-surface p-4 md:flex-row md:items-center">
           <div className="relative max-w-md flex-1">
             <Search
               size={15}
@@ -159,7 +159,7 @@ export default function Assets({ findings }: AssetsProps) {
           </p>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019] shadow-none shadow-none">
+        <section className="overflow-hidden rounded-xl border border-slate-800 bg-surface shadow-none shadow-none">
           <div className="border-b border-slate-800 px-5 py-4">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">
               Asset inventory
@@ -201,7 +201,7 @@ export default function Assets({ findings }: AssetsProps) {
                   >
                     <td className="px-5 py-5">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-[#080e17]">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-inset">
                           <Server size={16} className="text-sky-400" />
                         </div>
 

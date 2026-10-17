@@ -17,7 +17,7 @@ function ThreatBadge({
   active: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+    <div className="rounded-lg border border-slate-800 bg-inset p-4">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           {label}
@@ -116,7 +116,7 @@ export default function ThreatIntelligence({
           />
         </section>
 
-        <section className="mb-6 rounded-xl border border-cyan-400/10 bg-[#0a1019] p-5">
+        <section className="mb-6 rounded-xl border border-cyan-400/10 bg-surface p-5">
           <div className="mb-4 flex items-center gap-2">
             <ShieldAlert size={16} className="text-cyan-400" />
             <h2 className="text-sm font-semibold text-white">
@@ -125,7 +125,7 @@ export default function ThreatIntelligence({
           </div>
 
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+            <div className="rounded-lg border border-slate-800 bg-inset p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 EPSS
               </div>
@@ -135,7 +135,7 @@ export default function ThreatIntelligence({
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+            <div className="rounded-lg border border-slate-800 bg-inset p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 CISA KEV
               </div>
@@ -145,7 +145,7 @@ export default function ThreatIntelligence({
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+            <div className="rounded-lg border border-slate-800 bg-inset p-4">
               <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
                 MITRE ATT&amp;CK
               </div>
@@ -157,7 +157,7 @@ export default function ThreatIntelligence({
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019]">
+        <section className="overflow-hidden rounded-xl border border-slate-800 bg-surface">
           <div className="border-b border-slate-800 px-5 py-4">
             <h2 className="text-sm font-semibold text-white">
               Findings with Threat Evidence

@@ -137,7 +137,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
           ].map(([label, value, detail, color]) => (
             <div
               key={String(label)}
-              className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
+              className="rounded-xl border border-slate-800 bg-surface p-5"
             >
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                 {label}
@@ -158,7 +158,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
           </div>
         )}
 
-        <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+        <section className="rounded-xl border border-slate-800 bg-surface">
           <div className="border-b border-slate-800 px-6 py-5">
             <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
               <BarChart3 size={13} />
@@ -184,7 +184,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="relative aspect-[16/8] overflow-hidden rounded-lg border border-slate-800 bg-[#080e17]">
+                <div className="relative aspect-[16/8] overflow-hidden rounded-lg border border-slate-800 bg-inset">
                   <div className="absolute inset-x-0 top-0 h-1/2 bg-red-400/[0.03]" />
                   <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.07)_1px,transparent_1px)] bg-[size:10%_10%]" />
                   <div className="absolute bottom-0 left-1/2 top-0 border-l border-dashed border-slate-700" />
@@ -212,7 +212,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
                             setSelectedId(point.finding.finding_id ?? null);
                             handleInvestigate(point.finding);
                           }}
-                          className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#080e17] transition hover:scale-150 ${getPointColor(
+                          className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-inset transition hover:scale-150 ${getPointColor(
                             point.finding
                           )} ${isSelected ? "ring-4 ring-cyan-400/40" : ""}`}
                           style={{

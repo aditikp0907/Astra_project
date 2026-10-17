@@ -184,7 +184,7 @@ export default function RiskOperations({
 
   if (loading && !data) {
     return (
-      <section className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+      <section className="rounded-xl border border-slate-800 bg-surface p-5">
         <p className="text-sm text-slate-400">
           Loading risk operations...
         </p>
@@ -194,7 +194,7 @@ export default function RiskOperations({
 
   return (
     <section className="space-y-4">
-      <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+      <div className="rounded-xl border border-slate-800 bg-surface p-5">
         <h3 className="text-sm font-semibold text-white">
           Attack Path
         </h3>
@@ -256,7 +256,7 @@ export default function RiskOperations({
             attackPaths.map((path) => (
               <div
                 key={path.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#080e17] p-3"
+                className="flex items-center justify-between rounded-lg border border-slate-800 bg-inset p-3"
               >
                 <div>
                   <p className="text-sm text-white">
@@ -287,7 +287,7 @@ export default function RiskOperations({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+      <div className="rounded-xl border border-slate-800 bg-surface p-5">
         <h3 className="text-sm font-semibold text-white">
           Remediation Center
         </h3>
@@ -335,7 +335,7 @@ export default function RiskOperations({
             remediations.map((action) => (
               <div
                 key={action.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800 bg-[#080e17] p-3"
+                className="flex items-center justify-between rounded-lg border border-slate-800 bg-inset p-3"
               >
                 <div>
                   <p className="text-sm text-white">
@@ -365,7 +365,7 @@ export default function RiskOperations({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+      <div className="rounded-xl border border-slate-800 bg-surface p-5">
         <h3 className="text-sm font-semibold text-white">
           SLA / Due Date
         </h3>
@@ -378,7 +378,7 @@ export default function RiskOperations({
             onChange={(event) =>
               setSlaDays(Number(event.target.value))
             }
-            className="w-24 rounded-lg border border-slate-800 bg-[#070c13] px-3 py-2.5 text-xs text-slate-300 outline-none transition focus:border-cyan-400/30"
+            className="w-24 rounded-lg border border-slate-800 bg-field px-3 py-2.5 text-xs text-slate-300 outline-none transition focus:border-cyan-400/30"
           />
 
           <span className="text-xs text-slate-500">
@@ -395,7 +395,7 @@ export default function RiskOperations({
         </div>
 
         {sla && (
-          <div className="mt-4 rounded-lg border border-slate-800 bg-[#080e17] p-3">
+          <div className="mt-4 rounded-lg border border-slate-800 bg-inset p-3">
             <p className="text-sm text-white">
               Due: {new Date(sla.due_date).toLocaleDateString()}
             </p>

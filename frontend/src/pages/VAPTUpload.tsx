@@ -177,7 +177,7 @@ export default function FindingIntake({
         )}
 
         <form onSubmit={uploadReport}>
-          <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+          <section className="rounded-xl border border-slate-800 bg-surface">
 
             <div className="border-b border-slate-800 px-6 py-5">
               <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
@@ -210,7 +210,7 @@ export default function FindingIntake({
 
             <div className="p-6">
 
-              <label className="group flex min-h-[250px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-[#080e17] px-6 py-10 text-center transition hover:border-cyan-400/30 hover:bg-cyan-400/[0.02]">
+              <label className="group flex min-h-[250px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-inset px-6 py-10 text-center transition hover:border-cyan-400/30 hover:bg-cyan-400/[0.02]">
 
                 <input
                   type="file"
@@ -265,7 +265,7 @@ export default function FindingIntake({
         </form>
 
         {result && (
-          <section className="mt-6 rounded-xl border border-slate-800 bg-[#0a1019]">
+          <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
 
             <div className="flex flex-col gap-3 border-b border-slate-800 px-6 py-5 md:flex-row md:items-center md:justify-between">
               <div>
@@ -339,7 +339,7 @@ export default function FindingIntake({
 
             {result.findings.length === 0 ? (
               <div className="p-8">
-                <div className="rounded-lg border border-slate-800 bg-[#080e17] p-5">
+                <div className="rounded-lg border border-slate-800 bg-inset p-5">
                   <div className="text-sm font-medium text-slate-300">
                     No identifiable vulnerability finding
                   </div>
@@ -370,7 +370,7 @@ export default function FindingIntake({
                         className={`flex w-full items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition ${
                           index === selectedIndex
                             ? "border-cyan-400/30 bg-cyan-400/[0.05]"
-                            : "border-slate-800 bg-[#080e17] hover:border-slate-700"
+                            : "border-slate-800 bg-inset hover:border-slate-700"
                         }`}
                       >
                         <span className="text-xs font-medium text-slate-200">
@@ -427,7 +427,7 @@ export default function FindingIntake({
 
                     <div className="mt-6 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
 
-                      <div className="rounded-lg border border-slate-800 bg-[#080e17] p-5">
+                      <div className="rounded-lg border border-slate-800 bg-inset p-5">
                         <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                           Vulnerability intelligence
                         </div>
@@ -517,7 +517,7 @@ export default function FindingIntake({
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-slate-800 bg-[#080e17] p-5">
+                      <div className="rounded-lg border border-slate-800 bg-inset p-5">
                         <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                           ASTRA reasoning
                         </div>
@@ -528,7 +528,7 @@ export default function FindingIntake({
                               (reason, index) => (
                                 <div
                                   key={`${reason}-${index}`}
-                                  className="flex gap-3 rounded-lg border border-slate-800 bg-[#0a1019] p-3"
+                                  className="flex gap-3 rounded-lg border border-slate-800 bg-surface p-3"
                                 >
                                   <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-300">
                                     {String(index + 1).padStart(2, "0")}
@@ -597,7 +597,7 @@ export default function FindingIntake({
                           setResult(null);
                           setError(null);
                         }}
-                        className="flex-1 rounded-lg border border-slate-800 bg-[#080e17] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                        className="flex-1 rounded-lg border border-slate-800 bg-inset px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400 hover:border-slate-700 hover:text-slate-200"
                       >
                         Upload Another Report
                       </button>
@@ -623,7 +623,7 @@ function ResultMetric({
 }) {
   return (
     <div
-      className={`rounded-lg border border-slate-800 bg-[#080e17] p-4 ${className}`}
+      className={`rounded-lg border border-slate-800 bg-inset p-4 ${className}`}
     >
       <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
         {label}

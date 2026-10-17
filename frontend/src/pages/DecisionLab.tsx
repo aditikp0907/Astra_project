@@ -236,7 +236,7 @@ export default function DecisionLab({
             setWhatIf(null);
             setError("");
           }}
-          className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-[#070c13] px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
+          className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-field px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
         >
           {findings.map((item) => (
             <option key={item.finding_id} value={item.finding_id}>
@@ -538,7 +538,7 @@ function ResultBox({
       className={`rounded-lg border p-4 ${
         highlight
           ? "border-cyan-400/20 bg-cyan-400/[0.04]"
-          : "border-slate-800 bg-[#080e17]"
+          : "border-slate-800 bg-inset"
       }`}
     >
       <div className={ui.label}>{label}</div>

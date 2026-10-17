@@ -33,6 +33,7 @@ import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 import PageContainer from "./components/PageContainer";
+import ThemeToggle from "./components/ThemeToggle";
 import { exposureLabel, kevLabel } from "./lib/format";
 
 type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
@@ -102,7 +103,7 @@ function StatCard({
   };
 
   return (
-    <div className={`rounded-xl border bg-[#0a1019] p-5 ${accents[accent]}`}>
+    <div className={`rounded-xl border bg-surface p-5 ${accents[accent]}`}>
       <div className="flex items-center justify-between">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}
@@ -167,7 +168,7 @@ function Dashboard({
   if (loading) {
     return (
       <div className="p-6 lg:p-8">
-        <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-12 text-center">
+        <div className="rounded-xl border border-slate-800 bg-surface p-12 text-center">
           <Activity className="mx-auto mb-3 animate-pulse text-cyan-400" size={24} />
           <p className="text-sm text-slate-400">
             Initialising ASTRA intelligence layer...
@@ -196,7 +197,7 @@ function Dashboard({
       description="Context-aware vulnerability prioritisation using technical, threat and environmental security signals."
       actions={
         <>
-            <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
+            <div className="rounded-lg border border-slate-800 bg-surface px-4 py-3">
               <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                 Reasoning engine
               </div>
@@ -250,7 +251,7 @@ function Dashboard({
           />
         </section>
 
-        <section className="mt-6 overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019]">
+        <section className="mt-6 overflow-hidden rounded-xl border border-slate-800 bg-surface">
           <div className="flex flex-col justify-between gap-2 border-b border-slate-800 px-6 py-5 md:flex-row md:items-center">
             <div>
               <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
@@ -301,7 +302,7 @@ function Dashboard({
                 </div>
 
                 <div className="mt-7 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-3">
                     <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       CVSS
                     </div>
@@ -310,7 +311,7 @@ function Dashboard({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-3">
                     <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       EPSS
                     </div>
@@ -321,7 +322,7 @@ function Dashboard({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-3">
                     <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       KEV
                     </div>
@@ -336,7 +337,7 @@ function Dashboard({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-3">
                     <div className="text-[10px] uppercase tracking-[0.15em] text-slate-600">
                       Exposure
                     </div>
@@ -365,7 +366,7 @@ function Dashboard({
                     highest.reasons.slice(0, 5).map((reason, index) => (
                       <div
                         key={`${reason}-${index}`}
-                        className="flex gap-3 rounded-lg border border-slate-800 bg-[#080e17] p-3"
+                        className="flex gap-3 rounded-lg border border-slate-800 bg-inset p-3"
                       >
                         <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-400">
                           {String(index + 1).padStart(2, "0")}
@@ -392,7 +393,7 @@ function Dashboard({
         </section>
 
         <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
-          <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+          <section className="rounded-xl border border-slate-800 bg-surface">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
               <div>
                 <h2 className="text-sm font-medium text-white">
@@ -416,7 +417,7 @@ function Dashboard({
                     onClick={() => onInvestigate(finding)}
                     className="group flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-white/[0.02]"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-[#080e17]">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-inset">
                       <Shield
                         size={15}
                         className={
@@ -466,7 +467,7 @@ function Dashboard({
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+          <section className="rounded-xl border border-slate-800 bg-surface">
             <div className="border-b border-slate-800 px-5 py-4">
               <h2 className="text-sm font-medium text-white">
                 Priority distribution
@@ -559,9 +560,9 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#060a10] text-slate-200">
+    <div className="min-h-screen bg-canvas text-slate-200">
       <div className="flex min-h-screen">
-        <aside className="hidden w-[260px] shrink-0 border-r border-slate-800/80 bg-[#080d14] lg:flex lg:flex-col">
+        <aside className="hidden w-[260px] shrink-0 border-r border-slate-800/80 bg-sidebar lg:flex lg:flex-col">
           <div className="border-b border-slate-800/80 px-5 py-5">
             <div className="flex items-center gap-3">
               <div className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-400/[0.06]">
@@ -579,7 +580,7 @@ function App() {
               </div>
             </div>
 
-            <div className="mt-4 rounded-lg border border-slate-800 bg-[#060b12] px-3 py-2.5">
+            <div className="mt-4 rounded-lg border border-slate-800 bg-canvas px-3 py-2.5">
               <div className="text-[10px] leading-4 uppercase tracking-[0.15em] text-slate-500">
                 Adaptive Security Threat Reasoning and Assessment
               </div>
@@ -673,7 +674,7 @@ function App() {
           </div>
 
           <div className="border-t border-slate-800/80 p-4">
-            <div className="rounded-lg border border-slate-800 bg-[#060b12] p-3">
+            <div className="rounded-lg border border-slate-800 bg-canvas p-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
@@ -696,7 +697,7 @@ function App() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/70 bg-[#070c13]/95 px-5 backdrop-blur-xl lg:px-7">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/70 bg-field/95 px-5 backdrop-blur-xl lg:px-7">
             <div className="flex items-center gap-3 text-[10.5px] uppercase tracking-[0.18em]">
               <span className="text-slate-600">ASTRA</span>
               <ChevronRight size={11} className="text-slate-500" />
@@ -723,6 +724,8 @@ function App() {
                 <Shield size={13} />
                 ASTRA v0.2.0
               </div>
+
+              <ThemeToggle />
             </div>
           </header>
 
@@ -768,7 +771,7 @@ function App() {
                         ) ?? null,
                       )
                     }
-                    className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-[#070c13] px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
+                    className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-field px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
                   >
                     {findings.map((finding) => (
                       <option key={finding.finding_id} value={finding.finding_id}>
@@ -786,7 +789,7 @@ function App() {
                   priority={selectedFinding.priority}
                 />
               ) : (
-                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6 text-sm text-slate-500">
+                <div className="rounded-xl border border-slate-800 bg-surface p-6 text-sm text-slate-500">
                   Add a finding first to manage attack paths, remediation and SLA.
                 </div>
               )}

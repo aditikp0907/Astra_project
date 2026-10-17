@@ -159,7 +159,7 @@ export default function Reports({ findings }: ReportsProps) {
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5 print:hidden">
 
-          <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
+          <div className="rounded-xl border border-slate-800 bg-surface p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
               Findings
             </div>
@@ -168,7 +168,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-red-400/10 bg-[#0a1019] p-4">
+          <div className="rounded-xl border border-red-400/10 bg-surface p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-red-400/70">
               High
             </div>
@@ -177,7 +177,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-400/10 bg-[#0a1019] p-4">
+          <div className="rounded-xl border border-amber-400/10 bg-surface p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-amber-400/70">
               Medium
             </div>
@@ -186,7 +186,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-400/10 bg-[#0a1019] p-4">
+          <div className="rounded-xl border border-emerald-400/10 bg-surface p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-emerald-400/70">
               Low
             </div>
@@ -195,7 +195,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
+          <div className="rounded-xl border border-slate-800 bg-surface p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
               Reviewed
             </div>
@@ -208,7 +208,7 @@ export default function Reports({ findings }: ReportsProps) {
 
         <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
 
-          <section className="rounded-xl border border-slate-800 bg-[#0a1019] print:hidden">
+          <section className="rounded-xl border border-slate-800 bg-surface print:hidden">
 
             <div className="border-b border-slate-800 px-5 py-4">
               <h2 className="text-sm font-semibold text-white">
@@ -270,7 +270,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+          <section className="rounded-xl border border-slate-800 bg-surface">
 
             {!selectedFinding ? (
               <div className="p-12 text-center">
@@ -334,7 +334,7 @@ export default function Reports({ findings }: ReportsProps) {
 
                 <div className="mb-8 grid gap-3 sm:grid-cols-3">
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-4">
                     <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       ASTRA Score
                     </div>
@@ -347,7 +347,7 @@ export default function Reports({ findings }: ReportsProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-4">
                     <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       Confidence
                     </div>
@@ -357,7 +357,7 @@ export default function Reports({ findings }: ReportsProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-inset p-4">
                     <div className="text-[10.5px] uppercase tracking-[0.16em] text-slate-600">
                       CVSS
                     </div>

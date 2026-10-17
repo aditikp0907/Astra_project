@@ -27,7 +27,7 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
           : "Upload a VAPT report. ASTRA extracts findings, enriches available intelligence and calculates contextual priority."
       }
       actions={
-        <div className="flex rounded-lg border border-slate-800 bg-[#0a1019] p-1">
+        <div className="flex rounded-lg border border-slate-800 bg-surface p-1">
           {MODES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

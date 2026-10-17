@@ -5,12 +5,71 @@
     "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas,
     monospace;
+
+  /* Surface tokens (dark theme defaults; see ASTRA_UI_DESIGN_SYSTEM.md). */
+  --color-canvas: #060a10;
+  --color-sidebar: #080d14;
+  --color-surface: #0a1019;
+  --color-inset: #080e17;
+  --color-field: #070c13;
+}
+
+/*
+ * Light theme. Pages are written once against the dark palette; light mode
+ * remaps the same tokens: surfaces turn light, the slate scale is inverted
+ * (text-slate-200 becomes dark text, border-slate-800 a light border), and
+ * accent shades darken so they keep readable contrast on white.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-canvas: #f4f6f9;
+  --color-sidebar: #ffffff;
+  --color-surface: #ffffff;
+  --color-inset: #f8fafc;
+  --color-field: #ffffff;
+
+  --color-white: #0f172a;
+
+  --color-slate-50: #0f172a;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #5b6b80;
+  --color-slate-600: #6b7a8f;
+  --color-slate-700: #cbd5e1;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f1f5f9;
+  --color-slate-950: #f8fafc;
+
+  --color-cyan-200: #155e75;
+  --color-cyan-300: #0e7490;
+  --color-cyan-400: #0891b2;
+  --color-cyan-500: #0891b2;
+  --color-sky-400: #0284c7;
+  --color-sky-500: #0284c7;
+  --color-blue-400: #2563eb;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #7c3aed;
+  --color-indigo-400: #4f46e5;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-red-500: #dc2626;
+  --color-rose-300: #be123c;
 }
 
 :root {
   font-family: var(--font-sans);
   color-scheme: dark;
-  background: #060a10;
+  background: var(--color-canvas);
   /* Inter: disambiguated forms of l and I for identifiers. */
   font-feature-settings: "cv05" 1, "cv08" 1;
   -webkit-font-smoothing: antialiased;
@@ -28,7 +87,8 @@ body,
 
 body {
   min-width: 320px;
-  background: #060a10;
+  background: var(--color-canvas);
+  transition: background-color 0.2s ease;
 }
 
 /* Aligned figures for identifiers and metrics in the mono face. Not set on
@@ -39,13 +99,13 @@ body {
 
 ::selection {
   background: rgba(56, 189, 248, 0.25);
-  color: #f8fafc;
+  color: inherit;
 }
 
 /* Quiet scrollbars that match the dark surfaces. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #1e2936 transparent;
+  scrollbar-color: var(--color-slate-800) transparent;
 }
 
 *::-webkit-scrollbar {
@@ -54,8 +114,8 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: #1e2936;
-  border: 3px solid #060a10;
+  background: var(--color-slate-800);
+  border: 3px solid var(--color-canvas);
   border-radius: 999px;
 }
 
@@ -66,8 +126,8 @@ body {
 }
 
 select option {
-  background: #0a1019;
-  color: #e5e7eb;
+  background: var(--color-surface);
+  color: var(--color-slate-200);
 }
 
 @media (prefers-reduced-motion: reduce) {

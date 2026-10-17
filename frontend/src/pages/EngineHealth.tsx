@@ -53,7 +53,7 @@ export default function EngineHealth() {
           <button
             onClick={() => void checkHealth()}
             disabled={loading}
-            className="flex items-center justify-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center justify-center gap-2 rounded-lg border border-slate-800 bg-surface px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             Refresh health
@@ -98,7 +98,7 @@ export default function EngineHealth() {
               />
             </section>
 
-            <section className="mt-6 rounded-xl border border-slate-800 bg-[#0a1019]">
+            <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
               <div className="border-b border-slate-800 px-6 py-5">
                 <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
                   Runtime architecture
@@ -137,7 +137,7 @@ export default function EngineHealth() {
             </section>
 
             <section className="mt-6 grid gap-6 xl:grid-cols-[1fr_0.7fr]">
-              <div className="rounded-xl border border-slate-800 bg-[#0a1019]">
+              <div className="rounded-xl border border-slate-800 bg-surface">
                 <div className="border-b border-slate-800 px-6 py-5">
                   <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-600">
                     Health response
@@ -152,7 +152,7 @@ export default function EngineHealth() {
                 </pre>
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6">
+              <div className="rounded-xl border border-slate-800 bg-surface p-6">
                 <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-slate-600">
                   Last verification
                 </div>
@@ -172,7 +172,7 @@ export default function EngineHealth() {
                   </div>
                 </div>
 
-                <div className="mt-6 rounded-lg border border-slate-800 bg-[#080e17] p-4">
+                <div className="mt-6 rounded-lg border border-slate-800 bg-inset p-4">
                   <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
                     Endpoint
                   </div>
@@ -200,7 +200,7 @@ function HealthCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+    <div className="rounded-xl border border-slate-800 bg-surface p-5">
       <div className="flex items-center justify-between">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}
@@ -237,7 +237,7 @@ function ArchitectureRow({
   status: string;
 }) {
   return (
-    <div className="bg-[#0a1019] p-5">
+    <div className="bg-surface p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-slate-200">{title}</div>

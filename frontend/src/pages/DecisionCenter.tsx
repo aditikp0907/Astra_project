@@ -160,7 +160,7 @@ export default function DecisionCenter() {
                 loadQueue();
               }}
               disabled={loading}
-              className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 hover:border-cyan-400/20 hover:text-cyan-300 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg border border-slate-800 bg-surface px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 hover:border-cyan-400/20 hover:text-cyan-300 disabled:opacity-50"
             >
               <RefreshCw
                 size={13}
@@ -240,7 +240,7 @@ export default function DecisionCenter() {
           />
         </section>
 
-        <section className="mt-6 rounded-xl border border-slate-800 bg-[#0a1019]">
+        <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
 
           <div className="flex items-center justify-between border-b border-slate-800 px-6 py-5">
             <div>
@@ -311,7 +311,7 @@ function Metric({
         : "text-cyan-400";
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-5">
+    <div className="rounded-xl border border-slate-800 bg-surface p-5">
       <div className="flex items-center justify-between">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
           {label}

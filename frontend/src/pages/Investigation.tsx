@@ -61,7 +61,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
     : loadError
 
   return (
-    <section className="rounded-xl border border-cyan-400/10 bg-[#0a1019]">
+    <section className="rounded-xl border border-cyan-400/10 bg-surface">
       <div className="border-b border-slate-800 px-5 py-4">
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -113,7 +113,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+              <div className="rounded-lg border border-slate-800 bg-inset p-3">
                 <div className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                   Mapping
                 </div>
@@ -122,7 +122,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+              <div className="rounded-lg border border-slate-800 bg-inset p-3">
                 <div className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                   Confidence
                 </div>
@@ -131,7 +131,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+              <div className="rounded-lg border border-slate-800 bg-inset p-3">
                 <div className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                   Tactics
                 </div>
@@ -142,7 +142,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+              <div className="rounded-lg border border-slate-800 bg-inset p-3">
                 <div className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                   Version
                 </div>
@@ -162,7 +162,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
                   {mitre.platforms.map((platform) => (
                     <span
                       key={platform}
-                      className="rounded border border-slate-800 bg-[#080e17] px-2 py-1 text-[10px] text-slate-400"
+                      className="rounded border border-slate-800 bg-inset px-2 py-1 text-[10px] text-slate-400"
                     >
                       {platform}
                     </span>
@@ -172,7 +172,7 @@ function MitreEvidencePanel({ finding }: { finding: Finding }) {
             )}
 
             {mitre.rationale && (
-              <div className="rounded-lg border border-slate-800 bg-[#080e17] p-3">
+              <div className="rounded-lg border border-slate-800 bg-inset p-3">
                 <div className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
                   Analyst rationale
                 </div>

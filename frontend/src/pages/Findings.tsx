@@ -45,7 +45,7 @@ function SignalBadge({
       className={`inline-flex min-w-[46px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] ${
         active
           ? "border-cyan-400/15 bg-cyan-400/[0.05] text-cyan-300"
-          : "border-slate-800 bg-[#080e17] text-slate-500"
+          : "border-slate-800 bg-inset text-slate-500"
       }`}
     >
       <span
@@ -182,7 +182,7 @@ export default function Findings({
       description="Review vulnerability findings, contextual risk signals and ASTRA prioritisation decisions."
       actions={
           <>
-            <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
+            <div className="rounded-lg border border-slate-800 bg-surface px-4 py-3">
               <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
                 Findings
               </div>
@@ -221,7 +221,7 @@ export default function Findings({
         )}
 
         {hasFindings && hasUnknownData && (
-          <section className="mb-5 rounded-xl border border-slate-800 bg-[#080e17] p-3">
+          <section className="mb-5 rounded-xl border border-slate-800 bg-inset p-3">
             <div className="flex items-center gap-2">
               <AlertTriangle size={13} className="text-amber-300/60" />
               <span className="text-[10.5px] uppercase tracking-[0.14em] text-slate-500">
@@ -252,7 +252,7 @@ export default function Findings({
                 className={`rounded-lg border p-4 text-left transition ${
                   active
                     ? "border-cyan-400/20 bg-cyan-400/[0.045]"
-                    : "border-slate-800 bg-[#0a1019] hover:border-slate-700"
+                    : "border-slate-800 bg-surface hover:border-slate-700"
                 }`}
               >
                 <div className="text-[10px] uppercase tracking-[0.18em] text-slate-600">
@@ -266,7 +266,7 @@ export default function Findings({
           })}
         </section>
 
-        <section className="mt-5 overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019]">
+        <section className="mt-5 overflow-hidden rounded-xl border border-slate-800 bg-surface">
           <div className="flex flex-col gap-3 border-b border-slate-800 p-4 lg:flex-row lg:items-center">
             <div className="relative flex-1">
               <Search
@@ -278,7 +278,7 @@ export default function Findings({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search CVE, CWE, asset, IP or finding..."
-                className="h-10 w-full rounded-lg border border-slate-800 bg-[#070c13] pl-9 pr-9 text-xs text-slate-300 outline-none transition placeholder:text-slate-600 focus:border-cyan-400/20"
+                className="h-10 w-full rounded-lg border border-slate-800 bg-field pl-9 pr-9 text-xs text-slate-300 outline-none transition placeholder:text-slate-600 focus:border-cyan-400/20"
               />
 
               {query && (
@@ -296,7 +296,7 @@ export default function Findings({
               className={`flex h-10 items-center justify-center gap-2 rounded-lg border px-4 text-xs transition ${
                 showFilters
                   ? "border-cyan-400/20 bg-cyan-400/[0.05] text-cyan-300"
-                  : "border-slate-800 bg-[#070c13] text-slate-500 hover:text-slate-300"
+                  : "border-slate-800 bg-field text-slate-500 hover:text-slate-300"
               }`}
             >
               <SlidersHorizontal size={14} />
@@ -305,7 +305,7 @@ export default function Findings({
           </div>
 
           {showFilters && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-[#080e17] px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-inset px-4 py-3">
               <Filter size={13} className="mr-1 text-slate-500" />
 
               {(["ALL", "HIGH", "MEDIUM", "LOW"] as const).map((item) => (
@@ -327,7 +327,7 @@ export default function Findings({
           <div className="hidden overflow-x-auto lg:block">
             <table className="w-full min-w-[1000px] border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 bg-[#080e17]">
+                <tr className="border-b border-slate-800 bg-inset">
                   {[
                     "Finding",
                     "Asset",
@@ -490,7 +490,7 @@ export default function Findings({
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-2">
-                  <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
+                  <div className="rounded-md border border-slate-800 bg-inset p-2">
                     <div className="text-[10px] uppercase text-slate-500">
                       CVSS
                     </div>
@@ -499,7 +499,7 @@ export default function Findings({
                     </div>
                   </div>
 
-                  <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
+                  <div className="rounded-md border border-slate-800 bg-inset p-2">
                     <div className="text-[10px] uppercase text-slate-500">
                       ASTRA
                     </div>
@@ -508,7 +508,7 @@ export default function Findings({
                     </div>
                   </div>
 
-                  <div className="rounded-md border border-slate-800 bg-[#080e17] p-2">
+                  <div className="rounded-md border border-slate-800 bg-inset p-2">
                     <div className="text-[10px] uppercase text-slate-500">
                       Confidence
                     </div>
