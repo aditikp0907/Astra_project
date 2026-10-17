@@ -10,6 +10,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.errors.models import AstraError
@@ -25,8 +26,14 @@ from app.persistence.history import ensure_history_schema, record_history_event
 from app.intelligence.refresh import refresh_all, refresh_status, run_schedule
 from app.governance.decision_integrity import (
     decision_status,
-    evidence_snapshot,
+    record_risk_decision,
     review_decisions,
+)
+from app.governance.risk_register_audit import (
+    MAX_IMPORT,
+    RegisterError,
+    audit_register,
+    import_entries,
 )
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
@@ -992,6 +999,76 @@ def ai_status():
 
 
 # ==========================================
+# RISK REGISTER AUDIT
+# ==========================================
+
+MAX_REGISTER_BYTES = 2 * 1024 * 1024
+SAMPLE_REGISTER = (
+    Path(__file__).resolve().parents[1] / "data" / "samples" / "sample_risk_register.csv"
+)
+
+
+class RegisterEntry(ApiModel):
+    cve_id: str = Field(max_length=20)
+    asset: str | None = Field(default=None, max_length=200)
+    title: str | None = Field(default=None, max_length=300)
+    decision: str | None = Field(default=None, max_length=20)
+    decision_date: str | None = Field(default=None, max_length=10)
+    expiry_date: str | None = Field(default=None, max_length=10)
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class RegisterImportRequest(ApiModel):
+    entries: list[RegisterEntry] = Field(min_length=1, max_length=MAX_IMPORT)
+
+
+@app.post("/api/audit/risk-register")
+async def audit_risk_register(file: UploadFile = File(...)):
+    """
+    Check a risk register (CSV of accepted/deferred CVEs) against CISA KEV
+    and FIRST EPSS. Nothing is stored; use the import endpoint to track
+    entries in ASTRA.
+    """
+    name = (file.filename or "").lower()
+    if not name.endswith((".csv", ".txt")):
+        raise HTTPException(
+            status_code=400,
+            detail="Upload the risk register as a .csv file.",
+        )
+
+    content = bytearray()
+    while chunk := await file.read(256 * 1024):
+        content.extend(chunk)
+        if len(content) > MAX_REGISTER_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="The risk register exceeds the 2 MB limit.",
+            )
+
+    try:
+        return await audit_register(bytes(content))
+    except RegisterError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/api/audit/sample-register")
+def sample_risk_register():
+    """A sample register: fictional organisation, real CVEs."""
+    return PlainTextResponse(
+        SAMPLE_REGISTER.read_text(encoding="utf-8"),
+        media_type="text/csv",
+    )
+
+
+@app.post("/api/audit/risk-register/import")
+async def import_risk_register(request: RegisterImportRequest):
+    """Track audited entries as findings; stale decisions are flagged."""
+    return await import_entries(
+        [entry.model_dump() for entry in request.entries]
+    )
+
+
+# ==========================================
 # HEALTH
 # ==========================================
 
@@ -1216,78 +1293,16 @@ def save_decision_lab_acceptance(
             detail=f"Finding '{finding_id}' was not found.",
         )
 
-    from app.persistence.database import get_connection
-
-    now = datetime.now(timezone.utc).isoformat()
-
-    with get_connection() as connection:
-        connection.execute(
-            """
-            INSERT INTO risk_acceptances (
-                finding_id,
-                decision,
-                reason,
-                expiry_date,
-                created_at,
-                updated_at
-            )
-            VALUES (
-                :finding_id,
-                :decision,
-                :reason,
-                :expiry_date,
-                :created_at,
-                :updated_at
-            )
-            """,
-            {
-                "finding_id": finding_id,
-                "decision": decision,
-                "reason": reason,
-                "expiry_date": request.expiry_date,
-                "created_at": now,
-                "updated_at": now,
-            },
-        )
-
-        row = connection.execute(
-            """
-            SELECT *
-            FROM risk_acceptances
-            WHERE finding_id = ?
-            ORDER BY id DESC
-            LIMIT 1
-            """,
-            (finding_id,),
-        ).fetchone()
-
-    _decision_lab_history(
-        finding_id=finding_id,
-        event_type="risk_decision",
-        previous_score=finding.assessment.astra_score,
-        new_score=finding.assessment.astra_score,
-        previous_priority=(
-            finding.assessment.priority.value
-            if finding.assessment.priority
-            else None
-        ),
-        new_priority=(
-            finding.assessment.priority.value
-            if finding.assessment.priority
-            else None
-        ),
+    acceptance = record_risk_decision(
+        finding,
         decision=decision,
         reason=reason,
-        metadata={
-            "expiry_date": request.expiry_date,
-            # The evidence this decision was made on; see decision_integrity.
-            "evidence": evidence_snapshot(finding),
-        },
+        expiry_date=request.expiry_date,
     )
 
     return {
         "status": "saved",
-        "acceptance": dict(row),
+        "acceptance": acceptance,
     }
 
 

@@ -1,0 +1,15 @@
+CVE,Asset,Title,Decision,Decision Date,Expiry Date,Owner,Justification
+CVE-2023-4966,citrix-gw-01,Citrix NetScaler session token leak,Risk accepted,2023-09-01,2024-09-01,Network team,Gateway scheduled for replacement
+CVE-2023-34362,mft-prod,MOVEit Transfer SQL injection,Risk accepted,2023-05-10,2024-05-10,App owner,Vendor patch pending regression test
+CVE-2024-3400,fw-edge-02,PAN-OS GlobalProtect command injection,Deferred,2024-02-10,2024-12-31,Network team,Change freeze until Q3
+CVE-2023-20198,core-sw-01,Cisco IOS XE web UI privilege escalation,Risk accepted,2023-08-20,2024-08-20,Network team,Web UI only reachable internally
+CVE-2021-44228,legacy-erp,Apache Log4j remote code execution,Exception approved,2022-03-15,2023-03-15,ERP owner,Legacy system; vendor out of support
+CVE-2022-22965,billing-api,Spring Framework RCE (Spring4Shell),Deferred,2022-03-25,2022-12-31,Payments team,Requires framework upgrade
+CVE-2023-44487,www-lb-01,HTTP/2 Rapid Reset,Risk accepted,2023-09-15,2024-09-15,Platform team,DoS only; CDN in front
+CVE-2023-4863,kiosk-fleet,libwebp heap buffer overflow,Deferred,2023-09-05,2024-03-05,Desktop team,Kiosks re-imaged quarterly
+CVE-2024-6387,bastion-01,OpenSSH regreSSHion race condition,Risk accepted,2024-07-15,2025-07-15,Infra team,Bastion reachable only via VPN
+CVE-2023-38545,build-agent-03,curl SOCKS5 heap overflow,Deferred,2023-10-20,2024-10-20,DevOps,No SOCKS proxy in use
+CVE-2022-3602,intranet-portal,OpenSSL X.509 email address overflow,Risk accepted,2022-11-10,2023-11-10,Web team,Client certificates not used
+CVE-2023-46604,mq-broker,Apache ActiveMQ remote code execution,Risk accepted,2023-10-20,2024-10-20,Integration team,Broker on internal network
+CVE-2019-0708,old-rdp-host,Windows RDP BlueKeep,Remediated,2019-06-01,,Windows team,Patched
+CVE-2023-22515,wiki,Confluence broken access control,Deferred,03/10/2023,,Collaboration team,Waiting for maintenance window

@@ -98,3 +98,53 @@ async def get_epss(cve_id: str) -> dict:
         "date": result.get("date"),
         "source_url": EPSS_API_URL,
     }
+
+
+EPSS_BATCH_SIZE = 100
+
+
+async def get_epss_batch(cve_ids: list[str]) -> tuple[dict[str, dict], list[AstraError]]:
+    """
+    EPSS for many CVEs in batches of EPSS_BATCH_SIZE.
+
+    Returns ({cve_id: {"epss_score", "percentile", "date"}}, errors). A failed
+    batch is reported in `errors` and its CVEs are simply absent, so callers
+    show them as unknown.
+    """
+    unique = sorted({cve.strip().upper() for cve in cve_ids if cve})
+    results: dict[str, dict] = {}
+    errors: list[AstraError] = []
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        for start in range(0, len(unique), EPSS_BATCH_SIZE):
+            batch = unique[start:start + EPSS_BATCH_SIZE]
+            try:
+                response = await client.get(
+                    EPSS_API_URL,
+                    params={"cve": ",".join(batch), "limit": len(batch)},
+                )
+                response.raise_for_status()
+                rows = response.json().get("data", [])
+            except (httpx.HTTPError, ValueError) as exc:
+                errors.append(
+                    AstraError(
+                        code=AstraErrorCode.SOURCE_UNAVAILABLE,
+                        message="EPSS could not be reached for part of the list.",
+                        source="EPSS",
+                        details={"cves": len(batch), "error": str(exc)},
+                        retryable=True,
+                    )
+                )
+                continue
+
+            for row in rows:
+                try:
+                    results[str(row["cve"]).upper()] = {
+                        "epss_score": float(row["epss"]),
+                        "percentile": float(row["percentile"]),
+                        "date": row.get("date"),
+                    }
+                except (KeyError, TypeError, ValueError):
+                    continue
+
+    return results, errors

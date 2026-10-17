@@ -41,6 +41,54 @@ def evidence_snapshot(finding) -> dict:
     }
 
 
+def record_risk_decision(
+    finding,
+    decision: str,
+    reason: str,
+    expiry_date: str | None = None,
+    evidence: dict | None = None,
+    decided_at: str | None = None,
+    source: str = "analyst",
+) -> dict:
+    """
+    Store an accepted/deferred/cleared decision with the evidence it rests on.
+
+    `evidence` defaults to the finding's current evidence. Imported decisions
+    pass the evidence that was true on `decided_at` instead (for example, KEV
+    status derived from the KEV listing date) and leave unknowns as None.
+    """
+    ensure_history_schema()
+    now = datetime.now(timezone.utc).isoformat()
+    snapshot = evidence if evidence is not None else evidence_snapshot(finding)
+    priority = finding.assessment.priority.value if finding.assessment.priority else None
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO risk_acceptances
+                (finding_id, decision, reason, expiry_date, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (finding.finding_id, decision, reason, expiry_date, decided_at or now, now),
+        )
+        row = connection.execute(
+            "SELECT * FROM risk_acceptances WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+
+    record_history_event(
+        finding_id=finding.finding_id,
+        event_type="risk_decision",
+        previous_score=finding.assessment.astra_score,
+        new_score=finding.assessment.astra_score,
+        previous_priority=priority,
+        new_priority=snapshot.get("priority", priority),
+        decision=decision,
+        reason=reason,
+        metadata={"expiry_date": expiry_date, "evidence": snapshot, "source": source},
+    )
+    return dict(row)
+
+
 def _parse_date(value) -> date | None:
     if not value:
         return None

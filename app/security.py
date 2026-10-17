@@ -141,7 +141,7 @@ _rate_limiter = _RateLimiter()
 def _rate_group(request: Request) -> str | None:
     if request.method not in UNSAFE_METHODS:
         return None
-    if request.url.path.startswith("/api/documents/upload"):
+    if request.url.path.startswith(("/api/documents/upload", "/api/audit/")):
         return "upload"
     return "write"
 

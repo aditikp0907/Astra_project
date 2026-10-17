@@ -92,6 +92,18 @@ Every accepted or deferred risk decision stores a snapshot of the evidence it wa
 
 Stale decisions appear in **Decision Center → Decision integrity**. They are flagged for analyst review and recorded once in the history, but never overturned automatically: the analyst confirms or replaces the decision. Unknown evidence at decision time is not treated as "not exploited", so a decision is never flagged on missing data. The check runs after every intelligence refresh and on demand.
 
+### Risk Register Audit
+
+Organisations keep lists of vulnerabilities they decided not to fix yet: accepted risks, deferrals, exceptions. **Risk Audit** takes such a list as a CSV (a `CVE` column is required; decision date, asset, status, expiry and justification are used when present) and checks every entry against the live CISA KEV catalogue and FIRST EPSS. It reports:
+
+- risks that became known-exploited **after** they were accepted,
+- risks accepted while **already** listed by CISA,
+- risks used in ransomware campaigns (CISA `knownRansomwareCampaignUse`),
+- how many days each has been exploitable while the decision stood,
+- risks past the remediation deadline CISA set for US federal agencies, and expired acceptances.
+
+Every value comes from the official feed, with the catalogue version and retrieval time shown. Ambiguous dates such as `03/04/2024` are treated as unknown, not guessed. The file is not stored; only CVE identifiers are compared with the public feeds. **Track in ASTRA** turns the exploited entries into scored findings with their original decisions, so decision integrity keeps re-checking them daily. A sample register (fictional organisation, real CVEs) is included for demonstrations.
+
 ## Architecture
 
 ```text

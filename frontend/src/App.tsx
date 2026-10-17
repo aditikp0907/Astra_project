@@ -14,6 +14,7 @@ import {
   Settings,
   Shield,
   ShieldAlert,
+  Siren,
   Target,
   Users,
   Zap,
@@ -32,12 +33,13 @@ import DecisionCenter from "./pages/DecisionCenter";
 import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
+import RiskAudit from "./pages/RiskAudit";
 import PageContainer from "./components/PageContainer";
 import ThemeToggle from "./components/ThemeToggle";
 import { useAsyncData } from "./hooks/useAsyncData";
 import { exposureLabel, kevLabel } from "./lib/format";
 
-type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
+type Page = "dashboard" | "risk-audit" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
 
 interface NavItemProps {
   icon: React.ReactElement<{ className?: string }>;
@@ -525,6 +527,7 @@ function Dashboard({
 
 const PAGE_TITLES: Record<Page, string> = {
   dashboard: "Command Center",
+  "risk-audit": "Risk Register Audit",
   findings: "Findings",
   assets: "Asset Intelligence",
   "add-finding": "Add Finding",
@@ -596,6 +599,13 @@ function App() {
                 label="Command Center"
                 active={page === "dashboard"}
                 onClick={() => navigate("dashboard")}
+              />
+
+              <NavItem
+                icon={<Siren />}
+                label="Risk Audit"
+                active={page === "risk-audit"}
+                onClick={() => navigate("risk-audit")}
               />
 
               <NavItem
@@ -746,6 +756,11 @@ function App() {
                   setPage("findings");
                 }}
               />
+          ) : page === "risk-audit" ? (
+            <RiskAudit
+              onOpenDecisions={() => navigate("decision-center")}
+              onDataChanged={reloadFindings}
+            />
           ) : page === "decision-center" ? (
               <DecisionCenter />
           ) : page === "decision-lab" ? (
