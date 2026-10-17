@@ -39,3 +39,5 @@ data/astra_before_*.db
 # Research raw downloads (rebuild with research/build_dataset.py)
 research/data/raw/
 research/data/*.csv
+*.before-*
+*.safe-current

@@ -3,8 +3,8 @@ Decision integrity: keeping analyst risk decisions valid over time.
 
 An analyst accepts or defers a risk on the evidence available at that
 moment. When the evidence later changes materially - the CVE is added to
-CISA KEV, or ASTRA's priority rises - or the acceptance passes its expiry
-date, the decision no longer reflects the risk it was made on. ASTRA does
+CISA KEV, or ASTRA's priority rises to HIGH - or the acceptance passes its
+expiry date, the decision no longer reflects the risk it was made on. ASTRA does
 not overturn the decision (the analyst stays in the loop); it marks the
 decision stale, flags the finding for review, and records why.
 
@@ -25,7 +25,7 @@ PRIORITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
 REASON_TEXT = {
     "expired": "the risk acceptance has expired",
     "newly_kev_listed": "the CVE is now listed in CISA KEV",
-    "priority_increased": "ASTRA priority has increased",
+    "priority_increased": "ASTRA priority has risen to HIGH",
 }
 
 
@@ -109,9 +109,18 @@ def staleness_reasons(snapshot: dict, current: dict, expiry_date, today: date) -
     if current.get("kev_listed") is True and snapshot.get("kev_listed") is False:
         reasons.append("newly_kev_listed")
 
+    # Only a rise to HIGH re-opens a decision. Evaluated on 130,050 deferred
+    # CVEs (research/results/decision_integrity_T0-2024-01-01.md, part C):
+    # any tier rise flagged ~965 decisions a month at 1.2x the base rate,
+    # mostly EPSS drift and model changes; a rise to HIGH cut that ~5x and
+    # tripled precision while still warning months before CISA listings.
     before = PRIORITY_RANK.get(snapshot.get("priority"))
     after = PRIORITY_RANK.get(current.get("priority"))
-    if before is not None and after is not None and after > before:
+    if (
+        before is not None
+        and after == PRIORITY_RANK["HIGH"]
+        and before < PRIORITY_RANK["HIGH"]
+    ):
         reasons.append("priority_increased")
 
     return reasons

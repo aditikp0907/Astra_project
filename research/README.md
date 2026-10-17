@@ -17,6 +17,9 @@ public data. The scoring model itself is specified in
 5. **RQ5.** How often does later evidence invalidate a priority set at a
    single point in time? This motivates continuous reassessment and decision
    integrity (see the main README).
+6. **RQ6.** Does continuous re-validation shorten how long an invalidated
+   risk decision stands, compared with periodic exception reviews? Which
+   trigger should re-open a decision, given the analyst review burden?
 
 ## Method
 
@@ -61,7 +64,12 @@ python research/calibrate_thresholds.py
 
 # 3. Run the evaluation (writes research/results/)
 python research/evaluate.py
+
+# 4. Decision integrity (RQ6); downloads monthly EPSS files once (~60 MB)
+python research/evaluate_decision_integrity.py
 ```
+
+Or run all steps with `.stra.ps1 research`.
 
 The processed datasets (`research/data/*.csv.gz`) and their manifests, with
 SHA-256 checksums of every source file, are committed, so step 3 can be run
@@ -90,6 +98,32 @@ Summary:
   the listing, and decision integrity returns their open risk decisions to
   the analyst.
 
+### RQ6: decision integrity
+
+Full results: [results/decision_integrity_T0-2024-01-01.md](results/decision_integrity_T0-2024-01-01.md).
+
+**Design.** On T0 the organisation accepts or defers every CVE ASTRA does not
+rate HIGH (130,050 CVEs). 84 of them were later added to CISA KEV: decisions
+invalidated by new evidence. For each, the time until the decision is
+returned to an analyst is compared under ASTRA's daily re-validation,
+periodic reviews (monthly to annual) and no re-validation, up to the release
+of the KEV catalogue used (2026-10-16). Part B adds monthly EPSS snapshots to
+test whether a rising ASTRA priority warns before CISA lists the CVE, and at
+what review burden.
+
+- **Exposure:** under annual review an invalidated decision stood a median
+  of 188 days after the KEV listing (15,789 exposure-days in total); ASTRA
+  avoids 99.5% of that (97.6% compared with quarterly review). The result is
+  the same when decisions come from a "defer CVSS < 9" policy.
+- **Trigger design:** re-opening a decision on *any* priority rise flagged
+  ~965 decisions a month at 1.2× the base rate, mostly EPSS drift and EPSS
+  model releases. A rise **to HIGH** cut flags about fivefold (186/month),
+  tripled precision (3.8× lift), and caught 15 of 84 invalidated decisions a
+  median 251 days before the KEV listing. ASTRA uses that rule.
+- Part A follows from the mechanism (daily versus periodic checking); its
+  contribution is quantifying the exposure that common review cycles leave.
+  Part B is the empirical test, and it changed the product.
+
 ## Threats to validity
 
 - **Construct:** KEV under-counts exploitation, so coverage is measured
@@ -109,5 +143,6 @@ Summary:
   truth for whether ASTRA's priorities match expert judgement.
 - Repeat the evaluation at several snapshot dates to test stability over time.
 - Compare against an SSVC decision-tree baseline.
-- Measure decision integrity directly: replay KEV additions after T0 against
-  recorded risk decisions and report the time from listing to re-review.
+- Agreement study: compare ASTRA's priorities with the analyst priorities
+  recorded in reviews (stored as `analyst_review` history events).
+- Re-run RQ6 at several T0 dates, and with daily EPSS for exact lead times.

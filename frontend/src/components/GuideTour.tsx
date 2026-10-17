@@ -84,7 +84,7 @@ const GUIDE_STEPS: Step[] = [
     title: "3 · Decide: Decision Center",
     what: "The global priority queue, plus Decision integrity: every accepted or deferred risk, and whether the evidence it was decided on still holds.",
     you: "Work the queue from the top. Re-review any decision marked stale (amber).",
-    auto: "A decision turns stale on its own when its CVE enters CISA KEV, its priority rises, or its acceptance expires.",
+    auto: "A decision turns stale on its own when its CVE enters CISA KEV, its priority rises to HIGH, or its acceptance expires.",
   },
   {
     page: "decision-lab",

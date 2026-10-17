@@ -105,7 +105,7 @@ export default function DecisionIntegrity({
           <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
             Each accepted or deferred risk is compared with the evidence it was
             decided on. A decision becomes stale when the CVE is newly listed
-            in CISA KEV, ASTRA priority rises, or the acceptance expires. Stale
+            in CISA KEV, ASTRA priority rises to HIGH, or the acceptance expires. Stale
             decisions are flagged for re-review, never overturned.
           </p>
         </div>

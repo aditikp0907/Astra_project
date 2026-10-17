@@ -1,0 +1,466 @@
+{
+  "generated": "2026-10-17T13:52:17+00:00",
+  "model_version": "2.0",
+  "t0": "2024-01-01",
+  "window_end": "2026-10-16",
+  "part_a": {
+    "population": 132118,
+    "deferred": 130050,
+    "invalidated": 84,
+    "regimes": {
+      "astra": {
+        "caught_in_window": 84,
+        "median_days": 1.0,
+        "mean_days": 1,
+        "exposure_days": 84,
+        "exposure_days_ci": [
+          84,
+          84
+        ]
+      },
+      "30": {
+        "caught_in_window": 82,
+        "median_days": 16.0,
+        "mean_days": 14.7,
+        "exposure_days": 1238,
+        "exposure_days_ci": [
+          1094,
+          1390
+        ]
+      },
+      "90": {
+        "caught_in_window": 82,
+        "median_days": 38.5,
+        "mean_days": 41.2,
+        "exposure_days": 3458,
+        "exposure_days_ci": [
+          2968,
+          3940
+        ]
+      },
+      "180": {
+        "caught_in_window": 79,
+        "median_days": 99.0,
+        "mean_days": 91.5,
+        "exposure_days": 7685,
+        "exposure_days_ci": [
+          6714,
+          8636
+        ]
+      },
+      "365": {
+        "caught_in_window": 68,
+        "median_days": 188.5,
+        "mean_days": 188.0,
+        "exposure_days": 15789,
+        "exposure_days_ci": [
+          13754,
+          17838
+        ]
+      },
+      "none": {
+        "caught_in_window": 0,
+        "median_days": 617.0,
+        "mean_days": 582.7,
+        "exposure_days": 48946,
+        "exposure_days_ci": [
+          43534,
+          53981
+        ]
+      }
+    },
+    "reductions": {
+      "30": {
+        "exposure_days_saved": 1154,
+        "share_saved": 0.9321,
+        "share_saved_ci": [
+          0.9225,
+          0.9398
+        ]
+      },
+      "90": {
+        "exposure_days_saved": 3374,
+        "share_saved": 0.9757,
+        "share_saved_ci": [
+          0.9717,
+          0.9787
+        ]
+      },
+      "180": {
+        "exposure_days_saved": 7601,
+        "share_saved": 0.9891,
+        "share_saved_ci": [
+          0.9876,
+          0.9903
+        ]
+      },
+      "365": {
+        "exposure_days_saved": 15705,
+        "share_saved": 0.9947,
+        "share_saved_ci": [
+          0.9939,
+          0.9953
+        ]
+      },
+      "none": {
+        "exposure_days_saved": 48862,
+        "share_saved": 0.9983,
+        "share_saved_ci": [
+          0.9981,
+          0.9984
+        ]
+      }
+    }
+  },
+  "cvss_policy": {
+    "deferred": 112452,
+    "invalidated": 74,
+    "reductions": {
+      "30": {
+        "exposure_days_saved": 1046,
+        "share_saved": 0.9339,
+        "share_saved_ci": [
+          0.9247,
+          0.9412
+        ]
+      },
+      "90": {
+        "exposure_days_saved": 2996,
+        "share_saved": 0.9759,
+        "share_saved_ci": [
+          0.9718,
+          0.9787
+        ]
+      },
+      "180": {
+        "exposure_days_saved": 6683,
+        "share_saved": 0.989,
+        "share_saved_ci": [
+          0.9874,
+          0.9903
+        ]
+      },
+      "365": {
+        "exposure_days_saved": 13723,
+        "share_saved": 0.9946,
+        "share_saved_ci": [
+          0.9939,
+          0.9952
+        ]
+      },
+      "none": {
+        "exposure_days_saved": 42013,
+        "share_saved": 0.9982,
+        "share_saved_ci": [
+          0.998,
+          0.9984
+        ]
+      }
+    }
+  },
+  "part_b": {
+    "snapshots": 33,
+    "snapshot_days": [
+      "2024-02-01",
+      "2024-03-01",
+      "2024-04-01",
+      "2024-05-01",
+      "2024-06-01",
+      "2024-07-01",
+      "2024-08-01",
+      "2024-09-01",
+      "2024-10-01",
+      "2024-11-01",
+      "2024-12-02",
+      "2025-01-01",
+      "2025-02-01",
+      "2025-03-01",
+      "2025-04-01",
+      "2025-05-01",
+      "2025-06-01",
+      "2025-07-01",
+      "2025-08-01",
+      "2025-09-01",
+      "2025-10-01",
+      "2025-11-01",
+      "2025-12-01",
+      "2026-01-01",
+      "2026-02-01",
+      "2026-03-01",
+      "2026-04-01",
+      "2026-05-01",
+      "2026-06-01",
+      "2026-07-01",
+      "2026-08-01",
+      "2026-09-01",
+      "2026-10-01"
+    ],
+    "deferred_decisions": 130050,
+    "decisions_flagged": 31847,
+    "flagged_per_month": 965.1,
+    "share_of_decisions_flagged": 0.2449,
+    "invalidated_decisions": 84,
+    "invalidated_flagged_before_kev": 25,
+    "early_warning_recall": 0.2976,
+    "lead_days_median": 251,
+    "lead_days_quartiles": [
+      105.5,
+      402.5
+    ],
+    "precision": 0.0008,
+    "base_rate": 0.00065,
+    "lift": 1.2,
+    "flags_by_month": {
+      "2024-02": 173,
+      "2024-03": 147,
+      "2024-04": 171,
+      "2024-05": 118,
+      "2024-06": 98,
+      "2024-07": 146,
+      "2024-08": 112,
+      "2024-09": 120,
+      "2024-10": 100,
+      "2024-11": 91,
+      "2024-12": 81,
+      "2025-01": 1444,
+      "2025-02": 76,
+      "2025-03": 74,
+      "2025-04": 9765,
+      "2025-05": 552,
+      "2025-06": 253,
+      "2025-07": 242,
+      "2025-08": 225,
+      "2025-09": 231,
+      "2025-10": 241,
+      "2025-11": 274,
+      "2025-12": 156,
+      "2026-01": 213,
+      "2026-02": 188,
+      "2026-03": 129,
+      "2026-04": 212,
+      "2026-05": 126,
+      "2026-06": 168,
+      "2026-07": 15265,
+      "2026-08": 235,
+      "2026-09": 218,
+      "2026-10": 203
+    },
+    "flags_in_epss_v4_month": 9839
+  },
+  "triggers": {
+    "any_rise": {
+      "description": "Tier rises above the tier at decision time (ASTRA 2.0 as built)",
+      "deferred_decisions": 130050,
+      "decisions_flagged": 31847,
+      "flagged_per_month": 965.1,
+      "share_of_decisions_flagged": 0.2449,
+      "invalidated_decisions": 84,
+      "invalidated_flagged_before_kev": 25,
+      "early_warning_recall": 0.2976,
+      "lead_days_median": 251,
+      "lead_days_quartiles": [
+        105.5,
+        402.5
+      ],
+      "precision": 0.0008,
+      "base_rate": 0.00065,
+      "lift": 1.2,
+      "flags_by_month": {
+        "2024-02": 173,
+        "2024-03": 147,
+        "2024-04": 171,
+        "2024-05": 118,
+        "2024-06": 98,
+        "2024-07": 146,
+        "2024-08": 112,
+        "2024-09": 120,
+        "2024-10": 100,
+        "2024-11": 91,
+        "2024-12": 81,
+        "2025-01": 1444,
+        "2025-02": 76,
+        "2025-03": 74,
+        "2025-04": 9765,
+        "2025-05": 552,
+        "2025-06": 253,
+        "2025-07": 242,
+        "2025-08": 225,
+        "2025-09": 231,
+        "2025-10": 241,
+        "2025-11": 274,
+        "2025-12": 156,
+        "2026-01": 213,
+        "2026-02": 188,
+        "2026-03": 129,
+        "2026-04": 212,
+        "2026-05": 126,
+        "2026-06": 168,
+        "2026-07": 15265,
+        "2026-08": 235,
+        "2026-09": 218,
+        "2026-10": 203
+      },
+      "flags_in_epss_v4_month": 9839
+    },
+    "to_high": {
+      "description": "Tier rises to HIGH",
+      "deferred_decisions": 130050,
+      "decisions_flagged": 6149,
+      "flagged_per_month": 186.3,
+      "share_of_decisions_flagged": 0.0473,
+      "invalidated_decisions": 84,
+      "invalidated_flagged_before_kev": 15,
+      "early_warning_recall": 0.1786,
+      "lead_days_median": 251,
+      "lead_days_quartiles": [
+        126.0,
+        377.0
+      ],
+      "precision": 0.0024,
+      "base_rate": 0.00065,
+      "lift": 3.8,
+      "flags_by_month": {
+        "2024-02": 64,
+        "2024-03": 54,
+        "2024-04": 45,
+        "2024-05": 41,
+        "2024-06": 36,
+        "2024-07": 43,
+        "2024-08": 41,
+        "2024-09": 49,
+        "2024-10": 39,
+        "2024-11": 30,
+        "2024-12": 34,
+        "2025-01": 680,
+        "2025-02": 32,
+        "2025-03": 26,
+        "2025-04": 3234,
+        "2025-05": 180,
+        "2025-06": 70,
+        "2025-07": 70,
+        "2025-08": 40,
+        "2025-09": 57,
+        "2025-10": 106,
+        "2025-11": 100,
+        "2025-12": 50,
+        "2026-01": 74,
+        "2026-02": 46,
+        "2026-03": 41,
+        "2026-04": 53,
+        "2026-05": 32,
+        "2026-06": 48,
+        "2026-07": 718,
+        "2026-08": 8,
+        "2026-09": 2,
+        "2026-10": 6
+      },
+      "flags_in_epss_v4_month": 3260
+    },
+    "to_high_sustained": {
+      "description": "Tier is HIGH in two consecutive monthly snapshots",
+      "deferred_decisions": 130050,
+      "decisions_flagged": 5786,
+      "flagged_per_month": 175.3,
+      "share_of_decisions_flagged": 0.0445,
+      "invalidated_decisions": 84,
+      "invalidated_flagged_before_kev": 14,
+      "early_warning_recall": 0.1667,
+      "lead_days_median": 223.0,
+      "lead_days_quartiles": [
+        137.25,
+        359.5
+      ],
+      "precision": 0.0024,
+      "base_rate": 0.00065,
+      "lift": 3.7,
+      "flags_by_month": {
+        "2024-03": 54,
+        "2024-04": 43,
+        "2024-05": 24,
+        "2024-06": 43,
+        "2024-07": 26,
+        "2024-08": 36,
+        "2024-09": 32,
+        "2024-10": 35,
+        "2024-11": 33,
+        "2024-12": 28,
+        "2025-01": 19,
+        "2025-02": 672,
+        "2025-03": 27,
+        "2025-04": 14,
+        "2025-05": 2910,
+        "2025-06": 171,
+        "2025-07": 72,
+        "2025-08": 68,
+        "2025-09": 44,
+        "2025-10": 59,
+        "2025-11": 106,
+        "2025-12": 103,
+        "2026-01": 50,
+        "2026-02": 77,
+        "2026-03": 39,
+        "2026-04": 48,
+        "2026-05": 89,
+        "2026-06": 60,
+        "2026-07": 18,
+        "2026-08": 775,
+        "2026-09": 8,
+        "2026-10": 3
+      },
+      "flags_in_epss_v4_month": 41
+    },
+    "epss_high": {
+      "description": "EPSS reaches 0.70 or more (raw EPSS, no ASTRA tier)",
+      "deferred_decisions": 130050,
+      "decisions_flagged": 1419,
+      "flagged_per_month": 43.0,
+      "share_of_decisions_flagged": 0.0109,
+      "invalidated_decisions": 84,
+      "invalidated_flagged_before_kev": 6,
+      "early_warning_recall": 0.0714,
+      "lead_days_median": 222.0,
+      "lead_days_quartiles": [
+        154.75,
+        276.5
+      ],
+      "precision": 0.0042,
+      "base_rate": 0.00065,
+      "lift": 6.5,
+      "flags_by_month": {
+        "2024-02": 18,
+        "2024-03": 11,
+        "2024-04": 3,
+        "2024-05": 4,
+        "2024-06": 1,
+        "2024-07": 1,
+        "2024-08": 4,
+        "2024-09": 7,
+        "2024-10": 3,
+        "2024-11": 1,
+        "2025-01": 112,
+        "2025-02": 5,
+        "2025-03": 3,
+        "2025-04": 689,
+        "2025-05": 103,
+        "2025-06": 19,
+        "2025-07": 16,
+        "2025-08": 20,
+        "2025-09": 12,
+        "2025-10": 15,
+        "2025-11": 41,
+        "2025-12": 20,
+        "2026-01": 20,
+        "2026-02": 7,
+        "2026-03": 17,
+        "2026-04": 16,
+        "2026-05": 5,
+        "2026-06": 16,
+        "2026-07": 222,
+        "2026-08": 4,
+        "2026-09": 2,
+        "2026-10": 2
+      },
+      "flags_in_epss_v4_month": 692
+    }
+  }
+}

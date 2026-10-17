@@ -159,3 +159,15 @@ def test_staleness_rules():
     assert staleness_reasons(snapshot, {"priority": "MEDIUM"}, "soon", today) == []
     assert staleness_reasons(snapshot, {"priority": "MEDIUM"}, "2026-06-02", today) == []
     assert staleness_reasons(snapshot, {"priority": "MEDIUM"}, "2026-05-31", today) == ["expired"]
+
+
+def test_only_a_rise_to_high_reopens_a_decision():
+    """LOW -> MEDIUM is mostly EPSS drift (research RQ6 part C); not a flag."""
+    today = date(2026, 6, 1)
+    assert staleness_reasons({"priority": "LOW"}, {"priority": "MEDIUM"}, None, today) == []
+    assert staleness_reasons({"priority": "LOW"}, {"priority": "HIGH"}, None, today) == [
+        "priority_increased"
+    ]
+    assert staleness_reasons({"priority": "MEDIUM"}, {"priority": "HIGH"}, None, today) == [
+        "priority_increased"
+    ]

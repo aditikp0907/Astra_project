@@ -230,6 +230,8 @@ function Invoke-Research {
     if (-not (Invoke-Native $Python @("research/calibrate_thresholds.py"))) { throw "Calibration failed." }
     Write-Step "Evaluating"
     if (-not (Invoke-Native $Python @("research/evaluate.py"))) { throw "Evaluation failed." }
+    Write-Step "Evaluating decision integrity (RQ6)"
+    if (-not (Invoke-Native $Python @("research/evaluate_decision_integrity.py"))) { throw "Decision integrity evaluation failed." }
     Write-Ok "results written to research\results"
 }
 

@@ -1,4 +1,4 @@
-﻿# ASTRA — Adaptive Security Threat Reasoning and Assessment
+# ASTRA — Adaptive Security Threat Reasoning and Assessment
 
 **Contextual prioritisation • Continuous reassessment • Decision integrity • Human-in-the-loop**
 
@@ -6,21 +6,36 @@ ASTRA is an explainable, rule-based platform for vulnerability risk management. 
 
 ## Problem Statement
 
-Vulnerability management is usually treated as a one-time ranking problem: score each finding once, mostly by CVSS, and work down the list. That approach has three gaps, and ASTRA addresses all three.
+Organisations cannot fix every vulnerability, so they decide not to fix many of them yet: they accept a risk, defer it, or grant an exception. Each of these decisions rests on the evidence available on the day it was made. That evidence does not stay still. EPSS changes daily, and CISA keeps adding vulnerabilities to its Known Exploited Vulnerabilities (KEV) catalogue as attackers start using them. Yet accepted risks are typically re-examined only on a fixed cycle, often an annual exception review, and their priority is rarely recomputed at all.
 
-1. **Prioritisation without context.** CVSS measures technical severity, not risk. It ignores whether a vulnerability is being exploited (EPSS, CISA KEV), whether the asset is internet-facing, and how important the asset is. Ranking by CVSS alone wastes remediation effort. In ASTRA's forward-looking evaluation (132,118 CVEs), CVSS-only ranking found 13.6% of the vulnerabilities later added to CISA KEV at a 5% remediation workload; ASTRA found 39.7%.
+**The result is unmanaged exposure: risks the organisation believes are under control, which new evidence has already invalidated.** In ASTRA's forward-looking evaluation (T0 = 2024-01-01, 132,118 CVEs), an organisation that deferred everything not rated HIGH would have deferred 84 vulnerabilities that CISA later listed as exploited. Under annual review, each of those decisions stood a median of 188 days after the listing (15,789 exposure-days in total); with no re-validation, 617 days.
 
-2. **Static assessments in a changing threat landscape.** EPSS changes daily and CISA adds vulnerabilities to KEV continuously, but findings are typically enriched once, when they are imported. A finding that was reasonably ranked LOW last month can be actively exploited today.
+The problem has three parts, and ASTRA addresses each:
 
-3. **Risk decisions that silently expire.** When an analyst accepts or defers a risk, the decision rests on the evidence available at that moment. Nothing re-checks it when that evidence changes. In the evaluation, 84 of the 116 CVEs later added to KEV (72%) were below ASTRA's HIGH tier at the snapshot date, and 37 were LOW — exactly the findings an organisation is likely to have accepted or deferred.
+1. **Decisions silently expire (the core problem).** Nothing re-checks an accepted or deferred risk when its evidence changes.
+2. **Assessments are static.** Findings are enriched once, when imported, so the priority a decision was based on drifts from the priority current evidence supports.
+3. **Prioritisation lacks context.** CVSS measures technical severity, not risk. It ignores exploitation evidence (EPSS, CISA KEV), exposure and business impact, so the initial decisions are made on a weak basis. At a 5% remediation workload, CVSS-only ranking finds 13.6% of later-exploited CVEs; ASTRA finds 39.7%.
 
-**ASTRA's definition of the problem:** *given a set of vulnerability findings, their assets and public threat intelligence, continuously produce an explainable, evidence-backed priority for each finding, and keep every analyst risk decision consistent with the current evidence — without modifying authoritative scores, fabricating missing data, or removing the analyst from the decision.*
+**Problem definition:** *given vulnerability findings, their assets and public threat intelligence, keep every analyst risk decision consistent with the current evidence: continuously re-assess each finding with an explainable, evidence-backed priority, and return a decision to the analyst as soon as the evidence it rested on is invalidated, without overriding the analyst, modifying authoritative scores or fabricating missing data.*
+
+### Research questions
+
+| | Question | Where answered |
+|---|---|---|
+| RQ1 | At a fixed workload, does ASTRA prioritise later-exploited CVEs better than CVSS-only? | [evaluation](research/results/evaluation_T0-2024-01-01.md) |
+| RQ2 | How does ASTRA compare with EPSS alone when no asset context exists? | same |
+| RQ3 | How sensitive are the results to weights and EPSS banding? | same |
+| RQ4 | What workload and coverage do ASTRA's tiers produce compared with CVSS thresholds? | same |
+| RQ5 | How often does later evidence invalidate a priority set once? | same |
+| RQ6 | Does continuous re-validation shorten how long invalidated risk decisions stand, and which trigger should re-open a decision? | [decision integrity](research/results/decision_integrity_T0-2024-01-01.md) |
+
+**Headline results.** Compared with quarterly exception review, ASTRA's daily re-validation avoids 97.6% of the exposure-days of invalidated decisions (99.5% compared with annual review); the result holds when decisions come from a CVSS-based policy instead. A re-review trigger on *any* priority rise proved to be mostly noise (≈965 flags a month at 1.2× the base rate), so ASTRA re-opens a decision only when its priority rises **to HIGH**: about five times fewer flags, three times the precision, and a median 251-day warning before CISA listed the CVE for the decisions it caught. Without asset context, ASTRA's ranking is on par with EPSS alone; its added value is designed to come from organisational context and from keeping decisions valid.
 
 ## Key Objectives
 
-- **Prioritise in context:** combine CVSS with exploitation evidence (EPSS, CISA KEV), exposure and business impact in a transparent, reproducible scoring model ([docs/SCORING_MODEL.md](docs/SCORING_MODEL.md)).
-- **Reassess continuously:** refresh threat intelligence automatically and re-score findings, recording every change and the evidence behind it.
 - **Protect decision integrity:** detect accepted or deferred risks whose evidence has changed or whose acceptance has expired, and return them to the analyst.
+- **Reassess continuously:** refresh threat intelligence automatically and re-score findings, recording every change and the evidence behind it.
+- **Prioritise in context:** combine CVSS with exploitation evidence (EPSS, CISA KEV), exposure and business impact in a transparent, reproducible scoring model ([docs/SCORING_MODEL.md](docs/SCORING_MODEL.md)).
 - Preserve published CVSS scores as authoritative technical severity.
 - Keep unknown information explicitly unknown, and report confidence separately from priority.
 - Preserve provenance for every piece of evidence.
@@ -87,7 +102,7 @@ ASTRA re-checks NVD, EPSS and CISA KEV for every finding with a CVE, re-runs the
 Every accepted or deferred risk decision stores a snapshot of the evidence it was made on (priority, ASTRA score, KEV status, EPSS). A decision becomes **stale** when:
 
 - the CVE is newly listed in CISA KEV,
-- the ASTRA priority has risen since the decision, or
+- the ASTRA priority has risen to HIGH since the decision (a smaller rise is mostly EPSS noise; see RQ6), or
 - the risk acceptance has passed its expiry date.
 
 Stale decisions appear in **Decision Center → Decision integrity**. They are flagged for analyst review and recorded once in the history, but never overturned automatically: the analyst confirms or replaces the decision. Unknown evidence at decision time is not treated as "not exploited", so a decision is never flagged on missing data. The check runs after every intelligence refresh and on demand.
@@ -103,6 +118,24 @@ Organisations keep lists of vulnerabilities they decided not to fix yet: accepte
 - risks past the remediation deadline CISA set for US federal agencies, and expired acceptances.
 
 Every value comes from the official feed, with the catalogue version and retrieval time shown. Ambiguous dates such as `03/04/2024` are treated as unknown, not guessed. The file is not stored; only CVE identifiers are compared with the public feeds. **Track in ASTRA** turns the exploited entries into scored findings with their original decisions, so decision integrity keeps re-checking them daily. A sample register (fictional organisation, real CVEs) is included for demonstrations.
+
+### Asset Inventory
+
+Exposure and business impact are 35% of every ASTRA score, and no scanner or CVE feed knows them. **Asset Inventory** records them once per asset (internet-facing or internal, business criticality, data sensitivity, owner). The context applies to every finding on the asset, now and in future reports; saving it re-scores those findings, records each change, and re-checks accepted risks whose priority rose. Unknown stays unknown: an inventory value left empty never overwrites a value a finding already has.
+
+### Analyst Review and Finding Lifecycle
+
+For each finding the analyst either agrees with ASTRA's priority, sets their own priority with a reason (stored beside ASTRA's, which is never overwritten), or rejects it as not a real vulnerability. Every review is recorded in the history: the pairs of ASTRA and analyst priority are the ground truth for evaluating the model against expert judgement.
+
+Findings move through **open → in remediation → remediated**, or are closed as **false positive**. Closed findings no longer count as open risk and are not refreshed, alerted on or checked for decision integrity. Saving a finding never deletes its remediation actions, SLA or attack paths.
+
+### Demo Environment
+
+**Load the demo environment** on an empty Command Center (or `POST /api/demo/load`) creates a fictional organisation, Northwind Health, with real CVEs, an asset inventory and past risk decisions. No threat-intelligence value is typed in: CVSS, EPSS and KEV are fetched live by the refresh, so the demo shows scores filling in, accepted risks going stale, and alerts arriving. KEV status at each decision date is derived from the CVE's real KEV listing date. `DELETE /api/demo` removes it. Run demos on a separate database with `ASTRA_DB_PATH`.
+
+### Interface
+
+Navigation follows the workflow: **Bring in** (Add Findings, Risk Register Audit), **Understand** (Findings, Asset Inventory, Threat Intelligence, Analysis), **Decide** (Decision Center, Decision Lab) and **Act** (Risk Operations, Reports). Press **Ctrl K** anywhere to jump to a page, a finding by CVE or asset, or an action. Pages have their own URLs, so back, reload and shared links work. The Command Center shows the workflow from finding to closure, the attention queue with each score's factor breakdown, accepted risks to re-review, and where ASTRA disagrees with a "fix every CVSS ≥ 7" policy. Light and dark themes, phone-width layout, and reduced-motion support are built in.
 
 ### Alerts and In-App Guide
 
@@ -156,7 +189,7 @@ Security Findings
        |
        v
 Security Decision
-````
+```
 
 ## Technology Stack
 
@@ -199,7 +232,9 @@ ASTRA/
 │   ├── reasoning/         Scoring model (ASTRA score, priority, confidence)
 │   ├── intelligence/      Ingestion, enrichment pipeline, scheduled refresh
 │   ├── enrichment/        NVD, EPSS and CISA KEV clients
-│   ├── governance/        Decision integrity
+│   ├── governance/        Decision integrity, alerts, risk register audit
+│   ├── assets/            Asset inventory (context per asset, re-scoring)
+│   ├── demo/              Demo environment (fictional organisation, real CVEs)
 │   ├── extraction/        AI-assisted VAPT extraction
 │   ├── persistence/       SQLite schema, repository, history
 │   └── domain/            Canonical finding model and errors
@@ -258,11 +293,18 @@ Example response:
 {
   "status": "healthy",
   "service": "ASTRA",
-  "pipeline": "canonical"
+  "version": "0.2.0",
+  "components": {
+    "database": { "status": "healthy", "findings": 20, "open_findings": 20 },
+    "intelligence_refresh": { "status": "idle", "schedule_hours": 24, "last_finished": "..." },
+    "scoring_model": { "status": "healthy", "version": "2.0" }
+  }
 }
 ```
 
-The frontend also provides an **Engine Health** page for checking the ASTRA service and assessment pipeline.
+Each component is actually checked; `status` is `degraded` when the database is unavailable. The sidebar shows this status (polled every minute) and the **Engine Health** page shows the detail.
+
+Environment settings: `ASTRA_DB_PATH` (database file, e.g. a separate one for demos), `ASTRA_REFRESH_HOURS` (0 disables the scheduled refresh), `ASTRA_ALLOWED_ORIGINS` (frontend origins), and `VITE_API_URL` for the frontend (default `http://127.0.0.1:8000`).
 
 ## AI-Assisted Report Extraction
 
@@ -350,11 +392,11 @@ Security information should retain its source so that assessments can be traced 
 ## Planned Development
 
 * Asset inventory import (CMDB / cloud) to fill exposure and business-impact context automatically
-* Evaluation of decision integrity on historical KEV additions (time from listing to re-review)
+* Agreement study: compare ASTRA's priorities with analyst priorities recorded in reviews
 * Multi-analyst accounts and authentication for shared deployments
 * PDF export of the prioritised remediation plan and decision log
 
-## Planned VAPT Workflow
+## VAPT Workflow
 
 ```text
 VAPT PDF
@@ -403,8 +445,10 @@ ASTRA currently includes:
 * Official enrichment from NVD, FIRST EPSS and CISA KEV with provenance
 * VAPT PDF import with optional AI-assisted extraction (grounded and analyst-reviewed)
 * Continuous reassessment (scheduled and on-demand intelligence refresh)
-* Decision integrity for accepted and deferred risks
+* Decision integrity for accepted and deferred risks, with a re-review trigger chosen by evaluation (RQ6)
+* Asset inventory, finding lifecycle and analyst priority review
 * Decision Lab (what-if analysis, risk acceptance), Risk Operations (remediation actions, SLAs) and attack paths
+* Live demo environment and a workflow-first interface (command palette, URL routing)
 * React frontend with light and dark themes
 * OWASP Top 10 hardening (see [docs/SECURITY.md](docs/SECURITY.md))
 * Automated tests, security scans and CI
@@ -413,11 +457,7 @@ The project is under active development.
 
 ## Research Context
 
-ASTRA is a cybersecurity research and engineering project. Its research direction has three parts, matching the problem statement:
-
-1. **Contextual prioritisation:** does combining CVSS with exploitation evidence and asset context find more of the vulnerabilities that are actually exploited, at the same remediation workload? (Evaluated in [research/README.md](research/README.md).)
-2. **Continuous reassessment:** how far does a priority computed once drift from the priority the current evidence supports?
-3. **Decision integrity:** how many recorded risk decisions are invalidated by later evidence, and can they be returned to the analyst automatically without overriding them?
+ASTRA is a cybersecurity research and engineering project. Its central question is decision integrity: whether continuously re-validating risk decisions against changing evidence reduces the time organisations unknowingly carry invalidated risk (RQ6), supported by contextual prioritisation (RQ1-RQ4) and continuous reassessment (RQ5). Everything is reproducible from public data with `.\astra.ps1 research`; see [research/README.md](research/README.md).
 
 ## Disclaimer
 

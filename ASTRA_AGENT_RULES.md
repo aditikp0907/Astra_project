@@ -1,4 +1,4 @@
-﻿# ASTRA Development Agent
+# ASTRA Development Agent
 
 ## Project
 
@@ -78,32 +78,12 @@ Never silently change architecture.
 
 ## Current Progress
 
-Completed:
-- vulnerability models
-- ASTRA reasoning engine
-- NVD enrichment
-- EPSS enrichment
-- KEV enrichment
-- intelligence record model
-- standardized error model
-- VAPT finding model
-- VAPT field normalization
-- VAPT validation
-- frontend findings/dashboard/investigation views
+Built: canonical finding model, scoring model 2.0, NVD/EPSS/KEV enrichment
+with provenance, VAPT PDF ingestion (rule-based and AI-assisted), SQLite
+persistence with migrations, scheduled intelligence refresh, decision
+integrity, risk register audit, alerts, asset inventory, finding lifecycle
+and analyst priority review, demo environment, research evaluation RQ1-RQ6,
+workflow-first React interface.
 
-Current next area:
-VAPT report ingestion.
-
-Planned ingestion order:
-1. JSON
-2. CSV
-3. PDF text extraction
-4. OCR fallback for scanned PDFs
-
-Future:
-- intelligence cache
-- provenance/history
-- conflict handling
-- persistence
-- dynamic reassessment
-- browser extension
+Next areas: asset inventory import (CMDB/cloud), analyst agreement study,
+multi-analyst authentication, PDF export of the remediation plan.
