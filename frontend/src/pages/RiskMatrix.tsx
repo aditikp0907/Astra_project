@@ -1,6 +1,7 @@
 ﻿import React, { useMemo, useState } from "react";
 import { AlertTriangle, BarChart3, ShieldAlert } from "lucide-react";
 import type { Finding } from "../api/findings";
+import PageContainer from "../components/PageContainer";
 
 interface RiskMatrixProps {
   findings: Finding[];
@@ -17,7 +18,7 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
 const getPointColor = (finding: Finding) => {
-  if (finding.priority === "HIGH") return "bg-red-500";
+  if (finding.priority === "HIGH") return "bg-red-400";
   if (finding.priority === "MEDIUM") return "bg-amber-400";
   return "bg-emerald-400";
 };
@@ -109,176 +110,152 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl border border-slate-700 bg-slate-900 p-2.5">
-            <BarChart3 className="h-5 w-5 text-cyan-400" />
+    <PageContainer
+      eyebrow="Risk matrix"
+      icon={<BarChart3 size={13} />}
+      title="Security Analysis"
+      description="Compare technical severity with ASTRA's contextual priority. CVSS is never modified."
+    >
+      <div className="space-y-6">
+        {error && (
+          <div className="flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/[0.04] p-4">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-400" />
+            <div>
+              <div className="text-sm font-medium text-red-300">
+                Risk Matrix error
+              </div>
+              <div className="mt-1 text-xs text-slate-500">{error}</div>
+            </div>
           </div>
+        )}
 
-          <div>
-            <h1 className="text-2xl font-semibold text-white">
-              Risk Matrix
-            </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Compare technical severity with contextual ASTRA risk.
+        <section className="grid gap-4 md:grid-cols-3">
+          {[
+            ["Findings plotted", validPoints.length, "Findings with CVSS and ASTRA scores", "text-white"],
+            ["High contextual risk", highContextCount, "ASTRA score of 70 or above", "text-red-300"],
+            ["Significant divergence", divergenceCount, "ASTRA and CVSS differ by 2+ points", "text-amber-300"],
+          ].map(([label, value, detail, color]) => (
+            <div
+              key={String(label)}
+              className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
+            >
+              <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
+                {label}
+              </span>
+              <div className={`mt-4 text-3xl font-semibold tracking-tight ${color}`}>
+                {value}
+              </div>
+              <div className="mt-2 text-[11px] text-slate-600">{detail}</div>
+            </div>
+          ))}
+        </section>
+
+        {invalidCount > 0 && (
+          <div className="flex items-center gap-3 rounded-xl border border-amber-400/10 bg-amber-400/[0.025] px-4 py-3 text-xs text-amber-200/80">
+            <ShieldAlert size={14} className="shrink-0 text-amber-300" />
+            {invalidCount} finding(s) could not be plotted because CVSS or
+            ASTRA score data is missing or outside the valid range.
+          </div>
+        )}
+
+        <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
+          <div className="border-b border-slate-800 px-6 py-5">
+            <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+              <BarChart3 size={13} />
+              Prioritisation comparison
+            </div>
+            <h2 className="mt-2 text-lg font-medium text-white">
+              Technical severity vs contextual priority
+            </h2>
+            <p className="mt-1 text-[11px] text-slate-600">
+              Findings above the midline receive more attention from ASTRA
+              than their CVSS score alone suggests.
             </p>
           </div>
-        </div>
+
+          <div className="p-6">
+            <div className="flex gap-3">
+              <div className="flex w-6 flex-col items-center justify-between py-1 text-[9px] text-slate-600">
+                <span>100</span>
+                <span className="-rotate-90 whitespace-nowrap uppercase tracking-[0.16em]">
+                  ASTRA score
+                </span>
+                <span>0</span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="relative aspect-[16/8] overflow-hidden rounded-lg border border-slate-800 bg-[#080e17]">
+                  <div className="absolute inset-x-0 top-0 h-1/2 bg-red-400/[0.03]" />
+                  <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.07)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.07)_1px,transparent_1px)] bg-[size:10%_10%]" />
+                  <div className="absolute bottom-0 left-1/2 top-0 border-l border-dashed border-slate-700" />
+                  <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-700" />
+
+                  <div className="absolute left-3 top-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-red-300/70">
+                    Higher contextual priority
+                  </div>
+                  <div className="absolute bottom-3 right-3 text-[9px] font-semibold uppercase tracking-[0.16em] text-emerald-300/70">
+                    Lower contextual priority
+                  </div>
+
+                  {/* Inset so points at CVSS 0/10 or ASTRA 0/100 are not clipped. */}
+                  <div className="absolute inset-4">
+                    {validPoints.map((point) => {
+                      const isSelected =
+                        selectedId === point.finding.finding_id;
+
+                      return (
+                        <button
+                          key={point.finding.finding_id ?? `${point.x}-${point.y}`}
+                          type="button"
+                          title={`${point.finding.title ?? "Finding"} · CVSS ${point.finding.cvss_score} · ASTRA ${point.finding.astra_score}`}
+                          onClick={() => {
+                            setSelectedId(point.finding.finding_id ?? null);
+                            handleInvestigate(point.finding);
+                          }}
+                          className={`absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#080e17] transition hover:scale-150 ${getPointColor(
+                            point.finding
+                          )} ${isSelected ? "ring-4 ring-cyan-400/40" : ""}`}
+                          style={{
+                            left: `${point.x}%`,
+                            top: `${point.y}%`,
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-2 flex justify-between text-[9px] text-slate-600">
+                  <span>0</span>
+                  <span className="uppercase tracking-[0.16em]">
+                    CVSS technical severity
+                  </span>
+                  <span>10</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-slate-800 pt-4 text-[10px] text-slate-500">
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+                HIGH
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                MEDIUM
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                LOW
+              </span>
+              <span className="text-slate-600">
+                Select a point to open its investigation.
+              </span>
+            </div>
+          </div>
+        </section>
       </div>
-
-      {error && (
-        <div className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-400" />
-          <div>
-            <p className="font-medium text-red-300">
-              Risk Matrix error
-            </p>
-            <p className="mt-1 text-sm text-red-200/80">
-              {error}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-          <p className="text-xs uppercase tracking-wide text-slate-500">
-            Findings plotted
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-white">
-            {validPoints.length}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-          <p className="text-xs uppercase tracking-wide text-slate-500">
-            High contextual risk
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-red-400">
-            {highContextCount}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-          <p className="text-xs uppercase tracking-wide text-slate-500">
-            Significant divergence
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-amber-400">
-            {divergenceCount}
-          </p>
-        </div>
-      </div>
-
-      {invalidCount > 0 && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          {invalidCount} finding(s) could not be plotted because CVSS or
-          ASTRA score data is missing or outside the valid range.
-        </div>
-      )}
-
-      <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
-        <div className="mb-5">
-          <h2 className="text-base font-semibold text-white">
-            Technical Severity vs Contextual Risk
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            CVSS remains unchanged. ASTRA is plotted separately to show how
-            contextual factors can alter prioritisation.
-          </p>
-        </div>
-
-        <div className="relative mx-auto aspect-[16/10] max-w-5xl overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.12)_1px,transparent_1px)] bg-[size:10%_10%]" />
-
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-emerald-500/[0.03]" />
-          <div className="absolute inset-x-0 top-0 h-1/2 bg-red-500/[0.04]" />
-
-          <div className="absolute left-1/2 top-0 bottom-0 border-l border-dashed border-slate-600" />
-          <div className="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-600" />
-
-          <div className="absolute left-3 top-3 text-xs font-medium text-red-300">
-            HIGH CONTEXTUAL RISK
-          </div>
-
-          <div className="absolute bottom-3 right-3 text-xs font-medium text-emerald-300">
-            LOWER CONTEXTUAL RISK
-          </div>
-
-          {validPoints.map((point) => {
-            const isSelected =
-              selectedId === point.finding.finding_id;
-
-            return (
-              <button
-                key={point.finding.finding_id ?? `${point.x}-${point.y}`}
-                type="button"
-                title={`${point.finding.title ?? "Finding"} — CVSS ${point.finding.cvss_score}, ASTRA ${point.finding.astra_score}`}
-                onClick={() => {
-                  setSelectedId(point.finding.finding_id ?? null);
-                  handleInvestigate(point.finding);
-                }}
-                className={`absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg transition hover:scale-150 ${getPointColor(
-                  point.finding
-                )} ${
-                  isSelected ? "ring-4 ring-cyan-400/40" : ""
-                }`}
-                style={{
-                  left: `${point.x}%`,
-                  top: `${point.y}%`,
-                }}
-              />
-            );
-          })}
-
-          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 text-xs font-medium text-slate-300">
-            CVSS Technical Severity →
-          </div>
-
-          <div className="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-xs font-medium text-slate-300">
-            ASTRA Contextual Risk →
-          </div>
-
-          <div className="absolute bottom-3 left-3 text-[10px] text-slate-500">
-            0
-          </div>
-
-          <div className="absolute bottom-3 right-3 text-[10px] text-slate-500">
-            10
-          </div>
-
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-500">
-            50
-          </div>
-
-          <div className="absolute left-3 top-3 text-[10px] text-slate-500">
-            100
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-wrap gap-5 text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-red-500" />
-            HIGH
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-amber-400" />
-            MEDIUM
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="h-3 w-3 rounded-full bg-emerald-400" />
-            LOW
-          </div>
-
-          <span className="text-slate-500">
-            Click a finding to investigate it.
-          </span>
-        </div>
-      </div>
-    </div>
+    </PageContainer>
   );
 };
 

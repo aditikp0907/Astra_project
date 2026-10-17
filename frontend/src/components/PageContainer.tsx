@@ -1,43 +1,54 @@
 ﻿import type { ReactNode } from "react";
 
 interface PageContainerProps {
+  eyebrow: string;
+  icon: ReactNode;
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }
 
+/**
+ * Standard ASTRA page layout: one width, one padding and one header
+ * pattern for every page. Rendered inside App's scrolling <main>.
+ */
 export default function PageContainer({
+  eyebrow,
+  icon,
   title,
   description,
   actions,
   children,
 }: PageContainerProps) {
   return (
-    <div className="page-enter min-h-full px-6 py-6 lg:px-8">
-      <div className="mx-auto max-w-[1600px]">
-        <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-100">
-              {title}
-            </h1>
-
-            {description && (
-              <p className="mt-1 text-sm text-slate-500">
-                {description}
-              </p>
-            )}
+    <div className="mx-auto max-w-[1680px] p-6 lg:p-8">
+      <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between print:hidden">
+        <div>
+          <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
+            {icon}
+            {eyebrow}
           </div>
 
-          {actions && (
-            <div className="flex items-center gap-2">
-              {actions}
-            </div>
+          <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
+            {title}
+          </h1>
+
+          {description && (
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              {description}
+            </p>
           )}
         </div>
 
-        {children}
-      </div>
+        {actions && (
+          <div className="flex flex-wrap items-center gap-3">
+            {actions}
+          </div>
+        )}
+      </header>
+
+      {children}
     </div>
   );
 }

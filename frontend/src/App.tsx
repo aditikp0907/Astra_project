@@ -32,6 +32,7 @@ import DecisionCenter from "./pages/DecisionCenter";
 import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
+import PageContainer from "./components/PageContainer";
 
 type Page = "dashboard" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
 
@@ -161,51 +162,36 @@ function Dashboard({
 
   if (loading) {
     return (
-      <main className="flex-1 p-8">
+      <div className="p-6 lg:p-8">
         <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-12 text-center">
           <Activity className="mx-auto mb-3 animate-pulse text-cyan-400" size={24} />
           <p className="text-sm text-slate-400">
             Initialising ASTRA intelligence layer...
           </p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <main className="flex-1 p-8">
+      <div className="p-6 lg:p-8">
         <div className="rounded-xl border border-red-500/20 bg-red-500/[0.04] p-10 text-center">
           <AlertTriangle className="mx-auto mb-3 text-red-400" size={26} />
           <p className="text-sm text-red-300">{error}</p>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="relative flex-1 overflow-auto">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.025] [background-image:linear-gradient(rgba(148,163,184,0.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.5)_1px,transparent_1px)] [background-size:48px_48px]" />
-
-      <div className="relative mx-auto max-w-[1680px] p-6 lg:p-8">
-        <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
-              <Radar size={13} />
-              Security decision environment
-            </div>
-
-            <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
-              Command Center
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Context-aware vulnerability prioritisation using technical,
-              threat and environmental security signals.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
+    <PageContainer
+      eyebrow="Security decision environment"
+      icon={<Radar size={13} />}
+      title="Command Center"
+      description="Context-aware vulnerability prioritisation using technical, threat and environmental security signals."
+      actions={
+        <>
             <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
               <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
                 Reasoning engine
@@ -221,17 +207,17 @@ function Dashboard({
                 Decision model
               </div>
               <div className="mt-1 text-[10px] text-cyan-300">
-                RULE-BASED ? v0.1
+                RULE-BASED · v0.1
               </div>
             </div>
-          </div>
-        </header>
-
+        </>
+      }
+    >
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             label="Total findings"
             value={findings.length}
-            detail={`${highCount} high ? ${mediumCount} medium ? ${lowCount} low`}
+            detail={`${highCount} high · ${mediumCount} medium · ${lowCount} low`}
             icon={<ShieldAlert size={16} />}
           />
 
@@ -293,7 +279,7 @@ function Dashboard({
 
                     <div className="mt-2 text-xs text-slate-500">
                       {highest.asset_name}
-                      {highest.asset_ip ? ` ? ${highest.asset_ip}` : " ? IP unavailable"}
+                      {highest.asset_ip ? ` · ${highest.asset_ip}` : " · IP unavailable"}
                     </div>
                   </div>
 
@@ -449,7 +435,7 @@ function Dashboard({
 
                       <div className="mt-1 truncate text-[10px] text-slate-600">
                         {finding.asset_name}
-                        {finding.asset_ip ? ` ? ${finding.asset_ip}` : ""}
+                        {finding.asset_ip ? ` · ${finding.asset_ip}` : ""}
                       </div>
                     </div>
 
@@ -527,10 +513,23 @@ function Dashboard({
             </div>
           </section>
         </div>
-      </div>
-    </main>
+    </PageContainer>
   );
 }
+
+const PAGE_TITLES: Record<Page, string> = {
+  dashboard: "Command Center",
+  findings: "Findings",
+  assets: "Asset Intelligence",
+  "add-finding": "Add Finding",
+  "threat-intelligence": "Threat Intelligence",
+  analysis: "Analysis",
+  "decision-center": "Decision Center",
+  "decision-lab": "Decision Lab",
+  "risk-operations": "Risk Operations",
+  reports: "Reports",
+  "engine-health": "Engine Health",
+};
 
 function App() {
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
@@ -698,14 +697,14 @@ function App() {
               <span className="text-slate-600">ASTRA</span>
               <ChevronRight size={11} className="text-slate-700" />
               <span className="text-slate-400">
-                {page === "dashboard"
-                  ? "Command Center"
-                  : page === "assets"
-                    ? "Asset Intelligence"
-                    : page === "add-finding"
-                      ? "Add Finding"
-                      : "Findings"}
+                {PAGE_TITLES[page]}
               </span>
+              {page === "findings" && selectedFinding && (
+                <>
+                  <ChevronRight size={11} className="text-slate-700" />
+                  <span className="text-slate-400">Investigation</span>
+                </>
+              )}
             </div>
 
             <div className="flex items-center gap-4">
@@ -723,6 +722,7 @@ function App() {
             </div>
           </header>
 
+          <main className="flex-1 overflow-auto">
           {page === "dashboard" ? (
             <Dashboard
               findings={findings}
@@ -734,7 +734,6 @@ function App() {
               }}
             />
           ) : page === "analysis" ? (
-            <main className="flex-1 overflow-auto">
               <RiskMatrix
                 findings={findings}
                 onInvestigate={(finding) => {
@@ -742,52 +741,61 @@ function App() {
                   setPage("findings");
                 }}
               />
-            </main>
           ) : page === "decision-center" ? (
-            <main className="flex-1 overflow-auto">
               <DecisionCenter />
-            </main>
           ) : page === "decision-lab" ? (
             <DecisionLab findings={findings} />
           ) : page === "assets" ? (
-            <main className="flex-1 overflow-auto">
               <Assets findings={findings} />
-            </main>
           ) : page === "risk-operations" ? (
-            <main className="flex-1 overflow-auto p-6">
+            <PageContainer
+              eyebrow="Remediation governance"
+              icon={<Target size={13} />}
+              title="Risk Operations"
+              description="Record attack paths, remediation actions and SLA due dates for a finding."
+              actions={
+                findings.length > 0 && (
+                  <select
+                    value={selectedFinding?.finding_id ?? ""}
+                    onChange={(event) =>
+                      setSelectedFinding(
+                        findings.find(
+                          (finding) => finding.finding_id === event.target.value,
+                        ) ?? null,
+                      )
+                    }
+                    className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-[#070c13] px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
+                  >
+                    {findings.map((finding) => (
+                      <option key={finding.finding_id} value={finding.finding_id}>
+                        {finding.title ?? finding.cve_id ?? finding.finding_id}
+                      </option>
+                    ))}
+                  </select>
+                )
+              }
+            >
               {selectedFinding ? (
                 <RiskOperations findingId={selectedFinding.finding_id} />
               ) : (
-                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6">
-                  <h2 className="text-lg font-semibold text-white">
-                    Risk Operations
-                  </h2>
-                  <p className="mt-2 text-sm text-slate-500">
-                    Select a finding first to manage attack paths, remediation, and SLA.
-                  </p>
+                <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-6 text-sm text-slate-500">
+                  Add a finding first to manage attack paths, remediation and SLA.
                 </div>
               )}
-            </main>          ) : page === "add-finding" ? (
-            <main className="flex-1 overflow-auto">
+            </PageContainer>
+          ) : page === "add-finding" ? (
               <FindingIntake
                 onInvestigate={() => {
                   setPage("findings");
                 }}
               />
-            </main>
           ) : page === "threat-intelligence" ? (
-            <main className="flex-1 overflow-auto">
               <ThreatIntelligence findings={findings} />
-            </main>
           ) : page === "reports" ? (
-            <main className="flex-1 overflow-auto">
               <Reports findings={findings} />
-            </main>
           ) : page === "engine-health" ? (
             <EngineHealth />
-          ) : (
-            <main className="flex-1 overflow-auto">
-              {selectedFinding ? (
+          ) : selectedFinding ? (
                 <Investigation
                   finding={selectedFinding}
                   onBack={() => setSelectedFinding(null)}
@@ -797,9 +805,8 @@ function App() {
                   findings={findings}
                   onInvestigate={(finding) => setSelectedFinding(finding)}
                 />
-              )}
-            </main>
           )}
+          </main>
         </div>
       </div>
     </div>

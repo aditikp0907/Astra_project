@@ -1,5 +1,6 @@
 ﻿import { useState } from "react";
-import { FileText, PenLine } from "lucide-react";
+import { FileText, PenLine, PlusCircle } from "lucide-react";
+import PageContainer from "../components/PageContainer";
 import ManualFinding from "./ManualFinding";
 import VAPTUpload from "./VAPTUpload";
 
@@ -7,53 +8,49 @@ interface FindingIntakeProps {
   onInvestigate: () => void;
 }
 
+const MODES = [
+  { id: "manual", label: "Manual finding", icon: PenLine },
+  { id: "vapt", label: "VAPT report", icon: FileText },
+] as const;
+
 export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
   const [mode, setMode] = useState<"manual" | "vapt">("manual");
 
   return (
-    <div className="min-h-full bg-slate-950 p-6 text-white">
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-6">
-          <h1 className="text-2xl font-semibold">Add Finding</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Add a vulnerability manually or upload a VAPT report for ASTRA analysis.
-          </p>
+    <PageContainer
+      eyebrow="Assessment intake"
+      icon={<PlusCircle size={13} />}
+      title="Add Finding"
+      description={
+        mode === "manual"
+          ? "Provide vulnerability and asset context for an ASTRA assessment."
+          : "Upload a VAPT report. ASTRA extracts findings, enriches available intelligence and calculates contextual priority."
+      }
+      actions={
+        <div className="flex rounded-lg border border-slate-800 bg-[#0a1019] p-1">
+          {MODES.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMode(id)}
+              className={`flex items-center gap-2 rounded-md px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition ${
+                mode === id
+                  ? "border border-cyan-400/20 bg-cyan-400/[0.07] text-cyan-300"
+                  : "border border-transparent text-slate-500 hover:text-slate-200"
+              }`}
+            >
+              <Icon size={13} />
+              {label}
+            </button>
+          ))}
         </div>
-
-        <div className="mb-6 flex gap-3">
-          <button
-            type="button"
-            onClick={() => setMode("manual")}
-            className={`flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-medium transition ${
-              mode === "manual"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <PenLine size={18} />
-            Manual Finding
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMode("vapt")}
-            className={`flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-medium transition ${
-              mode === "vapt"
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <FileText size={18} />
-            VAPT Report
-          </button>
-        </div>
-
-        {mode === "manual" ? (
-          <ManualFinding onInvestigate={onInvestigate} />
-        ) : (
-          <VAPTUpload onInvestigate={onInvestigate} />
-        )}
-      </div>
-    </div>
+      }
+    >
+      {mode === "manual" ? (
+        <ManualFinding onInvestigate={onInvestigate} />
+      ) : (
+        <VAPTUpload onInvestigate={onInvestigate} />
+      )}
+    </PageContainer>
   );
 }

@@ -6,6 +6,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { Finding } from "../api/findings";
+import PageContainer from "../components/PageContainer";
+import { ui } from "../components/ui";
 
 interface ReportsProps {
   findings: Finding[];
@@ -130,41 +132,20 @@ export default function Reports({ findings }: ReportsProps) {
   }
 
   return (
-    <div className="min-h-full bg-[#050910] px-6 py-6 text-slate-200">
-      <div className="mx-auto max-w-7xl">
-
-        <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between print:hidden">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <FileText
-                size={18}
-                className="text-cyan-400"
-              />
-
-              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-400">
-                Reporting
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              Reports
-            </h1>
-
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-              Generate documented ASTRA assessments from
-              processed findings. Reports summarize evidence,
-              context, reasoning, priority and analyst review.
-            </p>
-          </div>
-
-          <div className="flex gap-2">
+    <PageContainer
+      eyebrow="Reporting"
+      icon={<FileText size={13} />}
+      title="Reports"
+      description="Generate documented ASTRA assessments from processed findings. Reports summarise evidence, context, reasoning, priority and analyst review."
+      actions={
+        <>
             <button
               type="button"
               onClick={downloadReport}
               disabled={!selectedFinding}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0a1019] px-4 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+              className={ui.buttonSecondary}
             >
-              <Download size={14} />
+              <Download size={13} />
               Export TXT
             </button>
 
@@ -172,17 +153,18 @@ export default function Reports({ findings }: ReportsProps) {
               type="button"
               onClick={printReport}
               disabled={!selectedFinding}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-40"
+              className={ui.buttonPrimary}
             >
-              <Printer size={14} />
+              <Printer size={13} />
               Print / Save PDF
             </button>
-          </div>
-        </div>
+        </>
+      }
+    >
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5 print:hidden">
 
-          <div className="rounded-xl border border-slate-800 bg-[#070d15] p-4">
+          <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
             <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
               Findings
             </div>
@@ -191,7 +173,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-red-400/10 bg-[#070d15] p-4">
+          <div className="rounded-xl border border-red-400/10 bg-[#0a1019] p-4">
             <div className="text-[9px] uppercase tracking-[0.16em] text-red-400/70">
               High
             </div>
@@ -200,7 +182,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-400/10 bg-[#070d15] p-4">
+          <div className="rounded-xl border border-amber-400/10 bg-[#0a1019] p-4">
             <div className="text-[9px] uppercase tracking-[0.16em] text-amber-400/70">
               Medium
             </div>
@@ -209,7 +191,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-emerald-400/10 bg-[#070d15] p-4">
+          <div className="rounded-xl border border-emerald-400/10 bg-[#0a1019] p-4">
             <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-400/70">
               Low
             </div>
@@ -218,7 +200,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#070d15] p-4">
+          <div className="rounded-xl border border-slate-800 bg-[#0a1019] p-4">
             <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
               Reviewed
             </div>
@@ -231,7 +213,7 @@ export default function Reports({ findings }: ReportsProps) {
 
         <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
 
-          <section className="rounded-xl border border-slate-800 bg-[#070d15] print:hidden">
+          <section className="rounded-xl border border-slate-800 bg-[#0a1019] print:hidden">
 
             <div className="border-b border-slate-800 px-5 py-4">
               <h2 className="text-sm font-semibold text-white">
@@ -293,7 +275,7 @@ export default function Reports({ findings }: ReportsProps) {
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-[#070d15]">
+          <section className="rounded-xl border border-slate-800 bg-[#0a1019]">
 
             {!selectedFinding ? (
               <div className="p-12 text-center">
@@ -357,7 +339,7 @@ export default function Reports({ findings }: ReportsProps) {
 
                 <div className="mb-8 grid gap-3 sm:grid-cols-3">
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
                     <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
                       ASTRA Score
                     </div>
@@ -370,7 +352,7 @@ export default function Reports({ findings }: ReportsProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
                     <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
                       Confidence
                     </div>
@@ -380,7 +362,7 @@ export default function Reports({ findings }: ReportsProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+                  <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
                     <div className="text-[9px] uppercase tracking-[0.16em] text-slate-600">
                       CVSS
                     </div>
@@ -622,8 +604,6 @@ export default function Reports({ findings }: ReportsProps) {
         <div className="mt-6 text-center text-[9px] uppercase tracking-[0.18em] text-slate-700 print:hidden">
           ASTRA v0.2.0 · Assessment reporting layer
         </div>
-
-      </div>
-    </div>
+    </PageContainer>
   );
 }

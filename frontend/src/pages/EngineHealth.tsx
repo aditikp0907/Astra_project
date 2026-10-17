@@ -7,6 +7,7 @@ import {
   Server,
   ShieldCheck,
 } from "lucide-react";
+import PageContainer from "../components/PageContainer";
 
 interface HealthResponse {
   status: string;
@@ -53,27 +54,12 @@ export default function EngineHealth() {
   const healthy = health?.status === "healthy";
 
   return (
-    <main className="relative flex-1 overflow-auto">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.025] [background-image:linear-gradient(rgba(148,163,184,0.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.5)_1px,transparent_1px)] [background-size:48px_48px]" />
-
-      <div className="relative mx-auto max-w-[1680px] p-6 lg:p-8">
-        <header className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
-              <Activity size={13} />
-              System observability
-            </div>
-
-            <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
-              Engine Health
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Operational status of the ASTRA security reasoning engine and
-              canonical assessment pipeline.
-            </p>
-          </div>
-
+    <PageContainer
+      eyebrow="System observability"
+      icon={<Activity size={13} />}
+      title="Engine Health"
+      description="Operational status of the ASTRA security reasoning engine and canonical assessment pipeline."
+      actions={
           <button
             onClick={() => void checkHealth()}
             disabled={loading}
@@ -82,7 +68,8 @@ export default function EngineHealth() {
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
             Refresh health
           </button>
-        </header>
+      }
+    >
 
         {error ? (
           <section className="rounded-xl border border-red-400/20 bg-red-400/[0.04] p-6">
@@ -207,8 +194,7 @@ export default function EngineHealth() {
             </section>
           </>
         )}
-      </div>
-    </main>
+    </PageContainer>
   );
 }
 

@@ -14,6 +14,7 @@ import type {
   RemediationAction,
   SLARecord,
 } from "../api/riskOperations";
+import { ui } from "../components/ui";
 
 interface RiskOperationsProps {
   findingId: string;
@@ -209,7 +210,7 @@ export default function RiskOperations({
         </p>
 
         {error && (
-          <div className="mt-3 rounded-lg border border-red-900/60 bg-red-950/20 px-3 py-2 text-xs text-red-300">
+          <div className={`mt-3 ${ui.error}`}>
             {error}
           </div>
         )}
@@ -219,35 +220,35 @@ export default function RiskOperations({
             value={pathName}
             onChange={(event) => setPathName(event.target.value)}
             placeholder="Path name"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
 
           <input
             value={targetAsset}
             onChange={(event) => setTargetAsset(event.target.value)}
             placeholder="Target asset"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
 
           <input
             value={attackStage}
             onChange={(event) => setAttackStage(event.target.value)}
             placeholder="Attack stage"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
 
           <input
             value={techniqueId}
             onChange={(event) => setTechniqueId(event.target.value)}
             placeholder="MITRE technique ID"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
         </div>
 
         <button
           type="button"
           onClick={() => void handleAddAttackPath()}
-          className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.04]"
+          className={`mt-4 ${ui.buttonPrimary}`}
         >
           Add Attack Path
         </button>
@@ -302,7 +303,7 @@ export default function RiskOperations({
             value={actionTitle}
             onChange={(event) => setActionTitle(event.target.value)}
             placeholder="Remediation action"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
 
           <textarea
@@ -312,21 +313,21 @@ export default function RiskOperations({
             }
             placeholder="Description"
             rows={3}
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
 
           <input
             value={owner}
             onChange={(event) => setOwner(event.target.value)}
             placeholder="Owner"
-            className="rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className={ui.input}
           />
         </div>
 
         <button
           type="button"
           onClick={() => void handleAddRemediation()}
-          className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.04]"
+          className={`mt-4 ${ui.buttonPrimary}`}
         >
           Add Remediation
         </button>
@@ -383,7 +384,7 @@ export default function RiskOperations({
             onChange={(event) =>
               setSlaDays(Number(event.target.value))
             }
-            className="w-24 rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-sm text-white outline-none"
+            className="w-24 rounded-lg border border-slate-800 bg-[#070c13] px-3 py-2.5 text-xs text-slate-300 outline-none transition focus:border-cyan-400/30"
           />
 
           <span className="text-xs text-slate-500">
@@ -393,7 +394,7 @@ export default function RiskOperations({
           <button
             type="button"
             onClick={() => void handleCreateSLA()}
-            className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.04]"
+            className={ui.buttonPrimary}
           >
             Set SLA
           </button>

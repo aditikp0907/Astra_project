@@ -7,7 +7,6 @@ import {
   Loader2,
   Shield,
   Sparkles,
-  Upload,
 } from "lucide-react";
 
 const API_BASE_URL = "http://localhost:8000";
@@ -155,28 +154,7 @@ export default function FindingIntake({
         : "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-300";
 
   return (
-    <main className="relative flex-1 overflow-auto">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.025] [background-image:linear-gradient(rgba(148,163,184,0.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.5)_1px,transparent_1px)] [background-size:48px_48px]" />
-
-      <div className="relative mx-auto max-w-[1280px] p-6 lg:p-8">
-
-        <header className="mb-8">
-          <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
-            <Upload size={13} />
-            Assessment intake
-          </div>
-
-          <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
-            VAPT Report Upload
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Upload a vulnerability assessment report and let ASTRA
-            extract findings, enrich available intelligence, and
-            calculate contextual priority.
-          </p>
-        </header>
-
+      <div>
         {error && (
           <section className="mb-6 rounded-xl border border-red-400/20 bg-red-400/[0.04] p-5">
             <div className="flex items-start gap-3">
@@ -631,7 +609,6 @@ export default function FindingIntake({
           </section>
         )}
       </div>
-    </main>
   );
 }
 

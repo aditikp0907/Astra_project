@@ -1,5 +1,6 @@
 import { Activity, AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import type { Finding } from "../api/findings";
+import PageContainer from "../components/PageContainer";
 
 interface ThreatIntelligenceProps {
   findings: Finding[];
@@ -15,7 +16,7 @@ function ThreatBadge({
   active: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+    <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           {label}
@@ -81,26 +82,12 @@ export default function ThreatIntelligence({
     });
 
   return (
-    <div className="min-h-full bg-[#050910] px-6 py-6 text-slate-200">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-6">
-          <div className="mb-2 flex items-center gap-2">
-            <Activity size={18} className="text-cyan-400" />
-            <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-400">
-              Threat Intelligence
-            </span>
-          </div>
-
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
-            Threat Intelligence
-          </h1>
-
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-            Evidence-driven threat context available to ASTRA. This view
-            presents EPSS, CISA KEV, CTI availability and MITRE ATT&amp;CK
-            evidence without changing authoritative vulnerability scores.
-          </p>
-        </div>
+    <PageContainer
+      eyebrow="Threat evidence"
+      icon={<Activity size={13} />}
+      title="Threat Intelligence"
+      description="EPSS, CISA KEV, CTI availability and MITRE ATT&CK evidence available to ASTRA. Authoritative vulnerability scores are not changed."
+    >
 
         <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <ThreatBadge
@@ -128,7 +115,7 @@ export default function ThreatIntelligence({
           />
         </section>
 
-        <section className="mb-6 rounded-xl border border-cyan-400/10 bg-[#070d15] p-5">
+        <section className="mb-6 rounded-xl border border-cyan-400/10 bg-[#0a1019] p-5">
           <div className="mb-4 flex items-center gap-2">
             <ShieldAlert size={16} className="text-cyan-400" />
             <h2 className="text-sm font-semibold text-white">
@@ -137,7 +124,7 @@ export default function ThreatIntelligence({
           </div>
 
           <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
               <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
                 EPSS
               </div>
@@ -147,7 +134,7 @@ export default function ThreatIntelligence({
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
               <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
                 CISA KEV
               </div>
@@ -157,7 +144,7 @@ export default function ThreatIntelligence({
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#080e16] p-4">
+            <div className="rounded-lg border border-slate-800 bg-[#080e17] p-4">
               <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">
                 MITRE ATT&amp;CK
               </div>
@@ -169,7 +156,7 @@ export default function ThreatIntelligence({
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#070d15]">
+        <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019]">
           <div className="border-b border-slate-800 px-5 py-4">
             <h2 className="text-sm font-semibold text-white">
               Findings with Threat Evidence
@@ -248,7 +235,6 @@ export default function ThreatIntelligence({
             </div>
           )}
         </section>
-      </div>
-    </div>
+    </PageContainer>
   );
 }

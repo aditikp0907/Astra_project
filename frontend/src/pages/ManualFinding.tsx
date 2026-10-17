@@ -1,6 +1,7 @@
 ﻿import { useState } from "react"
 import type { Finding } from "../api/findings"
 import { Search, ShieldCheck } from "lucide-react"
+import { ui } from "../components/ui"
 
 interface FindingIntakeProps {
   onInvestigate: (finding: Finding) => void
@@ -165,117 +166,90 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="text-sm font-medium text-sky-400">
-          Vulnerability Management
-        </p>
-
-        <h1 className="mt-1 text-3xl font-semibold text-slate-100">
-          Add Finding
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-400">
-          Provide vulnerability and asset context for ASTRA assessment.
-        </p>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="rounded-lg bg-sky-500/10 p-2">
-              <ShieldCheck className="h-5 w-5 text-sky-400" />
-            </div>
-
-            <div>
-              <h2 className="font-semibold text-slate-100">
-                Finding Details
-              </h2>
-
-              <p className="text-xs text-slate-500">
-                Enter the available vulnerability information.
-              </p>
-            </div>
+    <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+      <section className={ui.panel}>
+        <div className={ui.panelHeader}>
+          <div className={ui.eyebrow}>
+            <ShieldCheck size={13} />
+            Finding details
           </div>
+          <h2 className={ui.sectionTitle}>Vulnerability and asset context</h2>
+          <p className={ui.sectionDescription}>
+            Enter the information you have. Unknown values stay unknown.
+          </p>
+        </div>
 
+        <div className={ui.panelBody}>
           <div className="grid gap-5 md:grid-cols-2">
             <label className="space-y-2">
-              <span className="text-sm text-slate-300">CVE ID</span>
-
+              <span className={ui.label}>CVE ID</span>
               <input
                 value={cveId}
                 onChange={(e) => setCveId(e.target.value.toUpperCase())}
                 placeholder="CVE-2024-3094"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={ui.input}
               />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm text-slate-300">Asset Name</span>
-
+              <span className={ui.label}>Asset name</span>
               <input
                 value={assetName}
                 onChange={(e) => setAssetName(e.target.value)}
                 placeholder="Production Web Server"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={ui.input}
               />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm text-slate-300">IP / Hostname</span>
-
+              <span className={ui.label}>IP / Hostname</span>
               <input
                 value={assetIp}
                 onChange={(e) => setAssetIp(e.target.value)}
                 placeholder="10.10.10.20"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+                className={ui.input}
               />
             </label>
 
-            <label className="flex items-center gap-3 pt-7">
+            <label className="flex items-center gap-3 md:pt-6">
               <input
                 type="checkbox"
                 checked={internetFacing}
                 onChange={(e) => setInternetFacing(e.target.checked)}
-                className="h-4 w-4 accent-sky-500"
+                className="h-4 w-4 accent-cyan-400"
               />
-
-              <span className="text-sm text-slate-300">
+              <span className="text-xs text-slate-300">
                 Internet-facing asset
               </span>
             </label>
 
             <SelectField
-              label="Asset Criticality"
+              label="Asset criticality"
               value={assetCriticality}
               onChange={setAssetCriticality}
             />
 
             <SelectField
-              label="Data Sensitivity"
+              label="Data sensitivity"
               value={dataSensitivity}
               onChange={setDataSensitivity}
             />
           </div>
 
           <div className="mt-8 border-t border-slate-800 pt-6">
-            <h3 className="mb-4 text-sm font-semibold text-slate-200">
-              Environmental Impact
-            </h3>
+            <div className={ui.label}>Environmental impact</div>
 
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="mt-4 grid gap-5 md:grid-cols-3">
               <SelectField
                 label="Confidentiality"
                 value={confidentiality}
                 onChange={setConfidentiality}
               />
-
               <SelectField
                 label="Integrity"
                 value={integrity}
                 onChange={setIntegrity}
               />
-
               <SelectField
                 label="Availability"
                 value={availability}
@@ -284,36 +258,33 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
             </div>
           </div>
 
-          {error && (
-            <div className="mt-6 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-              {error}
-            </div>
-          )}
+          {error && <div className={`mt-6 ${ui.error}`}>{error}</div>}
 
           <button
             onClick={handleAssess}
             disabled={loading}
-            className="mt-8 inline-flex items-center gap-2 rounded-lg bg-sky-500 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className={`mt-8 ${ui.buttonPrimary}`}
           >
-            <Search className="h-4 w-4" />
+            <Search size={13} />
             {loading ? "Assessing..." : "Enrich & Assess"}
           </button>
         </div>
+      </section>
 
-        <div className="h-fit rounded-2xl border border-slate-800 bg-slate-950/70 p-6">
-          <h2 className="font-semibold text-slate-100">
-            What ASTRA will do
-          </h2>
-
-          <div className="mt-5 space-y-4 text-sm text-slate-400">
-            <Step number="01" text="Validate the finding information." />
-            <Step number="02" text="Retrieve vulnerability intelligence." />
-            <Step number="03" text="Add threat and environmental context." />
-            <Step number="04" text="Apply transparent ASTRA reasoning." />
-            <Step number="05" text="Return priority, confidence and evidence." />
-          </div>
+      <section className={`h-fit ${ui.panel}`}>
+        <div className={ui.panelHeader}>
+          <div className={ui.eyebrow}>Assessment pipeline</div>
+          <h2 className={ui.sectionTitle}>What ASTRA will do</h2>
         </div>
-      </div>
+
+        <div className={`${ui.panelBody} space-y-2.5`}>
+          <Step number="01" text="Validate the finding information." />
+          <Step number="02" text="Retrieve vulnerability intelligence." />
+          <Step number="03" text="Add threat and environmental context." />
+          <Step number="04" text="Apply transparent ASTRA reasoning." />
+          <Step number="05" text="Return priority, confidence and evidence." />
+        </div>
+      </section>
     </div>
   )
 }
@@ -329,12 +300,11 @@ function SelectField({
 }) {
   return (
     <label className="space-y-2">
-      <span className="text-sm text-slate-300">{label}</span>
-
+      <span className={ui.label}>{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+        className={ui.input}
       >
         <option value="low">Low</option>
         <option value="medium">Medium</option>
@@ -346,13 +316,13 @@ function SelectField({
 
 function Step({ number, text }: { number: string; text: string }) {
   return (
-    <div className="flex gap-3">
-      <span className="text-xs font-semibold text-sky-400">{number}</span>
-      <span>{text}</span>
+    <div className={`flex gap-3 p-3 ${ui.inset}`}>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[9px] font-semibold text-cyan-300">
+        {number}
+      </span>
+      <span className="self-center text-[11px] leading-5 text-slate-400">
+        {text}
+      </span>
     </div>
   )
 }
-
-
-
-

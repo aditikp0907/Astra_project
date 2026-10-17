@@ -10,6 +10,7 @@ import { ArrowUpRight, AlertTriangle,
   Zap, } from "lucide-react";
 
 import type { Finding } from "../api/findings";
+import PageContainer from "../components/PageContainer";
 
 interface FindingsProps {
   findings: Finding[];
@@ -174,28 +175,13 @@ export default function Findings({
   const kevCount = findings.filter((f) => f.kev_listed).length;
 
   return (
-    <main className="relative flex-1 overflow-auto">
-      <div className="pointer-events-none absolute inset-0 opacity-[0.02] [background-image:linear-gradient(rgba(148,163,184,0.5)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.5)_1px,transparent_1px)] [background-size:48px_48px]" />
-
-      <div className="relative mx-auto max-w-[1680px] p-6 lg:p-8">
-        <header className="mb-7 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.22em] text-cyan-400/70">
-              <Shield size={13} />
-              Vulnerability intelligence
-            </div>
-
-            <h1 className="text-3xl font-semibold tracking-tight text-white">
-              Findings
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Review vulnerability findings, contextual risk signals and ASTRA
-              prioritisation decisions.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
+    <PageContainer
+      eyebrow="Vulnerability intelligence"
+      icon={<Shield size={13} />}
+      title="Findings"
+      description="Review vulnerability findings, contextual risk signals and ASTRA prioritisation decisions."
+      actions={
+          <>
             <div className="rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3">
               <div className="text-[8px] uppercase tracking-[0.18em] text-slate-600">
                 Findings
@@ -213,8 +199,9 @@ export default function Findings({
                 {kevCount}
               </div>
             </div>
-          </div>
-        </header>
+          </>
+      }
+    >
 
         {!hasFindings && (
           <section className="mb-5 rounded-xl border border-amber-400/10 bg-amber-400/[0.025] p-4">
@@ -562,8 +549,7 @@ export default function Findings({
             </div>
           </div>
         </section>
-      </div>
-    </main>
+    </PageContainer>
   );
 }
 

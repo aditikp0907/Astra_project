@@ -1,5 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import type { Finding } from "../api/findings";
+import { FlaskConical, Gavel, History, Play, Save, SlidersHorizontal } from "lucide-react";
+import PageContainer from "../components/PageContainer";
+import { ui } from "../components/ui";
 
 interface DecisionLabProps {
   findings: Finding[];
@@ -36,13 +39,6 @@ interface HistoryItem {
 }
 
 const API = "http://127.0.0.1:8000";
-
-const panel: React.CSSProperties = {
-  background: "var(--panel, #111827)",
-  border: "1px solid var(--border, #263244)",
-  borderRadius: 12,
-  padding: 20,
-};
 
 export default function DecisionLab({
   findings,
@@ -222,468 +218,353 @@ export default function DecisionLab({
     }
   };
 
+  const header = {
+    eyebrow: "Governance simulation",
+    icon: <FlaskConical size={13} />,
+    title: "Decision Lab",
+    description:
+      "Simulate context changes, record analyst risk decisions and review prioritisation history. CVSS remains authoritative and unchanged.",
+  };
+
   if (!findings.length) {
     return (
-      <div style={panel}>
-        <h2>Decision Lab</h2>
-        <p>No findings are available.</p>
-      </div>
+      <PageContainer {...header}>
+        <div className={`${ui.panel} p-6 text-sm text-slate-500`}>
+          No findings are available. Add a finding to use the Decision Lab.
+        </div>
+      </PageContainer>
     );
   }
 
+  const saved = message === "Risk decision saved successfully.";
+
   return (
-    <div className="decision-lab-page" style={{ display: "grid", gap: 20 }}>
-      <style>{`
-        .decision-lab-page select,
-        .decision-lab-page input,
-        .decision-lab-page textarea {
-          background: #0b1220 !important;
-          color: #e5e7eb !important;
-          border: 1px solid #263244 !important;
-          border-radius: 8px !important;
-          box-sizing: border-box !important;
-          color-scheme: dark !important;
-        }
-
-        .decision-lab-page select {
-          width: 100%;
-          min-height: 40px;
-          padding: 9px 12px !important;
-          cursor: pointer;
-        }
-
-        .decision-lab-page select option {
-          background: #0b1220 !important;
-          color: #e5e7eb !important;
-        }
-
-        .decision-lab-page input[type="date"] {
-          width: 100%;
-          min-height: 40px;
-          padding: 9px 12px !important;
-        }
-
-        .decision-lab-page textarea {
-          width: 100% !important;
-          min-height: 150px !important;
-          padding: 12px 14px !important;
-          resize: vertical;
-          line-height: 1.6;
-          font-family: inherit;
-          font-size: 14px;
-          caret-color: #22d3ee !important;
-        }
-
-        .decision-lab-page select:focus,
-        .decision-lab-page input:focus,
-        .decision-lab-page textarea:focus {
-          outline: none !important;
-          border-color: #22d3ee !important;
-          box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.12) !important;
-        }
-
-        .decision-lab-page textarea::placeholder {
-          color: #64748b !important;
-          opacity: 1;
-        }
-      `}</style>
-      <div>
-        <h1 style={{ marginBottom: 6 }}>Decision Lab</h1>
-        <p style={{ opacity: 0.7, marginTop: 0 }}>
-          Simulate context, record analyst decisions, and review
-          prioritization history. CVSS remains authoritative and unchanged.
-        </p>
-      </div>
-
-      <div style={panel}>
-        <label>
-          Finding
-          <select
-            value={findingId}
-            onChange={(event) => {
-              setFindingId(event.target.value);
-              setWhatIf(null);
-              setError("");
-            }}
-            style={{
-              display: "block",
-              width: "100%",
-              padding: 10,
-              marginTop: 6,
-            }}
-          >
-            {findings.map((item) => (
-              <option key={item.finding_id} value={item.finding_id}>
-                {item.title || "Untitled Finding"} - {item.finding_id}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
+    <PageContainer
+      {...header}
+      actions={
+        <select
+          value={findingId}
+          onChange={(event) => {
+            setFindingId(event.target.value);
+            setWhatIf(null);
+            setError("");
+          }}
+          className="h-10 min-w-[280px] rounded-lg border border-slate-800 bg-[#070c13] px-3 text-xs text-slate-300 outline-none focus:border-cyan-400/30"
+        >
+          {findings.map((item) => (
+            <option key={item.finding_id} value={item.finding_id}>
+              {item.title || "Untitled finding"} · {item.finding_id}
+            </option>
+          ))}
+        </select>
+      }
+    >
       {finding && (
-        <>
-          <section style={panel}>
-            <h2>1. What-If Analysis</h2>
-
-            <p style={{ opacity: 0.7 }}>
-              Changes are temporary. ASTRA evaluates a deep copy through the
-              real reasoning engine. The original finding is not saved.
-            </p>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(190px, 1fr))",
-                gap: 14,
-              }}
-            >
-              <label>
-                Internet Facing
-                <select
-                  value={
-                    internetFacing === null
-                      ? ""
-                      : internetFacing
-                        ? "true"
-                        : "false"
-                  }
-                  onChange={(event) =>
-                    setInternetFacing(
-                      event.target.value === ""
-                        ? null
-                        : event.target.value === "true",
-                    )
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
-                </select>
-              </label>
-
-              <label>
-                Asset Criticality
-                <select
-                  value={assetCriticality}
-                  onChange={(event) =>
-                    setAssetCriticality(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-
-              <label>
-                Data Sensitivity
-                <select
-                  value={dataSensitivity}
-                  onChange={(event) =>
-                    setDataSensitivity(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-
-              <label>
-                Confidentiality
-                <select
-                  value={confidentiality}
-                  onChange={(event) =>
-                    setConfidentiality(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-
-              <label>
-                Integrity
-                <select
-                  value={integrity}
-                  onChange={(event) =>
-                    setIntegrity(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
-
-              <label>
-                Availability
-                <select
-                  value={availability}
-                  onChange={(event) =>
-                    setAvailability(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Keep current</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </label>
+        <div className="space-y-6">
+          <section className={ui.panel}>
+            <div className={ui.panelHeader}>
+              <div className={ui.eyebrow}>
+                <SlidersHorizontal size={13} />
+                01 · What-if analysis
+              </div>
+              <h2 className={ui.sectionTitle}>Simulate environmental context</h2>
+              <p className={ui.sectionDescription}>
+                Changes are temporary. ASTRA re-runs its reasoning on a copy
+                of the finding; the original finding is not saved.
+              </p>
             </div>
 
-            <button
-              onClick={() => void runWhatIf()}
-              disabled={loading}
-              style={{ marginTop: 18, padding: "10px 18px" }}
-            >
-              {loading ? "Simulating..." : "Run What-If"}
-            </button>
+            <div className={ui.panelBody}>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+                <label className="space-y-2">
+                  <span className={ui.label}>Internet-facing</span>
+                  <select
+                    value={
+                      internetFacing === null
+                        ? ""
+                        : internetFacing
+                          ? "true"
+                          : "false"
+                    }
+                    onChange={(event) =>
+                      setInternetFacing(
+                        event.target.value === ""
+                          ? null
+                          : event.target.value === "true",
+                      )
+                    }
+                    className={ui.input}
+                  >
+                    <option value="">Keep current</option>
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                  </select>
+                </label>
 
-            {error && (
-              <p style={{ color: "#ef4444" }}>{error}</p>
-            )}
-
-            {whatIf && (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(180px, 1fr))",
-                  gap: 12,
-                  marginTop: 20,
-                }}
-              >
-                <div style={panel}>
-                  <strong>Current ASTRA</strong>
-                  <div style={{ fontSize: 28, marginTop: 8 }}>
-                    {whatIf.current.astra_score ?? "-”"}
-                  </div>
-                  <div>{whatIf.current.priority || "-”"}</div>
-                </div>
-
-                <div style={panel}>
-                  <strong>Simulated ASTRA</strong>
-                  <div style={{ fontSize: 28, marginTop: 8 }}>
-                    {whatIf.simulated.astra_score ?? "-”"}
-                  </div>
-                  <div>{whatIf.simulated.priority || "-”"}</div>
-                </div>
-
-                <div style={panel}>
-                  <strong>CVSS</strong>
-                  <div style={{ fontSize: 28, marginTop: 8 }}>
-                    {whatIf.current.cvss_score ?? "-”"}
-                  </div>
-                  <div style={{ opacity: 0.7 }}>
-                    Unchanged
-                  </div>
-                </div>
+                <LevelSelect
+                  label="Asset criticality"
+                  value={assetCriticality}
+                  onChange={setAssetCriticality}
+                />
+                <LevelSelect
+                  label="Data sensitivity"
+                  value={dataSensitivity}
+                  onChange={setDataSensitivity}
+                />
+                <LevelSelect
+                  label="Confidentiality"
+                  value={confidentiality}
+                  onChange={setConfidentiality}
+                />
+                <LevelSelect
+                  label="Integrity"
+                  value={integrity}
+                  onChange={setIntegrity}
+                />
+                <LevelSelect
+                  label="Availability"
+                  value={availability}
+                  onChange={setAvailability}
+                />
               </div>
-            )}
+
+              <button
+                onClick={() => void runWhatIf()}
+                disabled={loading}
+                className={`mt-6 ${ui.buttonPrimary}`}
+              >
+                <Play size={13} />
+                {loading ? "Simulating..." : "Run what-if"}
+              </button>
+
+              {error && <div className={`mt-5 ${ui.error}`}>{error}</div>}
+
+              {whatIf && (
+                <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
+                  <div className="grid grid-cols-3 gap-3">
+                    <ResultBox
+                      label="Current ASTRA"
+                      value={whatIf.current.astra_score}
+                      detail={whatIf.current.priority}
+                    />
+                    <ResultBox
+                      label="Simulated ASTRA"
+                      value={whatIf.simulated.astra_score}
+                      detail={whatIf.simulated.priority}
+                      highlight
+                    />
+                    <ResultBox
+                      label="CVSS"
+                      value={whatIf.current.cvss_score}
+                      detail="Unchanged"
+                    />
+                  </div>
+
+                  <div className={`${ui.inset} p-4`}>
+                    <div className={ui.label}>Simulated reasoning</div>
+                    {whatIf.simulated.reasons.length ? (
+                      <ul className="mt-3 space-y-1.5">
+                        {whatIf.simulated.reasons.map((item) => (
+                          <li key={item} className={ui.muted}>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className={`mt-3 ${ui.muted}`}>
+                        No reasoning factors were triggered.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </section>
 
-          <section style={panel}>
-            <h2>2. Risk Acceptance</h2>
+          <section className={ui.panel}>
+            <div className={ui.panelHeader}>
+              <div className={ui.eyebrow}>
+                <Gavel size={13} />
+                02 · Risk acceptance
+              </div>
+              <h2 className={ui.sectionTitle}>Record an analyst decision</h2>
+              <p className={ui.sectionDescription}>
+                Governance decisions are stored with a mandatory reason.
+              </p>
+            </div>
 
-            <p style={{ opacity: 0.7 }}>
-              Analyst governance decision. A reason is mandatory.
-            </p>
+            <div className={ui.panelBody}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-2">
+                  <span className={ui.label}>Decision</span>
+                  <select
+                    value={decision}
+                    onChange={(event) => setDecision(event.target.value)}
+                    className={ui.input}
+                  >
+                    <option value="">Select decision</option>
+                    <option value="accepted">Accepted</option>
+                    <option value="deferred">Deferred</option>
+                    <option value="cleared">Cleared</option>
+                  </select>
+                </label>
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns:
-                  "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: 14,
-              }}
-            >
-              <label>
-                Decision
-                <select
-                  value={decision}
-                  onChange={(event) =>
-                    setDecision(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
-                >
-                  <option value="">Select decision</option>
-                  <option value="accepted">Accepted</option>
-                  <option value="deferred">Deferred</option>
-                  <option value="cleared">Cleared</option>
-                </select>
-              </label>
+                <label className="space-y-2">
+                  <span className={ui.label}>Expiry date</span>
+                  <input
+                    type="date"
+                    value={expiryDate}
+                    onChange={(event) => setExpiryDate(event.target.value)}
+                    className={`${ui.input} [color-scheme:dark]`}
+                  />
+                </label>
+              </div>
 
-              <label>
-                Expiry Date
-                <input
-                  type="date"
-                  value={expiryDate}
-                  onChange={(event) =>
-                    setExpiryDate(event.target.value)
-                  }
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: 9,
-                  }}
+              <label className="mt-4 block space-y-2">
+                <span className={ui.label}>Decision reason</span>
+                <textarea
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder="Explain the analyst decision..."
+                  rows={4}
+                  className={`${ui.input} min-h-[120px] resize-y leading-5`}
                 />
               </label>
+
+              <button
+                onClick={() => void saveDecision()}
+                disabled={saving}
+                className={`mt-6 ${ui.buttonPrimary}`}
+              >
+                <Save size={13} />
+                {saving ? "Saving..." : "Save risk decision"}
+              </button>
+
+              {message && (
+                <div className={`mt-5 ${saved ? ui.success : ui.error}`}>
+                  {message}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className={ui.panel}>
+            <div className={ui.panelHeader}>
+              <div className={ui.eyebrow}>
+                <History size={13} />
+                03 · Prioritisation history
+              </div>
+              <h2 className={ui.sectionTitle}>Decision history</h2>
+              <p className={ui.sectionDescription}>
+                Persistent governance events for this finding. What-if
+                simulations are not stored.
+              </p>
             </div>
 
-            <label
-              style={{
-                display: "block",
-                marginTop: 14,
-              }}
-            >
-              Reason
-              <textarea
-                value={reason}
-                onChange={(event) =>
-                  setReason(event.target.value)
-                }
-                placeholder="Explain the analyst decision..."
-                rows={4}
-                style={{
-                  display: "block",
-                  width: "100%",
-                  padding: 10,
-                  marginTop: 6,
-                  resize: "vertical",
-                }}
-              />
-            </label>
+            <div className={`${ui.panelBody} space-y-2.5`}>
+              {historyError && <div className={ui.error}>{historyError}</div>}
 
-            <button
-              onClick={() => void saveDecision()}
-              disabled={saving}
-              style={{
-                marginTop: 14,
-                padding: "10px 18px",
-              }}
-            >
-              {saving ? "Saving..." : "Save Risk Decision"}
-            </button>
+              {!history.length && !historyError && (
+                <p className={ui.muted}>
+                  No prioritisation or governance events recorded yet.
+                </p>
+              )}
 
-            {message && <p>{message}</p>}
-          </section>
-
-          <section style={panel}>
-            <h2>3. Prioritization History</h2>
-
-            <p style={{ opacity: 0.7 }}>
-              Persistent analyst governance events for this finding.
-              What-If simulations are not stored as risk changes.
-            </p>
-
-            {historyError && (
-              <p style={{ color: "#ef4444" }}>
-                {historyError}
-              </p>
-            )}
-
-            {!history.length && !historyError && (
-              <p style={{ opacity: 0.6 }}>
-                No prioritization or governance events recorded yet.
-              </p>
-            )}
-
-            {history.map((item) => (
-              <div
-                key={item.id}
-                style={{
-                  borderTop:
-                    "1px solid var(--border, #263244)",
-                  padding: "12px 0",
-                }}
-              >
-                <strong>
-                  {item.event_type.replaceAll("_", " ")}
-                </strong>
-
-                <div style={{ opacity: 0.8, marginTop: 4 }}>
-                  {item.previous_score ?? "-”"}
-                  {" -’ "}
-                  {item.new_score ?? "-”"}
-                  {" - "}
-                  {item.previous_priority || "-”"}
-                  {" -’ "}
-                  {item.new_priority || "-”"}
-                </div>
-
-                {item.decision && (
-                  <div style={{ marginTop: 4 }}>
-                    Decision: {item.decision}
+              {history.map((item) => (
+                <div key={item.id} className={`${ui.inset} p-4`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium capitalize text-slate-200">
+                      {item.event_type.replaceAll("_", " ")}
+                    </span>
+                    <span className="text-[10px] text-slate-600">
+                      {new Date(item.created_at).toLocaleString()}
+                    </span>
                   </div>
-                )}
 
-                {item.reason && (
-                  <div style={{ marginTop: 4 }}>
-                    Reason: {item.reason}
+                  <div className="mt-2 text-[11px] text-slate-500">
+                    Score {item.previous_score ?? "—"} → {item.new_score ?? "—"}
+                    {" · "}
+                    Priority {item.previous_priority || "—"} →{" "}
+                    {item.new_priority || "—"}
                   </div>
-                )}
 
-                <div
-                  style={{
-                    opacity: 0.55,
-                    marginTop: 4,
-                  }}
-                >
-                  {new Date(
-                    item.created_at,
-                  ).toLocaleString()}
+                  {item.decision && (
+                    <div className="mt-1 text-[11px] text-slate-400">
+                      Decision: <span className="capitalize">{item.decision}</span>
+                    </div>
+                  )}
+
+                  {item.reason && (
+                    <div className="mt-1 text-[11px] text-slate-400">
+                      Reason: {item.reason}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
-        </>
+        </div>
       )}
-    </div>
+    </PageContainer>
   );
 }
 
+function LevelSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="space-y-2">
+      <span className={ui.label}>{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={ui.input}
+      >
+        <option value="">Keep current</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </label>
+  );
+}
 
-
-
+function ResultBox({
+  label,
+  value,
+  detail,
+  highlight = false,
+}: {
+  label: string;
+  value: number | null;
+  detail: string | null;
+  highlight?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-lg border p-4 ${
+        highlight
+          ? "border-cyan-400/20 bg-cyan-400/[0.04]"
+          : "border-slate-800 bg-[#080e17]"
+      }`}
+    >
+      <div className={ui.label}>{label}</div>
+      <div
+        className={`mt-3 text-2xl font-semibold ${
+          highlight ? "text-cyan-300" : "text-white"
+        }`}
+      >
+        {value ?? "—"}
+      </div>
+      <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-slate-500">
+        {detail || "—"}
+      </div>
+    </div>
+  );
+}

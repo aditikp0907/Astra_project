@@ -1,5 +1,8 @@
 ﻿import { AlertTriangle, Database, Globe2, Search, Server, ShieldCheck } from "lucide-react"
+import { useState } from "react"
 import type { Finding } from "../api/findings"
+import PageContainer from "../components/PageContainer"
+import { ui } from "../components/ui"
 
 interface AssetsProps {
   findings: Finding[]
@@ -10,11 +13,11 @@ function LevelBadge({ value }: { value: string | null | undefined }) {
 
   const styles =
     normalized === "high"
-      ? "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-300"
+      ? "border-red-400/20 bg-red-400/10 text-red-300"
       : normalized === "medium"
-        ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300"
+        ? "border-amber-400/20 bg-amber-400/10 text-amber-300"
         : normalized === "low"
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300"
+          ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
           : "border-slate-800 bg-[#080e17] text-slate-400"
 
   return (
@@ -26,9 +29,9 @@ function LevelBadge({ value }: { value: string | null | undefined }) {
 
 function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
   const styles = {
-    HIGH: "border-red-200 bg-red-50 text-red-700 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-300",
-    MEDIUM: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300",
-    LOW: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300",
+    HIGH: "border-red-400/20 bg-red-400/10 text-red-300",
+    MEDIUM: "border-amber-400/20 bg-amber-400/10 text-amber-300",
+    LOW: "border-emerald-400/20 bg-emerald-400/10 text-emerald-300",
   }
 
   return (
@@ -39,6 +42,7 @@ function PriorityBadge({ priority }: { priority: Finding["priority"] }) {
 }
 
 export default function Assets({ findings }: AssetsProps) {
+  const [query, setQuery] = useState("")
   const assetMap = new Map<string, Finding[]>()
 
   findings.forEach((finding) => {
@@ -91,89 +95,92 @@ export default function Assets({ findings }: AssetsProps) {
     }
   })
 
+  const search = query.trim().toLowerCase()
+
+  const visibleAssets = search
+    ? assets.filter((asset) =>
+        [
+          asset.assetName,
+          ...asset.assetFindings.flatMap((item) => [
+            item.asset_ip,
+            item.cve_id,
+            item.title,
+          ]),
+        ].some((value) => value?.toLowerCase().includes(search))
+      )
+    : assets
+
   const internetFacing = assets.filter((asset) => asset.first.internet_facing).length
   const criticalAssets = assets.filter((asset) => asset.first.asset_criticality === "high").length
   const sensitiveAssets = assets.filter((asset) => asset.first.data_sensitivity === "high").length
 
   return (
-    <div className="min-h-full bg-[#060a10] text-slate-200">
-      <div className="border-b border-slate-800/70 bg-[#070c13]">
-        <div className="mx-auto max-w-[1500px] px-6 py-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-sky-600 dark:text-sky-400">
-                Asset Intelligence
-              </p>
-
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-100">
-                Environmental context
-              </h1>
-
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-                Understand the systems behind your findings and the environmental factors that influence ASTRA prioritisation.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#080e17] px-3 py-2 text-xs text-slate-400">
-              <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400" />
-              Context engine active
-            </div>
-          </div>
+    <PageContainer
+      eyebrow="Environmental context"
+      icon={<Server size={13} />}
+      title="Asset Intelligence"
+      description="Understand the systems behind your findings and the environmental factors that influence ASTRA prioritisation."
+      actions={
+        <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-[#0a1019] px-4 py-3 text-[10px] font-medium text-slate-400">
+          <ShieldCheck size={13} className="text-emerald-400" />
+          Context engine active
         </div>
-      </div>
-
-      <main className="mx-auto max-w-[1500px] space-y-7 px-6 py-7 lg:px-8">
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      }
+    >
+      <div className="space-y-6">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Assets", assets.length, "Assets represented in current findings", <Server size={17} className="text-sky-600 dark:text-sky-400" />],
-            ["Internet-facing", internetFacing, "Assets with direct external exposure", <Globe2 size={17} className="text-rose-600 dark:text-rose-300" />],
-            ["High criticality", criticalAssets, "Assets marked highly critical", <AlertTriangle size={17} className="text-amber-600 dark:text-amber-400" />],
-            ["Sensitive data", sensitiveAssets, "Assets containing highly sensitive data", <Database size={17} className="text-violet-600 dark:text-violet-400" />],
+            ["Assets", assets.length, "Assets represented in current findings", <Server size={16} className="text-cyan-300" />],
+            ["Internet-facing", internetFacing, "Assets with direct external exposure", <Globe2 size={16} className="text-red-300" />],
+            ["High criticality", criticalAssets, "Assets marked highly critical", <AlertTriangle size={16} className="text-amber-300" />],
+            ["Sensitive data", sensitiveAssets, "Assets containing highly sensitive data", <Database size={16} className="text-violet-300" />],
           ].map(([label, value, detail, icon]) => (
             <div
               key={String(label)}
-              className="rounded-xl border border-slate-800 bg-[#0a1019] p-5 shadow-none shadow-none"
+              className="rounded-xl border border-slate-800 bg-[#0a1019] p-5"
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-600">
                   {label}
-                </p>
-                {icon}
+                </span>
+                <span className="opacity-70">{icon}</span>
               </div>
 
-              <p className="mt-3 text-2xl font-semibold text-slate-100">
+              <div className="mt-4 text-3xl font-semibold tracking-tight text-white">
                 {value}
-              </p>
+              </div>
 
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-2 text-[11px] text-slate-600">
                 {detail}
-              </p>
+              </div>
             </div>
           ))}
         </section>
 
-        <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0a1019] p-4 shadow-none md:flex-row md:items-center">
+        <section className="flex flex-col justify-between gap-4 rounded-xl border border-slate-800 bg-[#0a1019] p-4 md:flex-row md:items-center">
           <div className="relative max-w-md flex-1">
             <Search
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700"
             />
 
             <input
               type="text"
-              placeholder="Search assets..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-slate-200 outline-none placeholder:text-slate-400 focus:border-sky-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:placeholder:text-slate-600"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search assets, IPs or CVEs..."
+              className={`${ui.input} h-10 pl-9`}
             />
           </div>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {assets.length} asset{assets.length === 1 ? "" : "s"} in scope
+          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-600">
+            {visibleAssets.length} of {assets.length} asset{assets.length === 1 ? "" : "s"}
           </p>
         </section>
 
         <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0a1019] shadow-none shadow-none">
           <div className="border-b border-slate-800 px-5 py-4">
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">
               Asset inventory
             </p>
 
@@ -198,7 +205,7 @@ export default function Assets({ findings }: AssetsProps) {
                   ].map((heading) => (
                     <th
                       key={heading}
-                      className="px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400"
+                      className="px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400"
                     >
                       {heading}
                     </th>
@@ -207,7 +214,7 @@ export default function Assets({ findings }: AssetsProps) {
               </thead>
 
               <tbody>
-                {assets.map((asset) => (
+                {visibleAssets.map((asset) => (
                   <tr
                     key={asset.assetName}
                     className="border-b border-slate-800/70 transition hover:bg-slate-800/50"
@@ -215,7 +222,7 @@ export default function Assets({ findings }: AssetsProps) {
                     <td className="px-5 py-5">
                       <div className="flex items-center gap-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-[#080e17]">
-                          <Server size={16} className="text-sky-600 dark:text-sky-400" />
+                          <Server size={16} className="text-sky-400" />
                         </div>
 
                         <div>
@@ -223,7 +230,7 @@ export default function Assets({ findings }: AssetsProps) {
                             {asset.assetName}
                           </p>
 
-                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          <p className="mt-1 text-xs text-slate-400">
                             {asset.first.asset_ip ?? "IP unavailable"}
                           </p>
                         </div>
@@ -244,12 +251,12 @@ export default function Assets({ findings }: AssetsProps) {
                           size={15}
                           className={
                             asset.first.internet_facing
-                              ? "text-rose-600 dark:text-rose-300"
-                              : "text-slate-400 dark:text-slate-600"
+                              ? "text-rose-300"
+                              : "text-slate-600"
                           }
                         />
 
-                        <span className="text-sm text-slate-700 dark:text-slate-300">
+                        <span className="text-sm text-slate-300">
                           {asset.first.internet_facing ? "External" : "Internal"}
                         </span>
                       </div>
@@ -290,22 +297,26 @@ export default function Assets({ findings }: AssetsProps) {
             </table>
           </div>
 
-          {assets.length === 0 && (
+          {visibleAssets.length === 0 && (
             <div className="px-6 py-16 text-center">
-              <Server size={28} className="mx-auto text-slate-400 dark:text-slate-700" />
+              <Server size={28} className="mx-auto text-slate-700" />
 
-              <p className="mt-3 text-sm font-medium text-slate-600 dark:text-slate-400">
-                No asset context available
+              <p className="mt-3 text-sm font-medium text-slate-400">
+                {assets.length === 0
+                  ? "No asset context available"
+                  : "No assets match your search"}
               </p>
 
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-600">
-                Assets will appear when vulnerability findings are loaded.
+              <p className="mt-1 text-xs text-slate-600">
+                {assets.length === 0
+                  ? "Assets will appear when vulnerability findings are loaded."
+                  : "Try an asset name, IP address or CVE."}
               </p>
             </div>
           )}
         </section>
-      </main>
-    </div>
+      </div>
+    </PageContainer>
   )
 }
 
