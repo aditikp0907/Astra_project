@@ -35,3 +35,7 @@ data/uploads/test_*
 data/knowledge/nvd_feeds/
 data/knowledge/astra_knowledge*.db
 data/astra_before_*.db
+
+# Research raw downloads (rebuild with research/build_dataset.py)
+research/data/raw/
+research/data/*.csv

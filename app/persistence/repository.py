@@ -50,6 +50,8 @@ class FindingRepository:
                     astra_score,
                     confidence,
                     assessment_reasons,
+                    assessment_factors,
+                    model_version,
                     review_status,
                     analyst_decision,
                     analyst_notes,
@@ -90,6 +92,8 @@ class FindingRepository:
                     :astra_score,
                     :confidence,
                     :assessment_reasons,
+                    :assessment_factors,
+                    :model_version,
                     :review_status,
                     :analyst_decision,
                     :analyst_notes,
@@ -147,6 +151,13 @@ class FindingRepository:
                     "astra_score": finding.assessment.astra_score,
                     "confidence": finding.assessment.confidence,
                     "assessment_reasons": json.dumps(finding.assessment.reasons),
+                    "assessment_factors": json.dumps(
+                        [
+                            factor.model_dump()
+                            for factor in finding.assessment.factors
+                        ]
+                    ),
+                    "model_version": finding.assessment.model_version,
 
                     "review_status": finding.analyst_review.status.value,
                     "analyst_decision": (
@@ -491,6 +502,8 @@ class FindingRepository:
                 astra_score=row["astra_score"],
                 confidence=row["confidence"],
                 reasons=json.loads(row["assessment_reasons"]),
+                factors=json.loads(row["assessment_factors"] or "[]"),
+                model_version=row["model_version"],
             ),
 
             analyst_review=AnalystReview(

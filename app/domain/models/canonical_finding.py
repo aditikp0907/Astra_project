@@ -51,11 +51,24 @@ class ImpactContext(BaseModel):
     availability: str | None = None
 
 
+class AssessmentFactor(BaseModel):
+    """One scored input of the ASTRA model, kept for explainability."""
+
+    name: str
+    value: float
+    weight: float
+    contribution: float
+    source: str  # "observed" or "default"
+    detail: str
+
+
 class AssessmentContext(BaseModel):
     priority: AstraPriority | None = None
     astra_score: int | None = None
     confidence: int | None = None
     reasons: list[str] = Field(default_factory=list)
+    factors: list[AssessmentFactor] = Field(default_factory=list)
+    model_version: str | None = None
 
 
 class AnalystReview(BaseModel):

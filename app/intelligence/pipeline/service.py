@@ -2,7 +2,7 @@ from app.domain.errors.models import AstraError, AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
 from app.intelligence.enrichment.service import enrich_canonical_finding
 from app.persistence.repository import FindingRepository
-from app.reasoning.engine import calculate_priority
+from app.reasoning.engine import LOW_CONFIDENCE, calculate_priority
 
 
 async def assess_canonical_finding(
@@ -39,6 +39,10 @@ async def assess_canonical_finding(
     # ---------------------------------
     try:
         finding.assessment = calculate_priority(finding)
+
+        # A priority resting mostly on default values needs a human.
+        if (finding.assessment.confidence or 0) < LOW_CONFIDENCE:
+            finding.requires_review = True
 
     except Exception as error:
         reasoning_error = AstraError(

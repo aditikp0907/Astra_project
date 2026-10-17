@@ -1,0 +1,51 @@
+{
+  "built_at": "2026-10-17T10:35:19+00:00",
+  "t0": "2023-04-01",
+  "cve_years": [
+    2017,
+    2022
+  ],
+  "rows": 106737,
+  "exploited_after_t0": 109,
+  "prevalence": 0.00102,
+  "exclusions": {
+    "nvd_records": 115503,
+    "missing_cvss": 12,
+    "missing_epss_at_t0": 2,
+    "published_after_t0": 8079,
+    "in_kev_before_t0": 673
+  },
+  "sources": {
+    "epss_scores-2023-04-01.csv.gz": {
+      "sha256": "fb3274fbd2076ff88b8c8a8e2cc524861c4fa9a531b75a3f3e0e2ea92f5ef9b9"
+    },
+    "epss_scores-2024-01-01.csv.gz": {
+      "sha256": "0953a1e6f96a5b1085fe867112735f1b2f8f113c611d568c51985cbe339fbc8e"
+    },
+    "known_exploited_vulnerabilities.json": {
+      "sha256": "b6e27975f6635ecfc546fbd4fd6e444ba63a07ab2abc8876229d77fe083d357d"
+    },
+    "nvdcve-2.0-2017.json.zip": {
+      "sha256": "51ba0fb40a2a666e173111b02e28569207f6644dadf096b02b45ca7880201f17"
+    },
+    "nvdcve-2.0-2018.json.zip": {
+      "sha256": "b7983e2c33566463831dd12bc21f1b2a669eb5eb20bff797d7749e6ed91900ff"
+    },
+    "nvdcve-2.0-2019.json.zip": {
+      "sha256": "05740c5a0f3ece7be05777ee995d24cdceda3396cfe207326cbba79b54e65424"
+    },
+    "nvdcve-2.0-2020.json.zip": {
+      "sha256": "c15398b535d7406bb19e77ab060e1e047fe608d1e84cefa3d0677617e6062199"
+    },
+    "nvdcve-2.0-2021.json.zip": {
+      "sha256": "fc03221a1d960e2a604a75ba8d8997435072c43cf119e9ef8e3efc6326f22e7b"
+    },
+    "nvdcve-2.0-2022.json.zip": {
+      "sha256": "29d8976cc62ebf2205c0addc871bc8721419bca9eeb7d22a64d20f72ea7330e3"
+    },
+    "nvdcve-2.0-2023.json.zip": {
+      "sha256": "9b749bea0f3f1e8fb87f73da970c6a6cc1083f26c59be75e002296dbf81027d4"
+    }
+  },
+  "dataset_sha256": "2d96019d0e1ddd8b30c948fe6561de8124d9826c446a72578974cae03576af75"
+}

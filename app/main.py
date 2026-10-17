@@ -16,7 +16,7 @@ from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
-from app.reasoning.engine import calculate_priority
+from app.reasoning.engine import MODEL_VERSION, calculate_priority
 from app.persistence.repository import FindingRepository
 from app.persistence.schema import initialize_database
 from app.knowledge.mitre_service import MitreService
@@ -316,6 +316,90 @@ def correlate_findings():
                 "message": str(error),
             },
         }
+
+
+@app.post("/api/findings/reassess")
+def reassess_findings():
+    """
+    Re-run the current scoring model on every stored finding.
+
+    Uses stored evidence only (no new enrichment). Score changes are
+    recorded in prioritisation history so model updates stay auditable.
+    """
+    _ensure_decision_lab_schema()
+
+    repository = FindingRepository()
+    results = []
+    failed = []
+
+    for finding in repository.list_all():
+        previous_score = finding.assessment.astra_score
+        previous_priority = (
+            finding.assessment.priority.value
+            if finding.assessment.priority
+            else None
+        )
+        previous_version = finding.assessment.model_version
+
+        try:
+            finding.assessment = calculate_priority(finding)
+            repository.save(finding)
+        except Exception as error:
+            failed.append(
+                {"finding_id": finding.finding_id, "error": str(error)}
+            )
+            continue
+
+        new_priority = finding.assessment.priority.value
+        changed = (
+            previous_score != finding.assessment.astra_score
+            or previous_priority != new_priority
+        )
+
+        if changed:
+            try:
+                _decision_lab_history(
+                    finding_id=finding.finding_id,
+                    event_type="model_reassessment",
+                    previous_score=previous_score,
+                    new_score=finding.assessment.astra_score,
+                    previous_priority=previous_priority,
+                    new_priority=new_priority,
+                    reason=(
+                        f"Re-assessed with ASTRA scoring model "
+                        f"{finding.assessment.model_version}"
+                    ),
+                    metadata={
+                        "previous_model_version": previous_version,
+                        "model_version": finding.assessment.model_version,
+                    },
+                )
+            except Exception as error:
+                failed.append(
+                    {
+                        "finding_id": finding.finding_id,
+                        "error": f"History not recorded: {error}",
+                    }
+                )
+
+        results.append(
+            {
+                "finding_id": finding.finding_id,
+                "previous_score": previous_score,
+                "new_score": finding.assessment.astra_score,
+                "previous_priority": previous_priority,
+                "new_priority": new_priority,
+                "changed": changed,
+            }
+        )
+
+    return {
+        "model_version": MODEL_VERSION,
+        "reassessed": len(results),
+        "changed": sum(1 for item in results if item["changed"]),
+        "failed": failed,
+        "results": results,
+    }
 
 
 @app.get("/api/findings/prioritized")

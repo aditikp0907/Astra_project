@@ -1,0 +1,101 @@
+# ASTRA Research
+
+This folder contains everything needed to reproduce ASTRA's evaluation from
+public data. The scoring model itself is specified in
+[docs/SCORING_MODEL.md](../docs/SCORING_MODEL.md).
+
+## Research questions
+
+1. **RQ1.** At a fixed remediation workload, does ASTRA prioritise
+   vulnerabilities that are later exploited better than CVSS-only ranking?
+2. **RQ2.** How does ASTRA compare with EPSS alone when no asset context is
+   available?
+3. **RQ3.** How sensitive are the results to the model's weights and to the
+   banding of EPSS?
+4. **RQ4.** What workload and coverage do ASTRA's priority tiers produce
+   compared with common CVSS threshold policies?
+
+## Method
+
+**Forward-looking design.** Evaluating with current EPSS scores would leak
+hindsight, because EPSS rises once exploitation is observed. Instead, all
+features are frozen at a snapshot date T0 and the outcome is observed later.
+
+| | Calibration set | Evaluation set |
+|---|---|---|
+| Snapshot T0 | 2023-04-01 | 2024-01-01 |
+| CVEs published | 2017–2022 | 2017–2023 |
+| Excluded | Already in KEV at T0 | Already in KEV at T0 |
+| CVEs | 106,737 | 132,118 |
+| Later added to KEV | 109 (0.102%) | 116 (0.088%) |
+
+- **Features:** NVD CVSS base score (v3.1, else v3.0, else v4.0) and the EPSS
+  probability published on T0.
+- **Outcome:** the CVE was added to the CISA KEV catalogue after T0.
+- **ASTRA input:** CVSS, EPSS and `kev_listed = False` (true at T0 by
+  construction). Asset context does not exist at CVE level, so exposure and
+  business impact take their defaults for every CVE.
+- **Metrics:** coverage (recall), efficiency (precision) and workload, as in
+  Jacobs et al. Equal-workload comparisons rank all CVEs and remediate the
+  top X%; tied scores are handled as the expected value under random
+  tie-breaking.
+- **Uncertainty:** 2,000-sample percentile bootstrap over the exploited CVEs,
+  with paired bootstrap for differences. Seed fixed for reproducibility.
+- **Calibration:** tier thresholds were chosen on the calibration set and
+  reported on the evaluation set only.
+
+## Reproduce
+
+From the project root, with the virtual environment active:
+
+```powershell
+# 1. Download sources (~95 MB, cached in research/data/raw/) and build datasets
+python research/build_dataset.py --t0 2023-04-01 --start 2017 --end 2022
+python research/build_dataset.py --t0 2024-01-01 --start 2017 --end 2023
+
+# 2. Inspect threshold trade-offs on the calibration set
+python research/calibrate_thresholds.py
+
+# 3. Run the evaluation (writes research/results/)
+python research/evaluate.py
+```
+
+The processed datasets (`research/data/*.csv.gz`) and their manifests, with
+SHA-256 checksums of every source file, are committed, so step 3 can be run
+without downloading. Rebuilding from sources later downloads the *current*
+KEV catalogue, so the number of positives may grow over time; the committed
+datasets are the reference.
+
+## Results
+
+See [results/evaluation_T0-2024-01-01.md](results/evaluation_T0-2024-01-01.md).
+Summary:
+
+- **RQ1:** at 5% workload ASTRA covers 39.7% of later-exploited CVEs versus
+  13.6% for CVSS-only (+26.1 points, 95% CI +17.8 to +34.5).
+- **RQ2:** without asset context ASTRA is on par with EPSS alone (+0.9 points,
+  CI −3.4 to +5.2).
+- **RQ3:** coverage is flat for severity weights 0.13–0.33 (model uses 0.30);
+  banded and continuous EPSS perform the same (+0.2 points, CI −4.3 to +5.0).
+- **RQ4:** HIGH + MEDIUM flags 28.1% of CVEs and catches 68.1% of
+  later-exploited ones; "CVSS ≥ 9" flags 14.9% and catches 36.2%.
+
+## Threats to validity
+
+- **Construct:** KEV under-counts exploitation, so coverage is measured
+  against a conservative subset of exploited CVEs.
+- **Internal:** CVSS values come from current NVD records and may differ from
+  values at T0.
+- **External:** results cover public CVE data only. ASTRA's exposure and
+  business-impact factors, and VAPT findings without CVEs, are not tested
+  here.
+- **Statistical:** about 110 positives per set; confidence intervals are wide
+  and overlapping intervals should not be read as differences.
+
+## Next steps
+
+- Evaluate the context factors with organisational data: the analyst
+  decisions (accept, modify, reject) that ASTRA records are a natural ground
+  truth for whether ASTRA's priorities match expert judgement.
+- Repeat the evaluation at several snapshot dates to test stability over time.
+- Compare against an SSVC decision-tree baseline.

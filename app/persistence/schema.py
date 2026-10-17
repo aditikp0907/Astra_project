@@ -3,6 +3,10 @@ from app.persistence.database import get_connection
 
 def initialize_database() -> None:
     with get_connection() as connection:
+        # Upgrade an existing table first so later statements can rely on
+        # the current columns.
+        _upgrade_findings_table(connection)
+
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS findings (
@@ -40,6 +44,8 @@ def initialize_database() -> None:
                 astra_score INTEGER,
                 confidence INTEGER,
                 assessment_reasons TEXT NOT NULL DEFAULT '[]',
+                assessment_factors TEXT NOT NULL DEFAULT '[]',
+                model_version TEXT,
 
                 review_status TEXT NOT NULL DEFAULT 'pending',
                 analyst_decision TEXT,
@@ -200,13 +206,29 @@ def initialize_database() -> None:
             """
         )
 
-        # Databases created before MITRE mapping lack this column.
-        finding_columns = {
-            row["name"]
-            for row in connection.execute("PRAGMA table_info(findings)")
-        }
+        _upgrade_findings_table(connection)
 
-        if "attack_technique" not in finding_columns:
+
+# Columns added to `findings` after the first release of the schema.
+FINDINGS_ADDED_COLUMNS = {
+    "attack_technique": "TEXT",
+    "assessment_factors": "TEXT NOT NULL DEFAULT '[]'",
+    "model_version": "TEXT",
+}
+
+
+def _upgrade_findings_table(connection) -> None:
+    """Add any missing columns to an existing findings table."""
+    finding_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(findings)")
+    }
+
+    if not finding_columns:
+        return
+
+    for column, definition in FINDINGS_ADDED_COLUMNS.items():
+        if column not in finding_columns:
             connection.execute(
-                "ALTER TABLE findings ADD COLUMN attack_technique TEXT"
+                f"ALTER TABLE findings ADD COLUMN {column} {definition}"
             )
