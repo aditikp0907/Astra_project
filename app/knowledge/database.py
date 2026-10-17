@@ -2,7 +2,7 @@ import sqlite3
 from pathlib import Path
 
 
-DB_PATH = Path("F:/ASTRA/data/knowledge/astra_knowledge.db")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
 
 
 def get_connection():

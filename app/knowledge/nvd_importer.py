@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 
-DB_PATH = Path("F:/ASTRA/data/knowledge/astra_knowledge.db")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
 

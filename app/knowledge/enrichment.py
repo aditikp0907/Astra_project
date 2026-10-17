@@ -1,7 +1,7 @@
 ﻿from pathlib import Path
 import sqlite3
 
-DB_PATH = Path(r"F:\ASTRA\data\knowledge\astra_knowledge.db")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
 
 
 def enrich_cve(cve_id: str):

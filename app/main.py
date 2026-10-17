@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+﻿from datetime import datetime, timezone
+from pathlib import Path
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -9,7 +10,9 @@ from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
+from app.reasoning.engine import calculate_priority
 from app.persistence.repository import FindingRepository
+from app.persistence.schema import initialize_database
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
 from app.documents.pdf_service import extract_pdf_text
@@ -21,6 +24,9 @@ app = FastAPI(
     description="Adaptive Security Threat Reasoning and Assessment",
     version="0.2.0",
 )
+
+# Create ASTRA tables on a fresh install; safe to run on every start.
+initialize_database()
 
 
 # ==========================================
@@ -597,7 +603,7 @@ async def upload_document(file: UploadFile = File(...)):
             detail="Only PDF files are supported currently.",
         )
 
-    upload_dir = Path("F:/ASTRA/data/uploads")
+    upload_dir = Path(__file__).resolve().parents[1] / "data" / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     destination = upload_dir / file.filename
@@ -877,7 +883,11 @@ def decision_lab_what_if(
     if request.availability is not None:
         simulated.impact.availability = request.availability
 
-    assessed, errors = assess_canonical_finding(simulated)
+    # Reasoning only: the full pipeline would re-enrich and persist the
+    # simulated finding, overwriting the real one.
+    errors = []
+    assessed = simulated
+    assessed.assessment = calculate_priority(simulated)
 
     simulated_score = assessed.assessment.astra_score
 

@@ -6,8 +6,8 @@ import time
 import zipfile
 from pathlib import Path
 
-DB_PATH = Path(r"F:\ASTRA\data\knowledge\astra_knowledge.db")
-DOWNLOAD_DIR = Path(r"F:\ASTRA\data\knowledge\nvd_feeds")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
+DOWNLOAD_DIR = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "nvd_feeds"
 BASE_URL = "https://nvd.nist.gov/feeds/json/cve/2.0"
 YEAR = 2026
 BATCH_SIZE = 1000

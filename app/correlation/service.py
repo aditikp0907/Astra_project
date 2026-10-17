@@ -6,7 +6,7 @@ from pathlib import Path
 from app.persistence.database import get_connection
 
 
-LOG_DIR = Path("F:/ASTRA/logs")
+LOG_DIR = Path(__file__).resolve().parents[2] / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 CORRELATION_LOG = LOG_DIR / "correlation.log"
@@ -212,3 +212,5 @@ def run_correlation(threshold: float = 0.75) -> dict:
             "requires_review": True,
             "error": "Correlation temporarily unavailable. Existing findings were preserved.",
         }
+
+

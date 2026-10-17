@@ -5,7 +5,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-DB_PATH = Path(r"F:\ASTRA\data\knowledge\astra_knowledge.db")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
 
 BASE_URL = "https://api.first.org/data/v1/epss"
 PAGE_SIZE = 10000

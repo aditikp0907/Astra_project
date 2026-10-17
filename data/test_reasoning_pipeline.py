@@ -1,38 +1,45 @@
 ﻿import asyncio
 
+from app.intelligence.enrichment.service import enrich_canonical_finding
+from app.intelligence.ingestion.canonical_mapper import map_vapt_to_canonical
 from app.intelligence.ingestion.json_parser import load_json_report
 from app.intelligence.ingestion.normalizer import normalize_fields
-from app.intelligence.ingestion.mapper import build_vulnerability
-from app.enrichment.cve_service import get_cve
-from app.enrichment.epss_service import get_epss
-from app.enrichment.kev_service import get_kev
 from app.reasoning.engine import calculate_priority
+
 
 async def main():
     findings = load_json_report("data/test_vapt.json")
-    finding = normalize_fields(findings[0].raw_fields)
+    vapt_finding = normalize_fields(findings[0].raw_fields)
 
-    finding.asset_name = "Production-Test-Server"
+    vapt_finding.asset_name = "Production-Test-Server"
 
-    cve = await get_cve(finding.cve_id)
-    epss = await get_epss(finding.cve_id)
-    kev = await get_kev(finding.cve_id)
+    finding = map_vapt_to_canonical(vapt_finding, finding_id="TEST-REASONING-1")
+    finding, errors = await enrich_canonical_finding(finding)
 
-    vulnerability = build_vulnerability(
-        finding=finding,
-        cve_data=cve,
-        epss_data=epss,
-        kev_data=kev,
-    )
-
-    assessment = calculate_priority(vulnerability)
+    assessment = calculate_priority(finding)
 
     print("\n=== ASTRA ASSESSMENT ===")
-    print("Priority :", assessment["priority"])
-    print("Score    :", assessment["score"])
-    print("Confidence:", assessment["confidence"])
+    print("Priority  :", assessment.priority)
+    print("Score     :", assessment.astra_score)
+    print("Confidence:", assessment.confidence)
     print("\nReasons:")
-    for reason in assessment["reasons"]:
+    for reason in assessment.reasons:
         print(" -", reason)
+
+    if errors:
+        print("\nEnrichment errors (non-fatal):")
+        for error in errors:
+            print(" -", error.message)
+
+    assert assessment.priority is not None
+    assert assessment.astra_score is not None
+    # Enrichment may replace the vendor CVSS with the official NVD score;
+    # the reasoning engine itself must never change it.
+    cvss_before = finding.vulnerability.cvss_score
+    calculate_priority(finding)
+    assert finding.vulnerability.cvss_score == cvss_before, "CVSS must not be modified"
+
+    print("\nREASONING PIPELINE TEST PASSED")
+
 
 asyncio.run(main())

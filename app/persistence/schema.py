@@ -30,6 +30,7 @@ def initialize_database() -> None:
                 epss_score REAL,
                 kev_listed INTEGER,
                 cti_available INTEGER,
+                attack_technique TEXT,
 
                 confidentiality_impact TEXT,
                 integrity_impact TEXT,
@@ -105,6 +106,74 @@ def initialize_database() -> None:
                 UNIQUE(finding_id, related_finding_id)
             );
 
+            CREATE TABLE IF NOT EXISTS attack_paths (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                finding_id TEXT NOT NULL,
+                path_name TEXT NOT NULL,
+                source_asset TEXT,
+                target_asset TEXT,
+                attack_stage TEXT,
+                technique_id TEXT,
+                technique_name TEXT,
+                relationship TEXT,
+                evidence TEXT,
+                confidence INTEGER,
+
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+
+                FOREIGN KEY (finding_id)
+                    REFERENCES findings(finding_id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS remediation_actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                finding_id TEXT NOT NULL,
+                action_title TEXT NOT NULL,
+                action_description TEXT,
+                remediation_type TEXT,
+                owner TEXT,
+                status TEXT NOT NULL DEFAULT 'open',
+                priority TEXT,
+                notes TEXT,
+
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                completed_at TEXT,
+
+                FOREIGN KEY (finding_id)
+                    REFERENCES findings(finding_id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS finding_sla (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                finding_id TEXT NOT NULL UNIQUE,
+                priority TEXT NOT NULL,
+                sla_days INTEGER NOT NULL,
+                due_date TEXT,
+                status TEXT NOT NULL DEFAULT 'open',
+                completed_at TEXT,
+                overdue INTEGER NOT NULL DEFAULT 0,
+
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+
+                FOREIGN KEY (finding_id)
+                    REFERENCES findings(finding_id)
+                    ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_attack_paths_finding
+                ON attack_paths(finding_id);
+
+            CREATE INDEX IF NOT EXISTS idx_remediation_finding
+                ON remediation_actions(finding_id);
+
             CREATE INDEX IF NOT EXISTS idx_correlation_finding
                 ON finding_correlations(finding_id);
 
@@ -130,3 +199,14 @@ def initialize_database() -> None:
                 ON intelligence_provenance(source);
             """
         )
+
+        # Databases created before MITRE mapping lack this column.
+        finding_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(findings)")
+        }
+
+        if "attack_technique" not in finding_columns:
+            connection.execute(
+                "ALTER TABLE findings ADD COLUMN attack_technique TEXT"
+            )

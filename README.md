@@ -182,7 +182,7 @@ ASTRA/
 ### Backend
 
 ```powershell
-cd F:\ASTRA
+cd D:\Astra_project
 & .\.venv\Scripts\Activate.ps1
 python -m uvicorn app.main:app --reload
 ```
@@ -194,7 +194,7 @@ Backend:
 ### Frontend
 
 ```powershell
-cd F:\ASTRA\frontend
+cd D:\Astra_project\frontend
 npm run dev
 ```
 

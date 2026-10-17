@@ -46,10 +46,13 @@ class AstraError(Exception):
     def __str__(self) -> str:
         return self.message
 
-    def model_dump(self) -> dict[str, Any]:
+    def model_dump(self, mode: str = "python") -> dict[str, Any]:
         """
         Pydantic-like serialization helper so the rest of ASTRA
         can serialize structured errors consistently.
+
+        `mode` is accepted for Pydantic call compatibility; the output
+        is already JSON-safe in every mode.
         """
         return {
             "code": self.code.value,

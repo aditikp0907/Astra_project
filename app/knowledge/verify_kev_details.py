@@ -1,6 +1,7 @@
-﻿import sqlite3
+﻿from pathlib import Path
+import sqlite3
 
-DB = r"F:\ASTRA\data\knowledge\astra_knowledge.db"
+DB = str(Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db")
 
 conn = sqlite3.connect(DB)
 

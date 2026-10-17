@@ -26,19 +26,24 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
   findings,
   onInvestigate,
 }) => {
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const validPoints = useMemo<PlotPoint[]>(() => {
+  // Data errors are derived during render; setting state inside useMemo
+  // can trigger render loops.
+  const { validPoints, dataError } = useMemo<{
+    validPoints: PlotPoint[];
+    dataError: string | null;
+  }>(() => {
     try {
-      setError(null);
-
       if (!Array.isArray(findings)) {
-        setError("Risk Matrix could not load the findings data.");
-        return [];
+        return {
+          validPoints: [],
+          dataError: "Risk Matrix could not load the findings data.",
+        };
       }
 
-      return findings
+      const points = findings
         .filter((finding) => {
           const cvss = Number(finding.cvss_score);
           const astra = Number(finding.astra_score);
@@ -62,12 +67,18 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
             y: 100 - astra,
           };
         });
+
+      return { validPoints: points, dataError: null };
     } catch (err) {
       console.error("Risk Matrix processing error:", err);
-      setError("Unable to process findings for the Risk Matrix.");
-      return [];
+      return {
+        validPoints: [],
+        dataError: "Unable to process findings for the Risk Matrix.",
+      };
     }
   }, [findings]);
+
+  const error = actionError ?? dataError;
 
   const invalidCount = Math.max(findings.length - validPoints.length, 0);
 

@@ -2,7 +2,7 @@
 import sqlite3
 from functools import lru_cache
 
-DB_PATH = Path(r"F:\ASTRA\data\knowledge\astra_knowledge.db")
+DB_PATH = Path(__file__).resolve().parents[2] / "data" / "knowledge" / "astra_knowledge.db"
 
 
 def _version_tuple(version):
@@ -106,8 +106,25 @@ def _version_matches(
     return True
 
 
-@lru_cache(maxsize=512)
 def match_product(
+    vendor=None,
+    product=None,
+    version=None,
+):
+    # The offline NVD knowledge base is optional; without it there are
+    # simply no CPE matches. Checked outside the cache so a later import
+    # is picked up without a restart.
+    if not DB_PATH.exists():
+        return []
+
+    try:
+        return _match_product_cached(vendor, product, version)
+    except sqlite3.OperationalError:
+        return []
+
+
+@lru_cache(maxsize=512)
+def _match_product_cached(
     vendor=None,
     product=None,
     version=None,

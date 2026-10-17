@@ -1,10 +1,11 @@
-﻿import sqlite3
+﻿from pathlib import Path
+import sqlite3
 from typing import Any
 
 from app.domain.errors.models import AstraError, AstraErrorCode
 
 
-MITRE_DB_PATH = r"F:\ASTRA\data\knowledge\mitre.db"
+MITRE_DB_PATH = str(Path(__file__).resolve().parents[2] / "data" / "knowledge" / "mitre.db")
 
 
 class MitreService:
