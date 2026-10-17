@@ -29,6 +29,7 @@ from app.governance.decision_integrity import (
     record_risk_decision,
     review_decisions,
 )
+from app.governance.alerts import list_alerts
 from app.governance.risk_register_audit import (
     MAX_IMPORT,
     RegisterError,
@@ -1324,6 +1325,12 @@ def list_risk_decisions():
         "stale": sum(status["status"] == "stale" for status in statuses),
         "decisions": statuses,
     }
+
+
+@app.get("/api/alerts")
+def get_alerts(limit: int = 30):
+    """Newly exploited CVEs, raised priorities and stale decisions."""
+    return list_alerts(limit)
 
 
 @app.post("/api/governance/decisions/review")

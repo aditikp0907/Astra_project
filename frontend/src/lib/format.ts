@@ -34,6 +34,8 @@ export function cvssLabel(value: number | null | undefined): string {
 
 export function epssLabel(value: number | null | undefined): string {
   if (value === null || value === undefined) return UNKNOWN;
+  // EPSS is a probability: never round 0.99999 up to "100%".
+  if (value >= 0.999) return ">99.9%";
   return `${(value * 100).toFixed(value < 0.01 ? 2 : 1)}%`;
 }
 

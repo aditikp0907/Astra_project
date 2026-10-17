@@ -1,8 +1,9 @@
-﻿import React, { useMemo, useState } from "react";
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   BarChart3,
+  BookOpen,
   ChevronRight,
   CircleDot,
   Database,
@@ -36,8 +37,11 @@ import RiskOperations from "./pages/RiskOperations";
 import RiskAudit from "./pages/RiskAudit";
 import PageContainer from "./components/PageContainer";
 import ThemeToggle from "./components/ThemeToggle";
+import AlertBell from "./components/AlertBell";
+import GuideTour from "./components/GuideTour";
+import type { Alert } from "./api/alerts";
 import { useAsyncData } from "./hooks/useAsyncData";
-import { exposureLabel, kevLabel } from "./lib/format";
+import { epssLabel, exposureLabel, kevLabel } from "./lib/format";
 
 type Page = "dashboard" | "risk-audit" | "findings" | "assets" | "add-finding" | "engine-health" | "threat-intelligence" | "decision-center" | "decision-lab" | "analysis" | "risk-operations" | "reports";
 
@@ -319,9 +323,7 @@ function Dashboard({
                       EPSS
                     </div>
                     <div className="mt-1 text-sm font-medium text-white">
-                      {highest.epss_score !== null
-                        ? `${(highest.epss_score * 100).toFixed(1)}%`
-                        : "N/A"}
+                      {epssLabel(highest.epss_score)}
                     </div>
                   </div>
 
@@ -525,6 +527,8 @@ function Dashboard({
   );
 }
 
+const GUIDE_DONE_KEY = "astra-guide-done";
+
 const PAGE_TITLES: Record<Page, string> = {
   dashboard: "Command Center",
   "risk-audit": "Risk Register Audit",
@@ -552,12 +556,57 @@ function App() {
     reload: reloadFindings,
   } = useAsyncData(() => getFindings(), [], "Unable to load findings");
 
-  const findings = findingsData?.findings ?? [];
+  const findings = useMemo(() => findingsData?.findings ?? [], [findingsData]);
   const loading = findingsLoading && !findingsData;
 
-  const navigate = (nextPage: Page) => {
-    setSelectedFinding(null);
+  // Kept in a ref so `navigate` stays stable for the guide and alerts.
+  const findingsRef = useRef<Finding[]>([]);
+  useEffect(() => {
+    findingsRef.current = findings;
+  }, [findings]);
+
+  const navigate = useCallback((nextPage: Page) => {
+    if (nextPage === "risk-operations") {
+      // Risk Operations works on one finding; default to the first.
+      setSelectedFinding((current) => current ?? findingsRef.current[0] ?? null);
+    } else {
+      setSelectedFinding(null);
+    }
     setPage(nextPage);
+  }, []);
+
+  // The guide opens by itself on the first visit.
+  const [guideStep, setGuideStep] = useState<number | null>(() => {
+    try {
+      return localStorage.getItem(GUIDE_DONE_KEY) ? null : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  const closeGuide = useCallback(() => {
+    setGuideStep(null);
+    try {
+      localStorage.setItem(GUIDE_DONE_KEY, "1");
+    } catch {
+      // Without storage the guide simply shows again next time.
+    }
+  }, []);
+
+  const openAlert = (alert: Alert) => {
+    if (alert.target === "decision-center") {
+      navigate("decision-center");
+      return;
+    }
+    const finding = findings.find((item) => item.finding_id === alert.finding_id);
+    if (finding) {
+      setSelectedFinding(finding);
+      setPage("findings");
+    } else {
+      // Not loaded yet: show the refreshed list instead.
+      reloadFindings();
+      navigate("findings");
+    }
   };
 
   return (
@@ -667,12 +716,7 @@ function App() {
                 icon={<Target />}
                 label="Risk Operations"
                 active={page === "risk-operations"}
-                onClick={() => {
-                  if (!selectedFinding && findings.length > 0) {
-                    setSelectedFinding(findings[0]);
-                  }
-                  setPage("risk-operations");
-                }}
+                onClick={() => navigate("risk-operations")}
               />
               <NavItem icon={<FileText />} label="Reports"
                 active={page === "reports"}
@@ -705,7 +749,7 @@ function App() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/70 bg-field/95 px-5 backdrop-blur-xl lg:px-7">
+          <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-slate-800/70 bg-field/95 px-5 backdrop-blur-xl lg:px-7">
             <div className="flex items-center gap-3 text-[10.5px] uppercase tracking-[0.18em]">
               <span className="text-slate-600">ASTRA</span>
               <ChevronRight size={11} className="text-slate-500" />
@@ -732,6 +776,17 @@ function App() {
                 <Shield size={13} />
                 ASTRA v0.2.0
               </div>
+
+              <button
+                type="button"
+                onClick={() => setGuideStep(0)}
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-800 px-2.5 text-[11px] font-medium text-slate-400 transition hover:border-cyan-400/20 hover:text-cyan-300"
+              >
+                <BookOpen size={13} />
+                Guide
+              </button>
+
+              <AlertBell onOpen={openAlert} onNewAlerts={reloadFindings} />
 
               <ThemeToggle />
             </div>
@@ -837,6 +892,15 @@ function App() {
           </main>
         </div>
       </div>
+
+      {guideStep !== null && (
+        <GuideTour
+          step={guideStep}
+          onStep={setGuideStep}
+          onNavigate={navigate}
+          onClose={closeGuide}
+        />
+      )}
     </div>
   );
 }

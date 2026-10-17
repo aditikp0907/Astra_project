@@ -104,6 +104,12 @@ Organisations keep lists of vulnerabilities they decided not to fix yet: accepte
 
 Every value comes from the official feed, with the catalogue version and retrieval time shown. Ambiguous dates such as `03/04/2024` are treated as unknown, not guessed. The file is not stored; only CVE identifiers are compared with the public feeds. **Track in ASTRA** turns the exploited entries into scored findings with their original decisions, so decision integrity keeps re-checking them daily. A sample register (fictional organisation, real CVEs) is included for demonstrations.
 
+### Alerts and In-App Guide
+
+The **bell** in the top bar lists what the automatic refresh found while you were away: CVEs newly listed in CISA KEV, raised priorities, and risk decisions that need re-review. Clicking an alert opens the finding or Decision Center. The backend decides what counts as an alert (`GET /api/alerts`), and pages reload their data when new alerts arrive.
+
+A **guided tour** opens on the first visit and walks through every page, switching the app to each page as it explains what happens there, what you do and what is automatic. Reopen it any time with **Guide** in the top bar.
+
 ## Architecture
 
 ```text

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { epssLabel } from "../lib/format";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -468,11 +469,7 @@ export default function FindingIntake({
                           <InfoRow
                             label="EPSS"
                             value={
-                              firstResult.threat?.epss_score != null
-                                ? `${(
-                                    firstResult.threat.epss_score * 100
-                                  ).toFixed(2)}%`
-                                : "Not available"
+                              epssLabel(firstResult.threat?.epss_score)
                             }
                           />
 

@@ -23,6 +23,7 @@ import {
 } from "../api/audit";
 import PageContainer from "../components/PageContainer";
 import { ui } from "../components/ui";
+import { epssLabel } from "../lib/format";
 
 interface RiskAuditProps {
   onOpenDecisions?: () => void;
@@ -84,11 +85,6 @@ function formatDate(value: string | null): string {
     day: "numeric",
     timeZone: "UTC",
   });
-}
-
-/** EPSS is a probability; never round 0.99999 up to "100%". */
-function formatEpss(score: number): string {
-  return score >= 0.999 ? ">99.9%" : `${(score * 100).toFixed(1)}%`;
 }
 
 function plural(count: number, word: string): string {
@@ -402,7 +398,7 @@ function EntryTable({ entries }: { entries: AuditEntry[] }) {
                     <span className="font-sans">Unknown</span>
                   ) : (
                     <>
-                      {formatEpss(entry.epss_score)}
+                      {epssLabel(entry.epss_score)}
                       {entry.epss_percentile !== null && (
                         <div className="font-sans text-slate-600">
                           top {Math.max(0.1, (1 - entry.epss_percentile) * 100).toFixed(1)}%
