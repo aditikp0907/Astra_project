@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { Download, Eye, FileDown, FileSpreadsheet, FileText, Loader2, Network, PenLine, Printer, Workflow } from "lucide-react";
 
 import { effectivePriority, isActive } from "../api/findings";
@@ -913,7 +913,9 @@ function FindingDetail({ finding, index }: { finding: Finding; index: number }) 
         <Field label="Review" value={finding.review_status === "reviewed" ? "Reviewed" : "Pending"} />
       </div>
 
-      {related.length > 0 && (
+      <AddedByAstra finding={finding} />
+
+      {related.length > 0 && finding.report.cve_source !== "version_match" && (
         <p className="ar-small">
           <b>Also listed:</b>{" "}
           {related
@@ -998,6 +1000,89 @@ function metaRows(findings: Finding[]): [string, string][] {
   if (dates.length) rows.push(["Test date", dates.length > 1 ? `${dates[0]} to ${dates[dates.length - 1]}` : dates[0]]);
   if (uploaders.length) rows.push(["Recorded by", uploaders.join(", ")]);
   return rows;
+}
+
+/** What ASTRA found beyond the report: version CVEs, weakness type, ATT&CK. */
+function AddedByAstra({ finding }: { finding: Finding }) {
+  const report = finding.report;
+  const version = report.version_match;
+  const lines: ReactNode[] = [];
+
+  if (version && version.cve_count) {
+    const exploited = version.kev_count ? `, ${version.kev_count} actively exploited (CISA KEV)` : "";
+    lines.push(
+      version.scored ? (
+        <>
+          The report names <b>{version.product} {version.version}</b> but no CVE. NVD lists {version.cve_count} CVEs for this
+          version{exploited}; the finding is scored on <b>{finding.cve_id}</b>, the one with the strongest exploitation
+          evidence. Confirm the installed patch level.
+        </>
+      ) : (
+        <>
+          Also observed: {version.product} {version.version} has {version.cve_count} known CVEs{exploited}. They are not part
+          of this finding's score; consider a separate finding.
+        </>
+      ),
+    );
+  }
+  if (report.cwe_source && finding.cwe_id) {
+    lines.push(
+      <>
+        Weakness type <b>{finding.cwe_id}</b>
+        {report.weakness_name ? ` (${report.weakness_name})` : ""}, {report.cwe_source}.
+      </>,
+    );
+  }
+
+  const techniques = report.attack_mappings;
+  if (!lines.length && !techniques.length) return null;
+
+  return (
+    <>
+      {lines.length > 0 && (
+        <>
+          <h4 className="ar-h4">Added by ASTRA</h4>
+          <ul className="ar-reasons">
+            {lines.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {techniques.length > 0 && (
+        <>
+          <h4 className="ar-h4">MITRE ATT&amp;CK techniques</h4>
+          <table className="ar-table ar-attack">
+            <tbody>
+              {techniques.map((mapping) => (
+                <tr key={mapping.technique_id}>
+                  <td className="ar-mono">{mapping.technique_id}</td>
+                  <td>
+                    <b>{mapping.name}</b>
+                    <div className="ar-muted">
+                      {mapping.role === "exploitation_technique"
+                        ? "How it is exploited"
+                        : mapping.role === "primary_impact"
+                          ? "What it gives an attacker"
+                          : "What attackers did next"}
+                    </div>
+                  </td>
+                  <td className="ar-muted">
+                    {mapping.basis === "cve"
+                      ? `MITRE CTID mapping of ${mapping.cve}`
+                      : mapping.basis === "definition"
+                        ? "ATT&CK definition of this weakness"
+                        : "Typical for this weakness type (suggestion)"}
+                    {finding.attack_technique === mapping.technique_id ? " · confirmed by analyst" : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </>
+  );
 }
 
 function whyLine(finding: Finding): string {
@@ -1153,6 +1238,7 @@ const REPORT_CSS = `
 .ar-table td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .ar-table a{color:var(--ink);text-decoration:none;font-weight:600}
 .ar-table td.ar-mono{white-space:nowrap;font-size:10.5px}
+.ar-attack td{padding:5px 8px}
 .ar-map{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
 .ar-finding{border:1px solid var(--line);border-left:5px solid #c6cdd9;border-radius:8px;padding:20px 22px;margin:0 0 18px;break-inside:avoid}
 .ar-border-high{border-left-color:var(--high)}.ar-border-medium{border-left-color:#e19a0b}.ar-border-low{border-left-color:var(--low)}

@@ -1,0 +1,6620 @@
+{
+ "source": "MITRE Center for Threat-Informed Defense, Mappings Explorer: CISA KEV to ATT&CK",
+ "source_url": "https://center-for-threat-informed-defense.github.io/mappings-explorer/",
+ "license": "Apache-2.0",
+ "attack_version": "16.1",
+ "kev_version": "07/28/2025",
+ "technique_names": {
+  "T1001": "Data Obfuscation",
+  "T1003": "OS Credential Dumping",
+  "T1003.001": "LSASS Memory",
+  "T1003.003": "NTDS",
+  "T1003.008": "/etc/passwd and /etc/shadow",
+  "T1005": "Data from Local System",
+  "T1007": "System Service Discovery",
+  "T1011": "Exfiltration Over Other Network Medium",
+  "T1016": "System Network Configuration Discovery",
+  "T1018": "Remote System Discovery",
+  "T1021": "Remote Services",
+  "T1021.001": "Remote Desktop Protocol",
+  "T1021.004": "SSH",
+  "T1027": "Obfuscated Files or Information",
+  "T1033": "System Owner/User Discovery",
+  "T1036": "Masquerading",
+  "T1036.005": "Match Legitimate Name or Location",
+  "T1037": "Boot or Logon Initialization Scripts",
+  "T1040": "Network Sniffing",
+  "T1041": "Exfiltration Over C2 Channel",
+  "T1046": "Network Service Discovery",
+  "T1047": "Windows Management Instrumentation",
+  "T1048": "Exfiltration Over Alternative Protocol",
+  "T1048.003": "Exfiltration Over Unencrypted Non-C2 Protocol",
+  "T1049": "System Network Connections Discovery",
+  "T1053": "Scheduled Task/Job",
+  "T1053.005": "Scheduled Task",
+  "T1055": "Process Injection",
+  "T1055.001": "Dynamic-link Library Injection",
+  "T1055.012": "Process Hollowing",
+  "T1056": "Input Capture",
+  "T1056.001": "Keylogging",
+  "T1059": "Command and Scripting Interpreter",
+  "T1059.001": "PowerShell",
+  "T1059.003": "Windows Command Shell",
+  "T1059.004": "Unix Shell",
+  "T1059.007": "JavaScript",
+  "T1068": "Exploitation for Privilege Escalation",
+  "T1069": "Permission Groups Discovery",
+  "T1070": "Indicator Removal",
+  "T1070.001": "Clear Windows Event Logs",
+  "T1070.004": "File Deletion",
+  "T1071": "Application Layer Protocol",
+  "T1071.001": "Web Protocols",
+  "T1071.002": "File Transfer Protocols",
+  "T1078": "Valid Accounts",
+  "T1078.003": "Local Accounts",
+  "T1078.004": "Cloud Accounts",
+  "T1082": "System Information Discovery",
+  "T1083": "File and Directory Discovery",
+  "T1087": "Account Discovery",
+  "T1087.001": "Local Account",
+  "T1087.002": "Domain Account",
+  "T1090": "Proxy",
+  "T1090.001": "Internal Proxy",
+  "T1091": "Replication Through Removable Media",
+  "T1098": "Account Manipulation",
+  "T1098.004": "SSH Authorized Keys",
+  "T1105": "Ingress Tool Transfer",
+  "T1106": "Native API",
+  "T1110": "Brute Force",
+  "T1112": "Modify Registry",
+  "T1114": "Email Collection",
+  "T1114.002": "Remote Email Collection",
+  "T1119": "Automated Collection",
+  "T1133": "External Remote Services",
+  "T1134.001": "Token Impersonation/Theft",
+  "T1136": "Create Account",
+  "T1136.001": "Local Account",
+  "T1140": "Deobfuscate/Decode Files or Information",
+  "T1185": "Browser Session Hijacking",
+  "T1189": "Drive-by Compromise",
+  "T1190": "Exploit Public-Facing Application",
+  "T1195": "Supply Chain Compromise",
+  "T1195.002": "Compromise Software Supply Chain",
+  "T1199": "Trusted Relationship",
+  "T1202": "Indirect Command Execution",
+  "T1203": "Exploitation for Client Execution",
+  "T1204": "User Execution",
+  "T1204.001": "Malicious Link",
+  "T1204.002": "Malicious File",
+  "T1210": "Exploitation of Remote Services",
+  "T1211": "Exploitation for Defense Evasion",
+  "T1212": "Exploitation for Credential Access",
+  "T1213": "Data from Information Repositories",
+  "T1217": "Browser Information Discovery",
+  "T1218": "System Binary Proxy Execution",
+  "T1219": "Remote Access Software",
+  "T1221": "Template Injection",
+  "T1222": "File and Directory Permissions Modification",
+  "T1482": "Domain Trust Discovery",
+  "T1484.001": "Group Policy Modification",
+  "T1485": "Data Destruction",
+  "T1486": "Data Encrypted for Impact",
+  "T1489": "Service Stop",
+  "T1490": "Inhibit System Recovery",
+  "T1491.002": "External Defacement",
+  "T1495": "Firmware Corruption",
+  "T1496": "Resource Hijacking",
+  "T1497": "Virtualization/Sandbox Evasion",
+  "T1498": "Network Denial of Service",
+  "T1498.001": "Direct Network Flood",
+  "T1499": "Endpoint Denial of Service",
+  "T1499.002": "Service Exhaustion Flood",
+  "T1499.004": "Application or System Exploitation",
+  "T1505": "Server Software Component",
+  "T1505.003": "Web Shell",
+  "T1528": "Steal Application Access Token",
+  "T1530": "Data from Cloud Storage",
+  "T1531": "Account Access Removal",
+  "T1542.005": "TFTP Boot",
+  "T1543": "Create or Modify System Process",
+  "T1547": "Boot or Logon Autostart Execution",
+  "T1547.001": "Registry Run Keys / Startup Folder",
+  "T1547.009": "Shortcut Modification",
+  "T1548": "Abuse Elevation Control Mechanism",
+  "T1548.001": "Setuid and Setgid",
+  "T1548.002": "Bypass User Account Control",
+  "T1550.002": "Pass the Hash",
+  "T1552": "Unsecured Credentials",
+  "T1552.001": "Credentials In Files",
+  "T1552.004": "Private Keys",
+  "T1553.005": "Mark-of-the-Web Bypass",
+  "T1555": "Credentials from Password Stores",
+  "T1556": "Modify Authentication Process",
+  "T1557": "Adversary-in-the-Middle",
+  "T1557.001": "LLMNR/NBT-NS Poisoning and SMB Relay",
+  "T1558": "Steal or Forge Kerberos Tickets",
+  "T1560.001": "Archive via Utility",
+  "T1562": "Impair Defenses",
+  "T1562.001": "Disable or Modify Tools",
+  "T1565": "Data Manipulation",
+  "T1565.001": "Stored Data Manipulation",
+  "T1566": "Phishing",
+  "T1566.001": "Spearphishing Attachment",
+  "T1566.002": "Spearphishing Link",
+  "T1567": "Exfiltration Over Web Service",
+  "T1569.002": "Service Execution",
+  "T1570": "Lateral Tool Transfer",
+  "T1571": "Non-Standard Port",
+  "T1573.001": "Symmetric Cryptography",
+  "T1574": "Hijack Execution Flow",
+  "T1584.005": "Botnet",
+  "T1588": "Obtain Capabilities",
+  "T1588.001": "Malware",
+  "T1588.006": "Vulnerabilities",
+  "T1592": "Gather Victim Host Information",
+  "T1595": "Active Scanning",
+  "T1598.002": "Spearphishing Attachment",
+  "T1601": "Modify System Image",
+  "T1602": "Data from Configuration Repository",
+  "T1608.001": "Upload Malware",
+  "T1611": "Escape to Host",
+  "T1622": "Debugger Evasion",
+  "T1653": "Power Settings"
+ },
+ "cves": {
+  "CVE-2007-5659": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2008-0655": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2008-2992": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2009-1862": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2009-3953": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2009-3960": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1486",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2009-4324": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2010-0188": [
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2010-1297": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2010-2861": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1119",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2010-2883": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1027",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2011-0611": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2011-2462": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2012-0754": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2012-0767": [
+   {
+    "technique": "T1114.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1098",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1185",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2012-1535": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2012-2034": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2012-5054": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2013-0625": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2013-0629": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1202",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2013-0631": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1592",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2013-0632": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2013-0640": [
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2013-0641": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1048",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2013-3346": [
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2014-0496": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2014-0546": [
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1497",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2014-6271": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2014-7169": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2014-8439": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-0310": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-0313": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-3043": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1499.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-3113": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1622",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1497",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2015-5119": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1055.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1566.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-7645": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2015-8651": [
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2016-0984": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2016-10033": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2016-1010": [
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2016-1019": [
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2016-4117": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2016-4437": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2016-7855": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2017-11292": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2017-11882": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2017-12637": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1083",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1592",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2017-5638": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2017-6742": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1542.005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1048",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2017-9805": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2017-9822": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-0296": [
+   {
+    "technique": "T1202",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-11776": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-13379": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2018-15961": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1491.002",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-15982": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-4878": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1219",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-4939": [
+   {
+    "technique": "T1190",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1133",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-4990": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2018-6789": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2018-7600": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1485",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-0211": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2019-0604": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1041",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-0708": [
+   {
+    "technique": "T1498",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2019-11510": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1083",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1552.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2019-11580": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-11634": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2019-13608": [
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2019-1653": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1007",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1082",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2019-17558": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-18935": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-19781": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1083",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2019-3396": [
+   {
+    "technique": "T1202",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1090",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2019-3398": [
+   {
+    "technique": "T1202",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2019-5591": [
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1557",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-0069": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-0688": [
+   {
+    "technique": "T1114",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1110",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-0787": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-12812": [
+   {
+    "technique": "T1556",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1556",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-1472": [
+   {
+    "technique": "T1087.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1087.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1021",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1110",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-15505": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-17530": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-25506": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1584.005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-29557": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1584.005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2020-29574": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-3452": [
+   {
+    "technique": "T1202",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-3580": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1217",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-5735": [
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2020-5902": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1562.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1552",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2020-8193": [
+   {
+    "technique": "T1556",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-8195": [
+   {
+    "technique": "T1056",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1082",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2020-8196": [
+   {
+    "technique": "T1056",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1082",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2020-8515": [
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2020-8657": [
+   {
+    "technique": "T1106",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-1497": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-1498": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-20035": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-21017": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-21148": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-21166": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-21206": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-21972": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-21973": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1046",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-21975": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-22005": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-22017": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1090.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-22204": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-22205": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1498",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1498",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-22893": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-22894": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-22899": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-22900": [
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-22986": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1485",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1090",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-26084": [
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-26085": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-26855": [
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1090",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-26857": [
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-26858": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-27059": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-27065": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-27101": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-27102": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-27103": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-27104": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-27860": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-28550": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-29256": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-30554": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-31166": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-31207": [
+   {
+    "technique": "T1565",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1548.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-3129": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-32030": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1040",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1098",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-33739": [
+   {
+    "technique": "T1598.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-34473": [
+   {
+    "technique": "T1053.005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1048.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-34523": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-35394": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1569.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-35464": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-36380": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-36934": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-37415": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-37975": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-39144": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-39226": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1485",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-4034": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-40449": [
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1573.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1016",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1082",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1027",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-40539": [
+   {
+    "technique": "T1087.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1573.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1560.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1047",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1218",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1140",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1027",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-40655": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-41379": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-41773": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1210",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-42013": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1210",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-42237": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-42258": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-42321": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2021-44077": [
+   {
+    "technique": "T1087.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1573.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1560.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1047",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1218",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1140",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1027",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-44168": [
+   {
+    "technique": "T1078.003",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1601",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-44228": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-44515": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1069",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-44529": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1195.002",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2021-45046": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2021-45382": [
+   {
+    "technique": "T1071",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-0028": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1498",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-1040": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1040",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1557",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-1388": [
+   {
+    "technique": "T1548",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-20699": [
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-20700": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-20701": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-20703": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-20708": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-20821": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-21919": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-21971": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-21999": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1136.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1211",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-22047": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1547.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-22718": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-22947": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-22948": [
+   {
+    "technique": "T1068",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1212",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-22954": [
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1221",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-22960": [
+   {
+    "technique": "T1222",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-22963": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-22965": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-23131": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1548",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-23748": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-24086": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1213",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1027",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-24521": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-24682": [
+   {
+    "technique": "T1185",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-26134": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-26138": [
+   {
+    "technique": "T1552.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-26258": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499.002",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-26500": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1036",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1048",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-26501": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1036",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1048",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-26904": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-28810": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-29303": [
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-29464": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1202",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-30190": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-3038": [
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-3075": [
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-34713": [
+   {
+    "technique": "T1204.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-35405": [
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-35914": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-36804": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-37969": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-39197": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-40684": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1098.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-41033": [
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-41073": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1574",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-41082": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1567",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1482",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-41125": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-41128": [
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1070",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2022-41328": [
+   {
+    "technique": "T1049",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1565.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1037",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2022-42475": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1622",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-42948": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-43769": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-43939": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2022-47966": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1136.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-0386": [
+   {
+    "technique": "T1055.012",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1548.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1543",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1562",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-0669": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1210",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-1389": [
+   {
+    "technique": "T1496",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1498",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1106",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-20109": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1499",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-20118": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-20198": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1136",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-20269": [
+   {
+    "technique": "T1078",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-20273": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-20867": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-20887": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-2136": [
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-21608": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-21674": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-21715": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-22515": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-22518": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1033",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-22527": [
+   {
+    "technique": "T1496",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1221",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-22952": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1530",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1021.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1482",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1083",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1562.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-23397": [
+   {
+    "technique": "T1078",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1550.002",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-2533": [
+   {
+    "technique": "T1566.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1547",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-26359": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-26360": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1036.005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1484.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-26369": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-27350": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-27524": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-27532": [
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1087.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-27997": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1136",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-28229": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-28252": [
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1021",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-2868": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-29298": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-29300": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-29492": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-32315": [
+   {
+    "technique": "T1087.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1202",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-33246": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-33538": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-34048": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1588.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-34192": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1185",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-34362": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1531",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1082",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-35078": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1213",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-35081": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-3519": [
+   {
+    "technique": "T1087.002",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-36844": [
+   {
+    "technique": "T1190",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-36845": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-36846": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-36847": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-36851": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-36884": [
+   {
+    "technique": "T1204.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1489",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1490",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1553.005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-38035": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1571",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1018",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1557.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-38203": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-38205": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-38831": [
+   {
+    "technique": "T1204",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1112",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1053",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1486",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-38950": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-39780": [
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1588",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1021.004",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-40044": [
+   {
+    "technique": "T1202",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1071.002",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-41179": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-42793": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-43770": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1082",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-44221": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1548",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-44487": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1499",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-46604": [
+   {
+    "technique": "T1053.005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-46805": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-47565": [
+   {
+    "technique": "T1496",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1498",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-48365": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-48788": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-49103": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1552",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2023-4966": [
+   {
+    "technique": "T1134.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-49897": [
+   {
+    "technique": "T1496",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1498",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2023-5217": [
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-5631": [
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-6548": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-6549": [
+   {
+    "technique": "T1499",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1574",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-7024": [
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2023-7101": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-0769": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-11120": [
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1498",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-11182": [
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1567",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-12686": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-12987": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-13159": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1558",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1550.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-13160": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1558",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1550.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-13161": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1558",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1550.002",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1087",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-20353": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1653",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1037",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-20359": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1037",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-20399": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-20439": [
+   {
+    "technique": "T1552",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1106",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-20953": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-21413": [
+   {
+    "technique": "T1566.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-21762": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1547.009",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-21887": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1552",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-21893": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-23692": [
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1082",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1221",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-24919": [
+   {
+    "technique": "T1202",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1003.003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003.008",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-26169": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1112",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-27198": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-27443": [
+   {
+    "technique": "T1566.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1114",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-29059": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-30051": [
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-34102": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-37085": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-38080": [
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-38112": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1204.001",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-38475": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1528",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-40890": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1011",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-40891": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1011",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-41710": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-41713": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-42009": [
+   {
+    "technique": "T1566.002",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1114",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1056",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-4358": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-45195": [
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1498.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-4577": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1112",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1053",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1033",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1068",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1570",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-4671": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-4761": [
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-48248": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-4879": [
+   {
+    "technique": "T1190",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-4885": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-49035": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1530",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1195",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-4947": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-4978": [
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1071.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1195.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-50302": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1011",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-50603": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-5217": [
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-5274": [
+   {
+    "technique": "T1203",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2024-53104": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-53150": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1011",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-53197": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-53704": [
+   {
+    "technique": "T1199",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1212",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1078.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1083",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1021.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-54085": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1495",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1210",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-55550": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-55591": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1555",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1021",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-56145": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-57727": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1552.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1552.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2024-57968": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-58136": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2024-6047": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-0108": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1055",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1565.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-0111": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-0282": [
+   {
+    "technique": "T1595",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1055",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1018",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-0411": [
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1553.005",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1588.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-0994": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-1316": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1055",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-1976": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-20281": [
+   {
+    "technique": "T1106",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-20337": [
+   {
+    "technique": "T1106",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21333": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21334": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21335": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21391": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1485",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1490",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21418": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1055",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21480": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1495",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-21590": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-22224": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1611",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-22225": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1611",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-22226": [
+   {
+    "technique": "T1611",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-22457": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-23006": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24016": [
+   {
+    "technique": "T1203",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24054": [
+   {
+    "technique": "T1566",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1555",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24085": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24201": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2025-24985": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24991": [
+   {
+    "technique": "T1091",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-24993": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1204",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1055",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1565",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-25181": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1485",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-25257": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.004",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1485",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-27038": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-27363": [
+   {
+    "technique": "T1574",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1204.002",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2025-2783": [
+   {
+    "technique": "T1497",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1548",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-30397": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-30400": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1112",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-30406": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-31161": [
+   {
+    "technique": "T1078",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1136",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-31200": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1562",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1106",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1557",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-31201": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1562",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1106",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1557",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-31324": [
+   {
+    "technique": "T1055",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1602",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-32433": [
+   {
+    "technique": "T1021.004",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-3248": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-32701": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1543",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-32706": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1543",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-32709": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-32756": [
+   {
+    "technique": "T1133",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1003",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1046",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1070.004",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-33053": [
+   {
+    "technique": "T1566.001",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1056.001",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1041",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-34028": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.007",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-35939": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-3928": [
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-3935": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-42599": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1588.006",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1499",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-42999": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-43200": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1105",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-4427": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1505.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-4428": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1543",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-4632": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1496",
+    "role": "secondary_impact"
+   },
+   {
+    "technique": "T1608.001",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-47812": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-48927": [
+   {
+    "technique": "T1212",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-48928": [
+   {
+    "technique": "T1212",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1005",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1555",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-49704": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-49706": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1505",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059.003",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-53770": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2025-5419": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   }
+  ],
+  "CVE-2025-54309": [
+   {
+    "technique": "T1068",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1567",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1021",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-5777": [
+   {
+    "technique": "T1190",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1555",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-6543": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1498",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1059",
+    "role": "secondary_impact"
+   }
+  ],
+  "CVE-2025-6554": [
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1059",
+    "role": "primary_impact"
+   }
+  ],
+  "CVE-2025-6558": [
+   {
+    "technique": "T1189",
+    "role": "exploitation_technique"
+   },
+   {
+    "technique": "T1497",
+    "role": "primary_impact"
+   },
+   {
+    "technique": "T1203",
+    "role": "exploitation_technique"
+   }
+  ]
+ },
+ "classes": {
+  "access_ctrl": {
+   "cves": 21,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.62
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1005",
+     "share": 0.19
+    }
+   ]
+  },
+  "auth_bypass": {
+   "cves": 27,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.67
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.26
+    }
+   ]
+  },
+  "auth_missing": {
+   "cves": 7,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.43
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.71
+    }
+   ]
+  },
+  "buffer_overflow": {
+   "cves": 30,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.3
+    },
+    {
+     "technique": "T1204.002",
+     "share": 0.17
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.2
+    }
+   ]
+  },
+  "code_execution": {
+   "cves": 67,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.63
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.48
+    }
+   ]
+  },
+  "code_injection": {
+   "cves": 9,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.56
+    },
+    {
+     "technique": "T1055",
+     "share": 0.22
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.56
+    }
+   ]
+  },
+  "command_execution": {
+   "cves": 5,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.4
+    },
+    {
+     "technique": "T1055",
+     "share": 0.4
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.4
+    },
+    {
+     "technique": "T1011",
+     "share": 0.4
+    },
+    {
+     "technique": "T1055",
+     "share": 0.2
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1608.001",
+     "share": 0.2
+    }
+   ]
+  },
+  "command_injection": {
+   "cves": 27,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.22
+    },
+    {
+     "technique": "T1078",
+     "share": 0.19
+    },
+    {
+     "technique": "T1133",
+     "share": 0.19
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.67
+    }
+   ]
+  },
+  "default_cfg": {
+   "cves": 2,
+   "exploitation_technique": [
+    {
+     "technique": "T1133",
+     "share": 0.5
+    },
+    {
+     "technique": "T1078",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1212",
+     "share": 0.5
+    },
+    {
+     "technique": "T1557",
+     "share": 0.5
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1068",
+     "share": 0.5
+    },
+    {
+     "technique": "T1005",
+     "share": 0.5
+    }
+   ]
+  },
+  "dir_traversal": {
+   "cves": 22,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.59
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.27
+    },
+    {
+     "technique": "T1005",
+     "share": 0.27
+    }
+   ]
+  },
+  "dos": {
+   "cves": 3,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.67
+    },
+    {
+     "technique": "T1202",
+     "share": 0.33
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1653",
+     "share": 0.33
+    },
+    {
+     "technique": "T1498",
+     "share": 0.33
+    },
+    {
+     "technique": "T1005",
+     "share": 0.33
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1608.001",
+     "share": 0.33
+    },
+    {
+     "technique": "T1037",
+     "share": 0.33
+    }
+   ]
+  },
+  "feature_bypass": {
+   "cves": 6,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.002",
+     "share": 0.17
+    },
+    {
+     "technique": "T1548.002",
+     "share": 0.17
+    },
+    {
+     "technique": "T1189",
+     "share": 0.17
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1565",
+     "share": 0.17
+    },
+    {
+     "technique": "T1105",
+     "share": 0.17
+    },
+    {
+     "technique": "T1588.001",
+     "share": 0.17
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1562",
+     "share": 0.17
+    },
+    {
+     "technique": "T1106",
+     "share": 0.17
+    },
+    {
+     "technique": "T1059",
+     "share": 0.17
+    }
+   ]
+  },
+  "hardcoded_creds": {
+   "cves": 4,
+   "exploitation_technique": [
+    {
+     "technique": "T1552.001",
+     "share": 0.25
+    },
+    {
+     "technique": "T1106",
+     "share": 0.25
+    },
+    {
+     "technique": "T1552",
+     "share": 0.25
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1106",
+     "share": 0.25
+    },
+    {
+     "technique": "T1059",
+     "share": 0.25
+    }
+   ]
+  },
+  "inject": {
+   "cves": 5,
+   "exploitation_technique": [
+    {
+     "technique": "T1221",
+     "share": 0.4
+    },
+    {
+     "technique": "T1190",
+     "share": 0.2
+    },
+    {
+     "technique": "T1133",
+     "share": 0.2
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1496",
+     "share": 0.2
+    },
+    {
+     "technique": "T1505.003",
+     "share": 0.2
+    },
+    {
+     "technique": "T1059.004",
+     "share": 0.2
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1496",
+     "share": 0.2
+    },
+    {
+     "technique": "T1202",
+     "share": 0.2
+    }
+   ]
+  },
+  "input_validation": {
+   "cves": 9,
+   "exploitation_technique": [
+    {
+     "technique": "T1059",
+     "share": 0.22
+    },
+    {
+     "technique": "T1068",
+     "share": 0.22
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1005",
+     "share": 0.22
+    },
+    {
+     "technique": "T1059",
+     "share": 0.22
+    }
+   ]
+  },
+  "int_overflow": {
+   "cves": 5,
+   "exploitation_technique": [
+    {
+     "technique": "T1189",
+     "share": 0.4
+    },
+    {
+     "technique": "T1204.001",
+     "share": 0.2
+    },
+    {
+     "technique": "T1574",
+     "share": 0.2
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1105",
+     "share": 0.2
+    },
+    {
+     "technique": "T1059",
+     "share": 0.2
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1486",
+     "share": 0.2
+    }
+   ]
+  },
+  "memory_corruption": {
+   "cves": 9,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.002",
+     "share": 0.33
+    },
+    {
+     "technique": "T1189",
+     "share": 0.33
+    },
+    {
+     "technique": "T1566.001",
+     "share": 0.22
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1105",
+     "share": 0.33
+    }
+   ]
+  },
+  "memory_mgmt": {
+   "cves": 1,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.002",
+     "share": 1.0
+    }
+   ]
+  },
+  "oob": {
+   "cves": 18,
+   "exploitation_technique": [
+    {
+     "technique": "T1068",
+     "share": 0.22
+    },
+    {
+     "technique": "T1091",
+     "share": 0.22
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.22
+    },
+    {
+     "technique": "T1005",
+     "share": 0.17
+    }
+   ]
+  },
+  "other": {
+   "cves": 21,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.29
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.43
+    },
+    {
+     "technique": "T1005",
+     "share": 0.19
+    }
+   ]
+  },
+  "pointer_deref": {
+   "cves": 1,
+   "exploitation_technique": [
+    {
+     "technique": "T1189",
+     "share": 1.0
+    }
+   ]
+  },
+  "pointer_vuln": {
+   "cves": 1,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.002",
+     "share": 1.0
+    },
+    {
+     "technique": "T1059.007",
+     "share": 1.0
+    }
+   ]
+  },
+  "priv_escalation": {
+   "cves": 30,
+   "exploitation_technique": [
+    {
+     "technique": "T1078",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1068",
+     "share": 0.67
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.2
+    }
+   ]
+  },
+  "priv_mgmt": {
+   "cves": 3,
+   "exploitation_technique": [
+    {
+     "technique": "T1203",
+     "share": 0.33
+    },
+    {
+     "technique": "T1112",
+     "share": 0.33
+    },
+    {
+     "technique": "T1133",
+     "share": 0.33
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.67
+    },
+    {
+     "technique": "T1078",
+     "share": 0.33
+    }
+   ]
+  },
+  "race_condition": {
+   "cves": 1,
+   "exploitation_technique": [
+    {
+     "technique": "T1059.007",
+     "share": 1.0
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1203",
+     "share": 1.0
+    }
+   ]
+  },
+  "resource_mgmt": {
+   "cves": 2,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.5
+    },
+    {
+     "technique": "T1091",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1078",
+     "share": 0.5
+    },
+    {
+     "technique": "T1005",
+     "share": 0.5
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1011",
+     "share": 0.5
+    }
+   ]
+  },
+  "sandbox_bypass": {
+   "cves": 2,
+   "exploitation_technique": [
+    {
+     "technique": "T1203",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1068",
+     "share": 0.5
+    },
+    {
+     "technique": "T1497",
+     "share": 0.5
+    },
+    {
+     "technique": "T1548",
+     "share": 0.5
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1497",
+     "share": 0.5
+    }
+   ]
+  },
+  "spoofing_vuln": {
+   "cves": 2,
+   "exploitation_technique": [
+    {
+     "technique": "T1189",
+     "share": 0.5
+    },
+    {
+     "technique": "T1204.001",
+     "share": 0.5
+    },
+    {
+     "technique": "T1566",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1555",
+     "share": 0.5
+    }
+   ]
+  },
+  "sql_injection": {
+   "cves": 7,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.43
+    },
+    {
+     "technique": "T1055",
+     "share": 0.43
+    },
+    {
+     "technique": "T1068",
+     "share": 0.29
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.71
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1105",
+     "share": 0.29
+    },
+    {
+     "technique": "T1005",
+     "share": 0.29
+    }
+   ]
+  },
+  "ssrf": {
+   "cves": 6,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.83
+    },
+    {
+     "technique": "T1566.002",
+     "share": 0.17
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1078",
+     "share": 0.17
+    },
+    {
+     "technique": "T1046",
+     "share": 0.17
+    },
+    {
+     "technique": "T1547",
+     "share": 0.17
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1555",
+     "share": 0.17
+    },
+    {
+     "technique": "T1505.003",
+     "share": 0.17
+    },
+    {
+     "technique": "T1005",
+     "share": 0.17
+    }
+   ]
+  },
+  "type_confusion": {
+   "cves": 5,
+   "exploitation_technique": [
+    {
+     "technique": "T1189",
+     "share": 0.6
+    },
+    {
+     "technique": "T1203",
+     "share": 0.4
+    },
+    {
+     "technique": "T1204.002",
+     "share": 0.2
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.6
+    },
+    {
+     "technique": "T1203",
+     "share": 0.2
+    },
+    {
+     "technique": "T1105",
+     "share": 0.2
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1005",
+     "share": 0.2
+    }
+   ]
+  },
+  "unrestricted_upload": {
+   "cves": 8,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.62
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.5
+    }
+   ]
+  },
+  "untrusted_data": {
+   "cves": 17,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.71
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.47
+    }
+   ]
+  },
+  "use_after_free": {
+   "cves": 24,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.002",
+     "share": 0.29
+    },
+    {
+     "technique": "T1068",
+     "share": 0.25
+    },
+    {
+     "technique": "T1203",
+     "share": 0.21
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.21
+    }
+   ]
+  },
+  "xss": {
+   "cves": 10,
+   "exploitation_technique": [
+    {
+     "technique": "T1204.001",
+     "share": 0.4
+    },
+    {
+     "technique": "T1566.002",
+     "share": 0.2
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 0.5
+    },
+    {
+     "technique": "T1059.007",
+     "share": 0.2
+    },
+    {
+     "technique": "T1114",
+     "share": 0.2
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1041",
+     "share": 0.2
+    },
+    {
+     "technique": "T1185",
+     "share": 0.2
+    }
+   ]
+  },
+  "xxe": {
+   "cves": 2,
+   "exploitation_technique": [
+    {
+     "technique": "T1190",
+     "share": 0.5
+    }
+   ],
+   "primary_impact": [
+    {
+     "technique": "T1059",
+     "share": 1.0
+    }
+   ],
+   "secondary_impact": [
+    {
+     "technique": "T1005",
+     "share": 1.0
+    },
+    {
+     "technique": "T1078",
+     "share": 0.5
+    },
+    {
+     "technique": "T1003",
+     "share": 0.5
+    }
+   ]
+  }
+ }
+}

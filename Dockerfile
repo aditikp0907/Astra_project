@@ -20,6 +20,7 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 COPY data/knowledge/mitre.db ./data/knowledge/mitre.db
+COPY data/knowledge/attack_mappings.json ./data/knowledge/attack_mappings.json
 COPY data/samples ./data/samples
 
 # Run as an unprivileged user [OWASP A05].

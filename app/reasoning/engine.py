@@ -153,6 +153,21 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
     else:
         priority = AstraPriority.LOW
 
+    version_match = (finding.raw_fields or {}).get("version_match") or {}
+    if (finding.raw_fields or {}).get("cve_source") == "version_match":
+        reasons.append(
+            f"CVE matched from the reported version ({version_match.get('product')} "
+            f"{version_match.get('version')}) in NVD; confirm the installed patch level"
+        )
+    elif version_match.get("scored") is False and version_match.get("cve_count"):
+        kev_count = version_match.get("kev_count") or 0
+        reasons.append(
+            f"Also observed: {version_match.get('product')} {version_match.get('version')} "
+            f"has {version_match['cve_count']} known CVEs"
+            + (f", {kev_count} listed in CISA KEV" if kev_count else "")
+            + "; not part of this finding's score (consider a separate finding)"
+        )
+
     confidence = _confidence(factors, finding)
 
     if confidence < LOW_CONFIDENCE:
@@ -321,6 +336,17 @@ def _confidence(factors, finding) -> int:
     observed_weight = sum(
         factor.weight for factor in factors if factor.source == "observed"
     )
+
+    # A CVE matched from the product version, not named by the report:
+    # its severity and exploitation evidence count as half-observed until
+    # the analyst confirms the patch level.
+    if (finding.raw_fields or {}).get("cve_source") == "version_match":
+        observed_weight -= sum(
+            factor.weight / 2
+            for factor in factors
+            if factor.source == "observed"
+            and factor.name in ("technical_severity", "exploitation_likelihood")
+        )
 
     # A report's severity rating is evidence, but coarser than a CVSS
     # score and set by one assessor: it counts as half-observed.

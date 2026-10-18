@@ -9,7 +9,9 @@ from app.domain.models.provenance import IntelligenceProvenance
 from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss, get_epss_batch
 from app.enrichment.kev_service import fetch_kev_catalog, get_kev
+from app.enrichment.version_cves import cves_for_version, detect_products
 from app.knowledge.cpe_matcher import match_product
+from app.knowledge.weakness import classify
 
 
 def _add_provenance(
@@ -115,6 +117,131 @@ async def select_primary_cve(
     return errors
 
 
+# Version matches kept on the finding for the analyst (strongest first).
+MAX_VERSION_CVES_SHOWN = 10
+
+
+async def match_version_cves(finding: CanonicalFinding) -> list[AstraError]:
+    """
+    Score a CVE-less finding on the strongest known CVE of the product
+    version it names, found in NVD by CPE. See app/enrichment/version_cves.py.
+    """
+    raw = finding.raw_fields
+    labelled = " ".join(
+        part for part in (raw.get("product"), raw.get("version")) if part
+    )
+    products = detect_products(finding.title, labelled, finding.description)
+    if not products:
+        return []
+
+    target = products[0]
+    try:
+        matches = await cves_for_version(target["cpe"])
+    except Exception as error:  # NVD unreachable or rate-limited
+        return [
+            AstraError(
+                code=AstraErrorCode.SOURCE_UNAVAILABLE,
+                message=(
+                    f"NVD could not be asked which CVEs affect {target['name']} "
+                    f"{target['version']}; try Refresh later."
+                ),
+                source="NVD",
+                details={"cpe": target["cpe"], "error": str(error)},
+                retryable=True,
+            )
+        ]
+
+    raw["version_match"] = {
+        "product": target["name"],
+        "version": target["version"],
+        "cpe": target["cpe"],
+        "cve_count": len(matches),
+    }
+    if not matches:
+        return []
+
+    errors: list[AstraError] = []
+    cve_ids = [match["cve_id"] for match in matches]
+    kev: set[str] = set()
+    try:
+        catalog = await fetch_kev_catalog()
+        kev = {cve for cve in cve_ids if cve in catalog["by_cve"]}
+    except AstraError as error:
+        errors.append(error)
+    epss, epss_errors = await get_epss_batch(cve_ids)
+    errors.extend(epss_errors)
+
+    cvss = {match["cve_id"]: match["cvss_score"] for match in matches}
+    # Unknown, not "not listed", when the KEV catalogue could not be read.
+    kev_known = catalog_known(errors)
+
+    def strength(cve: str):
+        return (
+            cve in kev,
+            (epss.get(cve) or {}).get("epss_score") or -1.0,
+            cvss.get(cve) or -1.0,
+        )
+
+    ranked = sorted(cve_ids, key=strength, reverse=True)
+    raw["version_match"]["kev_count"] = len(kev)
+
+    def listed(cve: str, primary: str | None) -> dict:
+        return {
+            "cve_id": cve,
+            "kev_listed": (cve in kev) if kev_known else None,
+            "epss_score": (epss.get(cve) or {}).get("epss_score"),
+            "cvss_score": cvss.get(cve),
+            "primary": cve == primary,
+            "source": "version",
+        }
+
+    # A finding about another weakness ("Default credentials on Jenkins
+    # 2.150") keeps its subject: the version's CVEs are an extra
+    # observation, not this finding's score. They drive the score only for
+    # findings about the software itself ("Outdated Apache 2.4.49").
+    weakness = classify(finding.title, finding.description)
+    if weakness and weakness["cwe_id"] != "CWE-1104":
+        raw["version_match"]["scored"] = False
+        raw["version_match"]["top_cves"] = [
+            listed(cve, None) for cve in ranked[:MAX_VERSION_CVES_SHOWN]
+        ]
+        return errors
+
+    raw["version_match"]["scored"] = True
+    primary = ranked[0]
+
+    finding.vulnerability.cve_id = primary
+    finding.requires_review = True
+    raw["cve_source"] = "version_match"
+    raw["related_cves"] = [listed(cve, primary) for cve in ranked[:MAX_VERSION_CVES_SHOWN]]
+
+    _add_provenance(
+        finding,
+        source="NVD_CPE",
+        fields=["cve_id"],
+        source_record_id=primary,
+        source_url="https://nvd.nist.gov/",
+        metadata={
+            "product": target["name"],
+            "version": target["version"],
+            "cpe": target["cpe"],
+            "matched_cves": len(matches),
+            "kev_listed": sorted(kev),
+            "reason": (
+                "Listed in CISA KEV"
+                if primary in kev
+                else "Highest EPSS of the CVEs affecting this version"
+            ),
+        },
+    )
+    return errors
+
+
+def catalog_known(errors: list[AstraError]) -> bool:
+    """True when the KEV catalogue was read (no CISA error recorded)."""
+    return not any(error.source == "CISA_KEV" for error in errors)
+
+
 async def enrich_canonical_finding(
     finding: CanonicalFinding,
 ) -> tuple[CanonicalFinding, list[AstraError]]:
@@ -122,6 +249,11 @@ async def enrich_canonical_finding(
     errors: list[AstraError] = []
 
     errors.extend(await select_primary_cve(finding))
+
+    # No CVE in the report: look up the CVEs affecting the product version
+    # it names ("Apache 2.4.49").
+    if not finding.vulnerability.cve_id:
+        errors.extend(await match_version_cves(finding))
 
     cve_id = finding.vulnerability.cve_id
 
