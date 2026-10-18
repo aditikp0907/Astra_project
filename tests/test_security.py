@@ -23,7 +23,11 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "security.db")
     initialize_database()
     # No real PDF parsing, AI or network in these tests.
-    monkeypatch.setattr(main, "extract_pdf_text", lambda path: "")
+    monkeypatch.setattr(
+        main,
+        "extract_pdf_document",
+        lambda path: {"text": "", "page_count": 1, "ocr_pages": [], "ocr_engine": None, "warnings": []},
+    )
     monkeypatch.setattr(main, "ai_extraction_available", lambda: False)
     monkeypatch.setattr(security, "_rate_limiter", security._RateLimiter())
     return TestClient(main.app, raise_server_exceptions=False)

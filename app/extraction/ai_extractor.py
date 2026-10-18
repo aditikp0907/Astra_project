@@ -67,6 +67,7 @@ _FINDING_PROPERTIES = {
     "version": _nullable(_STRING),
     "internet_facing": _nullable({"type": "boolean"}),
     "authentication_required": _nullable({"type": "boolean"}),
+    "exploitation_demonstrated": {"type": "boolean"},
     "confidentiality_impact": _CIA,
     "integrity_impact": _CIA,
     "availability_impact": _CIA,
@@ -114,6 +115,7 @@ class AIFinding(BaseModel):
     version: str | None
     internet_facing: bool | None
     authentication_required: bool | None
+    exploitation_demonstrated: bool = False
     confidentiality_impact: str | None
     integrity_impact: str | None
     availability_impact: str | None
@@ -144,6 +146,8 @@ When the report does not state something, use null or an empty list.
 
 - severity: the severity the report itself assigns, normalised to CRITICAL, \
 HIGH, MEDIUM, LOW or INFO; null if the report gives none.
+- cve_ids: only CVEs the report says the asset is affected by. Leave out CVEs it rules out ("not vulnerable to", "patched") or cites only as background.
+- exploitation_demonstrated: true only if the report states the assessor actually exploited this finding (e.g. "we were able to extract the users table", "a shell was obtained"); false for theoretical impact ("an attacker could ...").
 - internet_facing: true only if the report says the asset is externally or \
 publicly exposed, false only if it says internal-only, otherwise null. Apply \
 the same rule to authentication_required and the CIA impact fields.
@@ -537,6 +541,10 @@ def _ground_finding(
         "product": product,
         "version": version,
         "authentication_required": finding.authentication_required,
+        # Raises the score, so it must rest on a quote found in the report.
+        "exploitation_demonstrated": (
+            finding.exploitation_demonstrated and evidence_grounded
+        ),
         "remediation": finding.remediation,
         "references": urls,
         "evidence": finding.evidence_quote,

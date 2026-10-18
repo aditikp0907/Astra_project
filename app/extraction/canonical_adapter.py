@@ -5,6 +5,7 @@ from app.domain.models.canonical_finding import (
     VulnerabilityContext,
     AssetContext,
     ImpactContext,
+    ThreatContext,
 )
 from app.domain.models.provenance import IntelligenceProvenance
 
@@ -56,6 +57,7 @@ def finding_to_canonical(
                 cwe_id=cwe_id,
                 cvss_score=cvss_score,
                 cvss_vector=item.get("cvss_vector"),
+                reported_severity=item.get("severity"),
             ),
 
             asset=AssetContext(
@@ -64,6 +66,12 @@ def finding_to_canonical(
                 port=ports[0] if ports else None,
                 protocol=item.get("protocol"),
                 internet_facing=internet_facing,
+            ),
+
+            threat=ThreatContext(
+                exploit_demonstrated=(
+                    True if item.get("exploitation_demonstrated") else None
+                ),
             ),
 
             impact=ImpactContext(
