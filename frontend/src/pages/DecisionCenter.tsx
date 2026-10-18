@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   GitMerge,
   RefreshCw,
-  ShieldAlert,
   Target,
 } from "lucide-react";
 import PageContainer from "../components/PageContainer";
@@ -132,22 +131,6 @@ export default function DecisionCenter() {
   const findings =
     data?.ranking.map((item) => item.finding) ?? [];
 
-  const high = findings.filter(
-    (f) => f.assessment?.priority === "HIGH",
-  ).length;
-
-  const medium = findings.filter(
-    (f) => f.assessment?.priority === "MEDIUM",
-  ).length;
-
-  const low = findings.filter(
-    (f) => f.assessment?.priority === "LOW",
-  ).length;
-
-  const review = findings.filter(
-    (f) => f.requires_review,
-  ).length;
-
   return (
     <PageContainer
       eyebrow="Analyst decision layer"
@@ -180,7 +163,7 @@ export default function DecisionCenter() {
                 size={13}
                 className={correlating ? "animate-pulse" : ""}
               />
-              {correlating ? "Correlating..." : "Run Correlation"}
+              {correlating ? "Looking for related findings..." : "Find related findings"}
             </button>
           </>
       }
@@ -214,34 +197,6 @@ export default function DecisionCenter() {
           </div>
         )}
 
-        <section className="grid gap-4 md:grid-cols-4">
-          <Metric
-            label="Total findings"
-            value={data?.count ?? 0}
-            icon={<Target size={16} />}
-          />
-
-          <Metric
-            label="High priority"
-            value={high}
-            icon={<ShieldAlert size={16} />}
-            emphasis="high"
-          />
-
-          <Metric
-            label="Medium priority"
-            value={medium}
-            icon={<AlertTriangle size={16} />}
-            emphasis="medium"
-          />
-
-          <Metric
-            label="Needs review"
-            value={review}
-            icon={<GitMerge size={16} />}
-          />
-        </section>
-
         <DecisionIntegrity onFlagged={loadQueue} />
 
         <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
@@ -264,10 +219,10 @@ export default function DecisionCenter() {
 
             <div className="text-right">
               <div className="text-[10.5px] uppercase tracking-[0.15em] text-slate-500">
-                Low priority
+                Ranked
               </div>
               <div className="mt-1 text-lg font-semibold text-slate-400">
-                {low}
+                {findings.length}
               </div>
             </div>
           </div>
@@ -293,43 +248,6 @@ export default function DecisionCenter() {
           )}
         </section>
     </PageContainer>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  icon,
-  emphasis,
-}: {
-  label: string;
-  value: number;
-  icon: React.ReactNode;
-  emphasis?: "high" | "medium";
-}) {
-  const iconClass =
-    emphasis === "high"
-      ? "text-red-400"
-      : emphasis === "medium"
-        ? "text-amber-400"
-        : "text-cyan-400";
-
-  return (
-    <div className="rounded-xl border border-slate-800 bg-surface p-5">
-      <div className="flex items-center justify-between">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
-          {label}
-        </span>
-
-        <span className={iconClass}>
-          {icon}
-        </span>
-      </div>
-
-      <div className="mt-5 text-3xl font-semibold text-white">
-        {value}
-      </div>
-    </div>
   );
 }
 
@@ -414,9 +332,9 @@ function PriorityRow({
           {priority}
         </span>
 
-        {finding.requires_review && (
+        {confidence < 50 && (
           <div className="mt-2 text-[10px] uppercase tracking-[0.12em] text-amber-500/70">
-            Review required
+            Low confidence
           </div>
         )}
       </div>

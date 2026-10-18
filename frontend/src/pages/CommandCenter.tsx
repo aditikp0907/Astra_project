@@ -1,28 +1,23 @@
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Command,
   FileUp,
-  Flame,
-  Inbox,
-  Scale,
-  ShieldAlert,
   PlayCircle,
-  Wrench,
 } from "lucide-react";
 
 import type { Finding, Priority } from "../api/findings";
 import { effectivePriority, isActive } from "../api/findings";
 import type { Page } from "../lib/routes";
-import { FACTOR_LABELS, epssLabel } from "../lib/format";
+import { epssLabel } from "../lib/format";
 import { AstraMark, Constellation } from "../components/AstraMark";
 import CountUp from "../components/CountUp";
 import { FindingPriority, KevBadge } from "../components/Badges";
-import { PRIORITY_DOT, PRIORITY_TEXT } from "../lib/labels";
-import FactorBar, { FACTOR_COLORS } from "../components/FactorBar";
+import { PRIORITY_DOT } from "../lib/labels";
+import FactorBar from "../components/FactorBar";
 
 interface Props {
   findings: Finding[];
@@ -54,97 +49,38 @@ interface GovernanceSummary {
 
 const PRIORITY_ORDER: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
-function Kpi({
-  label,
-  value,
-  detail,
-  icon,
-  tone,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  detail: ReactNode;
-  icon: ReactNode;
-  tone: "cyan" | "red" | "amber" | "violet";
-  onClick: () => void;
-}) {
-  const tones = {
-    cyan: "text-cyan-300 bg-cyan-400/[0.07] border-cyan-400/15",
-    red: "text-red-300 bg-red-400/[0.07] border-red-400/15",
-    amber: "text-amber-300 bg-amber-400/[0.07] border-amber-400/15",
-    violet: "text-violet-300 bg-violet-400/[0.07] border-violet-400/15",
-  };
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="lift group rounded-xl border border-slate-800 bg-surface p-5 text-left hover:border-slate-700"
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-500">{label}</span>
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg border ${tones[tone]}`}>{icon}</span>
-      </div>
-      <div className="mt-4 text-4xl font-semibold tracking-tight text-white">
-        <CountUp value={value} />
-      </div>
-      <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-        <span>{detail}</span>
-        <ArrowRight size={13} className="opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-      </div>
-    </button>
-  );
-}
-
 /* --------------------------------------------------------------- pipeline */
 
 function Pipeline({
   stages,
 }: {
-  stages: { label: string; value: number; hint: string; icon: ReactNode; tone: string; onClick: () => void }[];
+  stages: { label: string; value: number; tone: string; onClick: () => void }[];
 }) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-surface p-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">Workflow</div>
-          <h2 className="mt-1.5 text-lg font-medium text-white">From finding to closure</h2>
-        </div>
-        <p className="text-xs text-slate-500">Every finding moves left to right. Click a stage to see its findings.</p>
+    <section className="rounded-xl border border-slate-800 bg-surface px-5 py-4">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">Workflow · finding to closure</h2>
+        <span className="text-[11px] text-slate-500">Click a step to see its findings</span>
       </div>
-
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {stages.map((stage, index) => (
-          <div key={stage.label} className="relative">
+          <li key={stage.label}>
             <button
               type="button"
               onClick={stage.onClick}
-              className="lift relative z-10 w-full rounded-xl border border-slate-800 bg-inset p-4 text-left hover:border-slate-700"
+              className="group flex w-full items-center gap-3 rounded-lg border border-slate-800 bg-inset px-3 py-2.5 text-left transition hover:border-slate-700"
             >
-              <div className="flex items-center gap-2">
-                <span className={`flex h-7 w-7 items-center justify-center rounded-lg border border-slate-800 bg-surface ${stage.tone}`}>
-                  {stage.icon}
-                </span>
-                <span className="font-mono text-[10px] text-slate-600">0{index + 1}</span>
-              </div>
-              <div className="mt-3 text-2xl font-semibold text-white">
+              <span className={`font-mono text-xl font-semibold ${stage.value ? stage.tone : "text-slate-600"}`}>
                 <CountUp value={stage.value} />
-              </div>
-              <div className="mt-0.5 text-xs font-medium text-slate-300">{stage.label}</div>
-              <div className="mt-1 text-[11px] leading-4 text-slate-500">{stage.hint}</div>
+              </span>
+              <span className="min-w-0 text-[11.5px] leading-4 text-slate-400 group-hover:text-slate-200">
+                <span className="block font-mono text-[9.5px] text-slate-600">0{index + 1}</span>
+                {stage.label}
+              </span>
             </button>
-            {index < stages.length - 1 && (
-              <svg
-                className="absolute -right-3 top-1/2 z-0 hidden h-2 w-3 -translate-y-1/2 xl:block"
-                viewBox="0 0 12 8"
-                aria-hidden
-              >
-                <line x1="0" y1="4" x2="12" y2="4" className="flow-line stroke-cyan-400/50" strokeWidth="2" />
-              </svg>
-            )}
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
@@ -171,6 +107,7 @@ function ContextScatter({
   onOpen: (finding: Finding) => void;
 }) {
   const [hover, setHover] = useState<Finding | null>(null);
+  const [open, setOpen] = useState(false);
   const points = findings.filter((finding) => finding.cvss_score !== null);
   const W = 760;
   const H = 300;
@@ -183,10 +120,29 @@ function ContextScatter({
 
   return (
     <section className="rounded-xl border border-slate-800 bg-surface">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-800 px-6 py-5">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex w-full flex-wrap items-center justify-between gap-3 px-6 py-4 text-left transition hover:bg-white/[0.02]"
+      >
+        <span>
+          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.2em] text-violet-300/80">Why context matters</span>
+          <span className="mt-1 block text-sm font-medium text-white">Where ASTRA disagrees with “fix every CVSS ≥ 7”</span>
+        </span>
+        <span className="flex items-center gap-4 text-xs">
+          <span><b className="font-mono text-base text-red-300">{escalated.length}</b> <span className="text-slate-500">escalated</span></span>
+          <span><b className="font-mono text-base text-emerald-300">{canWait.length}</b> <span className="text-slate-500">can wait</span></span>
+          <span className="flex items-center gap-1 text-slate-400">
+            {open ? "Hide chart" : "Show chart"}
+            <ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} />
+          </span>
+        </span>
+      </button>
+      {open && (
+      <>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-y border-slate-800 px-6 py-4">
         <div>
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-violet-300/80">Why context matters</div>
-          <h2 className="mt-1.5 text-lg font-medium text-white">Where ASTRA disagrees with “fix every CVSS ≥ 7”</h2>
           <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">
             Each dot is an open finding. The shaded corners are the disagreements: findings that policy would miss
             although exploitation evidence makes them urgent, and findings it would fix first although the evidence says
@@ -294,75 +250,8 @@ function ContextScatter({
           </div>
         </div>
       )}
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ donut */
-
-function PriorityDonut({ counts, total }: { counts: Record<Priority, number>; total: number }) {
-  const radius = 54;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-  const segments = (["HIGH", "MEDIUM", "LOW"] as Priority[]).map((priority) => {
-    const length = total ? (counts[priority] / total) * circumference : 0;
-    const segment = { priority, length, offset };
-    offset += length;
-    return segment;
-  });
-  const stroke = { HIGH: "stroke-red-400", MEDIUM: "stroke-amber-400", LOW: "stroke-emerald-400" };
-
-  return (
-    <section className="rounded-xl border border-slate-800 bg-surface p-6">
-      <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">Open risk</div>
-      <h2 className="mt-1.5 text-lg font-medium text-white">Priority mix</h2>
-
-      <div className="mt-4 flex items-center gap-6">
-        <div className="relative h-36 w-36 shrink-0">
-          <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-            <circle cx="70" cy="70" r={radius} className="stroke-slate-800" strokeWidth="14" fill="none" />
-            {segments.map((segment) =>
-              segment.length > 0 ? (
-                <circle
-                  key={segment.priority}
-                  cx="70"
-                  cy="70"
-                  r={radius}
-                  fill="none"
-                  strokeWidth="14"
-                  className={`${stroke[segment.priority]} transition-all duration-700`}
-                  strokeDasharray={`${Math.max(segment.length - 2, 0)} ${circumference}`}
-                  strokeDashoffset={-segment.offset}
-                />
-              ) : null,
-            )}
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <div className="text-3xl font-semibold text-white"><CountUp value={total} /></div>
-            <div className="text-[10px] uppercase tracking-[0.16em] text-slate-500">open</div>
-          </div>
-        </div>
-
-        <div className="flex-1 space-y-3">
-          {(["HIGH", "MEDIUM", "LOW"] as Priority[]).map((priority) => (
-            <div key={priority}>
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-slate-400">
-                  <span className={`h-2 w-2 rounded-full ${PRIORITY_DOT[priority]}`} />
-                  {priority}
-                </span>
-                <span className={`font-mono font-semibold ${PRIORITY_TEXT[priority]}`}>{counts[priority]}</span>
-              </div>
-              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className={`h-full rounded-full ${PRIORITY_DOT[priority]} transition-all duration-700`}
-                  style={{ width: total ? `${(counts[priority] / total) * 100}%` : "0%" }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      </>
+      )}
     </section>
   );
 }
@@ -397,7 +286,7 @@ function StaleDecisions({
         </div>
       ) : (
         <div className="stagger divide-y divide-slate-800">
-          {stale.slice(0, 4).map((decision) => (
+          {stale.slice(0, 3).map((decision) => (
             <button
               key={decision.finding_id}
               type="button"
@@ -433,6 +322,7 @@ function AttentionQueue({ findings, onOpen, onAll }: { findings: Finding[]; onOp
         <div>
           <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-red-300/80">Fix first</div>
           <h2 className="mt-1.5 text-lg font-medium text-white">Attention queue</h2>
+          <p className="mt-0.5 text-[11px] text-slate-500">The bar shows what makes up each score; open a finding for details.</p>
         </div>
         <button type="button" onClick={onAll} className="flex items-center gap-1 text-xs text-slate-500 transition hover:text-cyan-300">
           All findings <ArrowRight size={13} />
@@ -454,11 +344,6 @@ function AttentionQueue({ findings, onOpen, onAll }: { findings: Finding[]; onOp
                   {finding.cve_id ?? finding.title ?? "Unidentified finding"}
                 </span>
                 {finding.kev_listed && <KevBadge />}
-                {finding.requires_review && (
-                  <span className="rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-amber-300">
-                    Review
-                  </span>
-                )}
               </div>
               <div className="mt-1 truncate text-[11px] text-slate-500">
                 {finding.asset_name}
@@ -476,19 +361,6 @@ function AttentionQueue({ findings, onOpen, onAll }: { findings: Finding[]; onOp
             <ArrowRight size={14} className="shrink-0 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-cyan-300" />
           </button>
         ))}
-      </div>
-
-      <div className="flex flex-wrap gap-4 border-t border-slate-800 px-6 py-3 text-[10.5px] text-slate-500">
-        {Object.entries(FACTOR_COLORS).map(([name, color]) => (
-          <span key={name} className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-sm ${color.dot}`} />
-            {FACTOR_LABELS[name]}
-          </span>
-        ))}
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-slate-400 opacity-35" />
-          Faded = default (no evidence)
-        </span>
       </div>
     </section>
   );
@@ -567,7 +439,6 @@ function Skeleton() {
 }
 
 export default function CommandCenter({ findings, loading, error, governance, onNavigate, onOpenPalette, onAsk, onLoadDemo, demoLoading }: Props) {
-  const [question, setQuestion] = useState("");
   const stats = useMemo(() => {
     const active = findings.filter(isActive);
     const counts: Record<Priority, number> = { HIGH: 0, MEDIUM: 0, LOW: 0 };
@@ -578,7 +449,7 @@ export default function CommandCenter({ findings, loading, error, governance, on
           PRIORITY_ORDER[effectivePriority(a)] - PRIORITY_ORDER[effectivePriority(b)] ||
           b.astra_score - a.astra_score,
       )
-      .slice(0, 6);
+      .slice(0, 5);
     return {
       active,
       counts,
@@ -640,49 +511,35 @@ export default function CommandCenter({ findings, loading, error, governance, on
             </h1>
             <p className="animate-enter mt-3 max-w-xl text-[14.5px] leading-6 text-slate-400">{headline}</p>
 
-            <form
-              className="animate-enter mt-7 max-w-2xl"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (question.trim()) onAsk(question.trim());
-                setQuestion("");
-              }}
-            >
-              <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-field/80 p-1.5 pl-4 backdrop-blur transition focus-within:border-cyan-400/60 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-cyan-400)_18%,transparent)]">
-                <span className="font-mono text-sm font-semibold text-cyan-400">›</span>
-                <input
-                  value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="Query your risk: what should I fix first?"
-                  className="h-10 min-w-0 flex-1 bg-transparent text-[14px] text-white outline-none placeholder:text-slate-500 focus-visible:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="flex h-10 shrink-0 items-center gap-2 rounded-lg bg-cyan-400 px-4 text-[13px] font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
-                >
-                  <AstraMark size={14} /> Ask ASTRA
-                </button>
-              </div>
-            </form>
-
-            <div className="stagger mt-3 flex flex-wrap gap-2">
-              {["What should I fix first?", "Which accepted risks are no longer safe?", "What is exposed to the internet?", "What can safely wait?"].map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => onAsk(chip)}
-                  className="rounded-md border border-slate-700/80 bg-slate-900/60 px-2.5 py-1 text-[12px] text-slate-400 transition hover:border-cyan-400/50 hover:text-cyan-200"
-                >
-                  {chip}
-                </button>
-              ))}
+            <div className="animate-enter mt-6 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate("add-finding")}
+                className="flex h-10 items-center gap-2 rounded-lg bg-cyan-400 px-4 text-[13px] font-semibold text-[var(--on-brand)] transition hover:bg-cyan-300"
+              >
+                <FileUp size={15} /> Add findings
+              </button>
+              <button
+                type="button"
+                onClick={() => onAsk("What should I fix first?")}
+                className="flex h-10 items-center gap-2 rounded-lg border border-slate-700 px-4 text-[13px] font-medium text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+              >
+                <AstraMark size={14} /> What should I fix first?
+              </button>
+              <button
+                type="button"
+                onClick={onOpenPalette}
+                className="hidden h-10 items-center gap-2 rounded-lg border border-slate-700 px-3 text-[13px] font-medium text-slate-400 transition hover:border-cyan-400/50 hover:text-white sm:flex"
+              >
+                <Command size={14} /> Jump <kbd>Ctrl K</kbd>
+              </button>
             </div>
           </div>
 
-          <div className="animate-enter flex flex-col justify-between gap-5 rounded-xl border border-slate-800 bg-slate-950/60 p-5 backdrop-blur">
+          <div className="animate-enter flex flex-col justify-center rounded-xl border border-slate-800 bg-slate-950/60 p-5 backdrop-blur">
             <div>
               <div className="flex items-baseline justify-between">
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-slate-500">Open exposure</span>
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-slate-500">Open findings by priority</span>
                 <span className="font-mono text-[11px] text-slate-500">{stats.active.length} open</span>
               </div>
               <div className="mt-4 space-y-3">
@@ -713,22 +570,6 @@ export default function CommandCenter({ findings, loading, error, governance, on
                 })}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-800 pt-4 text-[12px]">
-              <button
-                type="button"
-                onClick={() => onNavigate("add-finding")}
-                className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 font-medium text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
-              >
-                <FileUp size={14} /> Add findings
-              </button>
-              <button
-                type="button"
-                onClick={onOpenPalette}
-                className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 font-medium text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
-              >
-                <Command size={14} /> Jump <kbd className="hidden sm:inline">Ctrl K</kbd>
-              </button>
-            </div>
           </div>
         </div>
       </header>
@@ -741,30 +582,20 @@ export default function CommandCenter({ findings, loading, error, governance, on
         <Onboarding onNavigate={onNavigate} onLoadDemo={onLoadDemo} demoLoading={demoLoading} />
       ) : (
         <div className="space-y-6">
-          <section className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi label="Open findings" value={stats.active.length} detail={`${stats.closed} closed`} icon={<Inbox size={15} />} tone="cyan" onClick={() => onNavigate("findings")} />
-            <Kpi label="High priority" value={stats.counts.HIGH} detail={`${stats.kev} listed in CISA KEV`} icon={<Flame size={15} />} tone="red" onClick={() => onNavigate("findings", { view: "high" })} />
-            <Kpi label="Awaiting review" value={stats.awaitingReview} detail="Analyst decision needed" icon={<ShieldAlert size={15} />} tone="amber" onClick={() => onNavigate("findings", { view: "review" })} />
-            <Kpi label="Stale decisions" value={stale} detail={`${governance?.count ?? 0} active risk decisions`} icon={<Scale size={15} />} tone="violet" onClick={() => onNavigate("decision-center")} />
-          </section>
-
           <Pipeline
             stages={[
-              { label: "Ingested", value: findings.length, hint: "From reports, audits and manual entry", icon: <Inbox size={14} />, tone: "text-cyan-300", onClick: () => onNavigate("findings", { view: "all" }) },
-              { label: "Awaiting review", value: stats.awaitingReview, hint: "Check ASTRA's priority", icon: <ShieldAlert size={14} />, tone: "text-amber-300", onClick: () => onNavigate("findings", { view: "review" }) },
-              { label: "Reviewed", value: stats.reviewed, hint: "Priority confirmed or changed", icon: <CheckCircle2 size={14} />, tone: "text-sky-300", onClick: () => onNavigate("findings", { view: "reviewed" }) },
-              { label: "Risk decided", value: governance?.count ?? 0, hint: "Accepted or deferred, re-checked daily", icon: <Scale size={14} />, tone: "text-violet-300", onClick: () => onNavigate("decision-center") },
-              { label: "In remediation", value: stats.inProgress, hint: "Fix under way", icon: <Wrench size={14} />, tone: "text-sky-300", onClick: () => onNavigate("findings", { view: "in_progress" }) },
-              { label: "Closed", value: stats.closed, hint: "Remediated or false positive", icon: <CheckCircle2 size={14} />, tone: "text-emerald-300", onClick: () => onNavigate("findings", { view: "closed" }) },
+              { label: "Brought in", value: findings.length, tone: "text-cyan-300", onClick: () => onNavigate("findings", { view: "all" }) },
+              { label: "Awaiting review", value: stats.awaitingReview, tone: "text-amber-300", onClick: () => onNavigate("findings", { view: "review" }) },
+              { label: "Reviewed", value: stats.reviewed, tone: "text-sky-300", onClick: () => onNavigate("findings", { view: "reviewed" }) },
+              { label: "Accepted / deferred", value: governance?.count ?? 0, tone: "text-violet-300", onClick: () => onNavigate("decision-center") },
+              { label: "Being fixed", value: stats.inProgress, tone: "text-sky-300", onClick: () => onNavigate("findings", { view: "in_progress" }) },
+              { label: "Closed", value: stats.closed, tone: "text-emerald-300", onClick: () => onNavigate("findings", { view: "closed" }) },
             ]}
           />
 
           <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
             <AttentionQueue findings={stats.queue} onOpen={open} onAll={() => onNavigate("findings")} />
-            <div className="space-y-6">
-              <PriorityDonut counts={stats.counts} total={stats.active.length} />
-              <StaleDecisions decisions={governance?.decisions ?? []} onOpen={() => onNavigate("decision-center")} />
-            </div>
+            <StaleDecisions decisions={governance?.decisions ?? []} onOpen={() => onNavigate("decision-center")} />
           </div>
 
           <ContextScatter findings={stats.active} onOpen={open} />
