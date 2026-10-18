@@ -53,6 +53,9 @@ export interface RelatedCve {
   kev_listed: boolean | null
   epss_score: number | null
   primary: boolean
+  cvss_score?: number | null
+  /** "version": found by matching the product version in NVD. */
+  source?: string
 }
 
 export interface ReportEvidence {
@@ -80,6 +83,38 @@ export interface ReportEvidence {
   // Findings entered by hand instead of uploaded.
   entered_by: string | null
   entered_at: string | null
+  // What ASTRA worked out beyond the report.
+  cve_source: string | null
+  cwe_source: string | null
+  weakness_name: string | null
+  version_match: VersionMatch | null
+  attack_mappings: AttackMapping[]
+}
+
+/** CVEs NVD lists for the product version a finding names. */
+export interface VersionMatch {
+  product: string
+  version: string
+  cpe: string
+  cve_count: number
+  kev_count?: number
+  /** True: the finding is scored on these CVEs. False: listed as an extra observation. */
+  scored?: boolean
+  top_cves?: RelatedCve[]
+}
+
+/** A suggested MITRE ATT&CK technique and why. */
+export interface AttackMapping {
+  technique_id: string
+  name: string
+  tactics: string[]
+  role: "exploitation_technique" | "primary_impact" | "secondary_impact"
+  basis: "cve" | "definition" | "class"
+  source: string
+  cve?: string
+  cwe?: string
+  share?: number
+  class_cves?: number
 }
 
 function asStrings(value: unknown): string[] {
@@ -123,6 +158,16 @@ export function toReportEvidence(
     first_uploaded_at: asString(fields.first_uploaded_at),
     entered_by: asString(fields.entered_by),
     entered_at: asString(fields.entered_at),
+    cve_source: asString(fields.cve_source),
+    cwe_source: asString(fields.cwe_source),
+    weakness_name: asString(fields.weakness_name),
+    version_match:
+      fields.version_match && typeof fields.version_match === "object"
+        ? (fields.version_match as VersionMatch)
+        : null,
+    attack_mappings: Array.isArray(fields.attack_mappings)
+      ? (fields.attack_mappings as AttackMapping[])
+      : [],
   }
 }
 
@@ -380,6 +425,20 @@ export async function reviewFinding(
 
   return toFinding(data.finding as CanonicalFinding)
 }
+/** Confirm a suggested ATT&CK technique as the finding's mapping. */
+export async function confirmMitreTechnique(
+  findingId: string,
+  techniqueId: string,
+  rationale: string,
+  confidence: number,
+): Promise<void> {
+  await apiRequest(`/api/findings/${encodeURIComponent(findingId)}/mitre`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ technique_id: techniqueId, rationale, confidence }),
+  })
+}
+
 export interface MitreEvidence {
   finding_id: string
   technique_id: string

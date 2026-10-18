@@ -647,6 +647,23 @@ function FindingRow({ row, open, onToggle }: { row: Row; open: boolean; onToggle
                 EXPLOITED IN TEST
               </span>
             )}
+            {finding.report.cve_source === "version_match" && (
+              <span
+                className="rounded-md border border-cyan-400/25 bg-cyan-400/[0.06] px-1.5 py-0.5 text-[9.5px] font-bold tracking-[0.08em] text-cyan-300"
+                title={`Found by ASTRA: ${finding.report.version_match?.product} ${finding.report.version_match?.version} is affected by this CVE (NVD)`}
+              >
+                CVE FROM VERSION
+              </span>
+            )}
+            {finding.report.attack_mappings.slice(0, 2).map((mapping) => (
+              <span
+                key={mapping.technique_id}
+                className="rounded-md border border-slate-700 px-1.5 py-0.5 font-mono text-[9.5px] text-slate-400"
+                title={`ATT&CK: ${mapping.name}`}
+              >
+                {mapping.technique_id}
+              </span>
+            ))}
             {row.updated && <span className="text-slate-500">· updated existing</span>}
           </span>
         </span>
@@ -681,6 +698,21 @@ function FindingRow({ row, open, onToggle }: { row: Row; open: boolean; onToggle
                 value={finding.report.related_cves
                   .map((item) => `${item.cve_id}${item.primary ? " (scored)" : ""}${item.kev_listed ? " KEV" : ""}`)
                   .join(", ")}
+              />
+            )}
+            {finding.report.cwe_source && finding.cwe_id && (
+              <Info label="Weakness" value={`${finding.cwe_id} ${finding.report.weakness_name ?? ""} (${finding.report.cwe_source})`} />
+            )}
+            {finding.report.version_match && (
+              <Info
+                label="Version check (NVD)"
+                value={`${finding.report.version_match.product} ${finding.report.version_match.version}: ${finding.report.version_match.cve_count} CVEs${finding.report.version_match.kev_count ? `, ${finding.report.version_match.kev_count} actively exploited` : ""}${finding.report.version_match.scored ? "" : " (not scored: other weakness)"}`}
+              />
+            )}
+            {finding.report.attack_mappings.length > 0 && (
+              <Info
+                label="ATT&CK"
+                value={finding.report.attack_mappings.map((mapping) => `${mapping.technique_id} ${mapping.name}`).join(", ")}
               />
             )}
             {finding.report.ruled_out_cves.length > 0 && (

@@ -1,4 +1,5 @@
-﻿import {
+﻿import WorkedOut from "../components/WorkedOut";
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -611,6 +612,14 @@ export default function Investigation({
               <EvidenceGrid finding={finding} />
             </div>
           </section>
+
+          <WorkedOut
+            finding={finding}
+            onConfirmed={(techniqueId) => {
+              setFinding((current) => ({ ...current, attack_technique: techniqueId }));
+              onChanged?.();
+            }}
+          />
 
           <ReportEvidencePanel finding={finding} />
 

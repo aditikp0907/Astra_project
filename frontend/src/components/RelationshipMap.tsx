@@ -542,8 +542,14 @@ function FlowMap({
         signals.push(["exploited", "Exploited during test", palette.exploited]);
       if ((finding.epss_score ?? 0) >= 0.1)
         signals.push(["epss", "EPSS ≥ 10%", palette.priority.MEDIUM]);
-      if (finding.attack_technique)
-        signals.push([`attack:${finding.attack_technique}`, `ATT&CK ${finding.attack_technique}`, palette.muted]);
+      // The confirmed technique, else ASTRA's suggested way in.
+      const technique =
+        finding.attack_technique ??
+        finding.report.attack_mappings.find((mapping) => mapping.role === "exploitation_technique")?.technique_id;
+      if (technique) {
+        const name = finding.report.attack_mappings.find((mapping) => mapping.technique_id === technique)?.name;
+        signals.push([`attack:${technique}`, `ATT&CK ${technique}${name ? ` ${name}` : ""}`, palette.muted]);
+      }
       for (const [key, label, color] of signals) {
         const signal = `signal:${key}`;
         if (!nodes.has(signal)) {
