@@ -71,7 +71,7 @@ Sidebar → **Add Findings** → **VAPT report** tab.
    - **Test date**: when the test took place.
 
    Your name, organisation and testing firm are remembered for next time.
-2. **Add the PDF:** drag it into the dashed box, or click the box to choose it. Typed and scanned PDFs both work.
+2. **Add the file:** drag it into the dashed box, or click the box to choose it. Typed and scanned PDFs both work, and so do the files scanners save: Nessus `.nessus`, OpenVAS/Greenbone XML, Burp Suite XML, OWASP ZAP XML/JSON, Nuclei JSON, Nmap XML and Qualys-style CSV. A scanner file is the most accurate choice, because every value comes straight from the tool. Samples to try are in `data/samples/tool_exports/`.
 3. Click **Assess report**. ASTRA shows each stage as it goes: reading the text (and OCR for scanned pages), separating the findings, fetching threat data, scoring. Scanned reports take about 4 seconds per page.
 
 ### Step 6. Read the result
@@ -199,6 +199,25 @@ Sidebar → **Analysis**.
    - **Flow:** reads left to right, from assets to findings, then to weaknesses and CVEs, then to threat evidence.
    - **Hover** over anything to highlight its connections; **click** a finding to open it.
 
+### Step 14b. Follow your software across versions (Software Journey)
+
+Use this when the reports are tests of **your own software**, version after version.
+
+1. **When you upload**, open **Software version** under the report details and fill in:
+   - **Product**, e.g. "Contoso Shop" (names you used before are suggested);
+   - **Version**, e.g. 1.5, and the **Build** if you have one;
+   - **SDLC stage tested**: Development, Testing / QA, Staging / UAT or Production.
+2. After the upload, the **Software journey** card compares this version with the previous one:
+   - **New in this version** (red), **Still open** (amber), **Gone: likely fixed** (green), **Came back** (purple, a regression).
+   - "Gone" is only *likely* fixed: a smaller test also hides findings. Confirm it on the finding.
+3. Sidebar → **Software Journey** shows the whole product:
+   - **Version journey:** one card per version or build with its open findings, +new / −gone and a risk line; the dashed card at the end is the **next version forecast**.
+   - **What if:** tick the findings the next release will fix (ASTRA ticks the open High ones) and watch the forecast and risk line change.
+   - **Where vulnerabilities were caught:** findings per SDLC stage, and the % caught before production. Higher is better.
+   - **Traceability:** every finding, version by version (dot = found, tick = not found again), with its feature, the version it was introduced in, where it was found and where it was fixed.
+   - **Features and segments:** add the product's features, each in one segment (Payments, Accounts, Mobile app …).
+4. **On a finding** (Findings → open one), the **Software journey** panel records which feature introduced it, the versions it was introduced / found / fixed in, the stage it was caught at, **what caused it**, and **Fix confirmed** once it was retested.
+
 ---
 
 ## Part 4 — Decide
@@ -300,3 +319,13 @@ Sidebar → **Reports**.
 | Values show **Unknown** | Nothing reported them. Add asset context in **Asset Inventory**; unknown threat data fills in after the next **Refresh now**. |
 | A finding has a low confidence | Its score rests on defaults. Add the asset's exposure and criticality. |
 | The Engine box says offline | Open **Engine Health** to see which part is down. |
+| An upload or start-up feels slow | Turn on **Debug mode** (below) and try again. |
+
+### Debug mode: find out what is slow
+
+1. Open **Engine Health** and switch **Debug mode** on (or open ASTRA with `?debug=1` at the end of the address).
+2. Upload a report as usual. Under the results, **Where the time went** lists every step with how long it took: reading the PDF, OCR per page, finding the findings, each NVD / EPSS / KEV lookup, scoring and saving.
+3. Steps slower than 3 seconds are shown in **amber**. The longest bar is your bottleneck.
+4. Back on **Engine Health** you also see how long the server took to start, the last operations (uploads, refreshes) and how long each of this browser's requests took.
+
+Debug mode only changes what you see; scores are not affected. Change the 3-second limit with `ASTRA_SLOW_STEP_SECONDS`. The same timings are at `GET /api/debug/timings`, and slow steps are written to the server log.

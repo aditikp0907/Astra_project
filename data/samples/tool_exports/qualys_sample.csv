@@ -1,0 +1,8 @@
+"Scan Results","Sample internal scan"
+"Generated","2026-10-13"
+
+"IP","DNS","NetBIOS","OS","IP Status","QID","Title","Type","Severity","Port","Protocol","FQDN","SSL","CVE ID","Vendor Reference","Bugtraq ID","CVSS3.1 Base","Threat","Impact","Solution","Results"
+"10.20.0.15","web01.corp.example","WEB01","Linux 5.4","host scanned","150087","Apache HTTP Server Path Traversal","Vuln","5","80","tcp","","","CVE-2021-41773, CVE-2021-42013","","","9.8","A path traversal flaw lets an attacker map URLs to files outside the document root.","Remote code execution when CGI is enabled.","Upgrade Apache HTTP Server to 2.4.51 or later.","GET /cgi-bin/.%2e/.%2e/etc/passwd returned 200"
+"10.20.0.15","web01.corp.example","WEB01","Linux 5.4","host scanned","38173","SSL Certificate - Signature Verification Failed","Vuln","2","443","tcp","","","","","","5.3","The certificate is signed by an untrusted authority.","Clients cannot verify the server identity.","Install a certificate issued by a trusted CA.",""
+"10.20.0.31","","","Windows Server 2019","host scanned","91850","Microsoft Windows Security Update (KB5005573)","Vuln","4","445","tcp","","","CVE-2021-36942","","","7.5","Windows LSA spoofing vulnerability (PetitPotam).","An attacker could coerce NTLM authentication.","Apply the September 2021 security update.",""
+"10.20.0.31","","","Windows Server 2019","host scanned","45038","Host Scan Time","Info","1","","","","","","","","","Scan duration information.","","",""

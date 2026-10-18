@@ -1,5 +1,9 @@
-﻿import asyncio
-import hashlib
+﻿import time
+
+_BOOT = time.perf_counter()
+
+import asyncio  # noqa: E402
+import hashlib  # noqa: E402
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -51,6 +55,12 @@ from app.documents.upload_registry import (
     previous_uploads,
     record_upload,
 )
+from app.importers.scanners import (
+    SUPPORTED_EXTENSIONS as TOOL_EXPORT_EXTENSIONS,
+    ImportFormatError,
+    detect_format,
+    import_scan,
+)
 from app.documents.pdf_service import (
     OCRUnavailableError,
     extract_pdf_document,
@@ -66,7 +76,10 @@ from app.domain.models.enums import AnalystDecision, AstraPriority, FindingStatu
 from app.assets.inventory import InvalidAssetContext, list_assets, save_asset_context
 from app.demo.service import load_demo, remove_demo
 from app.persistence.database import get_connection
+from app.diagnostics import record_startup, snapshot, startup_step, step, trace
 from app.auth.routes import router as auth_router
+from app.sdlc import service as sdlc
+from app.sdlc.routes import router as sdlc_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -101,9 +114,15 @@ app = FastAPI(
 )
 
 # Create ASTRA tables on a fresh install; safe to run on every start.
-initialize_database()
-ensure_auth_schema()
-bootstrap_admin()
+record_startup("Load ASTRA modules", time.perf_counter() - _BOOT)
+with startup_step("Prepare database tables"):
+    initialize_database()
+with startup_step("Prepare sign-in tables"):
+    ensure_auth_schema()
+with startup_step("Check first admin account"):
+    bootstrap_admin()
+with startup_step("Prepare software journey tables"):
+    sdlc.ensure_sdlc_schema()
 
 
 # ==========================================
@@ -127,6 +146,7 @@ app.add_middleware(
 
 
 app.include_router(auth_router)
+app.include_router(sdlc_router)
 
 
 # ==========================================
@@ -1014,9 +1034,44 @@ async def upload_document(
     assessor: str | None = Form(None),
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
+    include_informational: bool = Form(False),
+    product: str | None = Form(None),
+    product_version: str | None = Form(None),
+    build: str | None = Form(None),
+    sdlc_stage: str | None = Form(None),
+):
+    """Upload wrapper: times every step (debug mode shows them)."""
+    with trace("Report upload", file=safe_display_name(file.filename or "")) as timings:
+        result = await _upload_document(
+            request, file, extraction, organisation, engagement,
+            uploaded_by, assessor, test_date, notes, include_informational,
+            product, product_version, build, sdlc_stage,
+        )
+    result["timings"] = timings.to_dict()
+    return result
+
+
+async def _upload_document(
+    request: Request,
+    file: UploadFile = File(...),
+    extraction: str = "auto",
+    organisation: str | None = Form(None),
+    engagement: str | None = Form(None),
+    uploaded_by: str | None = Form(None),
+    assessor: str | None = Form(None),
+    test_date: str | None = Form(None),
+    notes: str | None = Form(None),
+    include_informational: bool = False,
+    product: str | None = None,
+    product_version: str | None = None,
+    build: str | None = None,
+    sdlc_stage: str | None = None,
 ):
     """
-    extraction:
+    Accepts a PDF report or a VAPT tool's native export (Nessus, OpenVAS,
+    Burp, ZAP, Nuclei, Nmap, CSV); see app/importers/scanners.py.
+
+    extraction (PDF only):
         auto  - AI extraction when configured, otherwise rule-based
         ai    - AI extraction only (fails if unavailable)
         rules - rule-based parser only
@@ -1044,10 +1099,28 @@ async def upload_document(
             detail="Filename is required.",
         )
 
-    if not file.filename.lower().endswith(".pdf"):
+    # Optional: which product version this report tested (software journey).
+    product = " ".join((product or "").split()) or None
+    product_version = " ".join((product_version or "").split()) or None
+    if bool(product) != bool(product_version):
         raise HTTPException(
             status_code=400,
-            detail="Only PDF files are supported currently.",
+            detail="Give both the product and its version, or neither.",
+        )
+    if sdlc_stage:
+        try:
+            sdlc._stage(sdlc_stage)
+        except sdlc.SdlcError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+    lower_name = file.filename.lower()
+    if not lower_name.endswith((".pdf", *TOOL_EXPORT_EXTENSIONS)):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Upload a PDF report or a tool export (.nessus, .xml, .json, "
+                ".jsonl or .csv)."
+            ),
         )
 
     # The client filename is for display only. It is never used as a path,
@@ -1067,17 +1140,29 @@ async def upload_document(
                 ),
             )
 
-    if not content.startswith(b"%PDF-"):
+    # The content decides what the file is, not its name.
+    is_pdf = bytes(content[:5]) == b"%PDF-"
+    tool_format = None if is_pdf else detect_format(bytes(content))
+    if not is_pdf and tool_format is None:
         raise HTTPException(
             status_code=400,
-            detail="The file is not a valid PDF document.",
+            detail=(
+                "The file is neither a PDF nor a recognised tool export. ASTRA "
+                "reads Nessus (.nessus or CSV), OpenVAS/Greenbone XML, Burp "
+                "Suite XML, OWASP ZAP XML/JSON, Nuclei JSON/JSONL, Nmap XML "
+                "and Qualys-style CSV."
+            ),
         )
 
     upload_dir = Path(__file__).resolve().parents[1] / "data" / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     document_id = uuid4().hex
-    destination = upload_dir / f"{document_id}.pdf"
+    # Stored under a generated name; the extension only records the kind.
+    suffix = ".pdf" if is_pdf else {"csv": ".csv", "nuclei": ".json"}.get(tool_format, ".xml")
+    if tool_format == "zap" and bytes(content).lstrip()[:1] in (b"{", b"["):
+        suffix = ".json"
+    destination = upload_dir / f"{document_id}{suffix}"
     destination.write_bytes(content)
 
     # Who brought the report in, for which organisation and engagement.
@@ -1117,57 +1202,75 @@ async def upload_document(
         organisation=metadata["organisation"],
         engagement=metadata["engagement"],
         uploaded_by=metadata["uploaded_by"],
-        extraction=extraction,
+        extraction=extraction if is_pdf else f"import:{tool_format}",
     )
 
-    try:
-        # PDF parsing and OCR are CPU-bound; keep the event loop free.
-        document = await run_in_threadpool(
-            extract_pdf_document, str(destination)
-        )
-        extracted_text = document["text"]
-    except OCRUnavailableError as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    except ValueError as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        raise HTTPException(
-            status_code=422,
-            detail=f"The PDF could not be read: {error}",
-        ) from error
-    except Exception as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        error_log.exception("pdf processing failed document=%s", document_id)
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "The PDF could not be read. It may be damaged, encrypted or "
-                "an unsupported format."
-            ),
-        ) from error
+    parsed = None
+    if not is_pdf:
+        # A tool export is already structured: no OCR, no text reading.
+        try:
+            with step(f"Read {tool_format} export"):
+                parsed = import_scan(
+                    bytes(content), include_informational=include_informational
+                )
+        except ImportFormatError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        document = {"text": "", "page_count": None, "ocr_pages": [], "warnings": []}
+        extracted_text = ""
+    else:
+        try:
+            # PDF parsing and OCR are CPU-bound; keep the event loop free.
+            with step("Read PDF text (and OCR)"):
+                document = await run_in_threadpool(
+                    extract_pdf_document, str(destination)
+                )
+            extracted_text = document["text"]
+        except OCRUnavailableError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except ValueError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(
+                status_code=422,
+                detail=f"The PDF could not be read: {error}",
+            ) from error
+        except Exception as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            error_log.exception("pdf processing failed document=%s", document_id)
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "The PDF could not be read. It may be damaged, encrypted or "
+                    "an unsupported format."
+                ),
+            ) from error
 
     # ==========================================
     # FINDING EXTRACTION
     # ==========================================
 
-    extraction_method = "rules"
-    extraction_model = None
+    extraction_method = "rules" if is_pdf else "import"
+    extraction_model = parsed.get("tool_name") if parsed else None
     extraction_warnings: list[str] = list(document.get("warnings", []))
-    parsed = None
+    if parsed:
+        extraction_warnings.extend(parsed.get("warnings", []))
 
-    if not extracted_text.strip():
+    if is_pdf and not extracted_text.strip():
         extraction_warnings.append(
             "No text could be read from this PDF, even with OCR."
         )
 
-    if extraction == "ai" or (
+    if is_pdf and (extraction == "ai" or (
         extraction == "auto" and ai_extraction_available()
-    ):
+    )):
         try:
-            parsed = await extract_findings_with_ai(extracted_text)
+            with step("Find findings (AI)"):
+                parsed = await extract_findings_with_ai(extracted_text)
             extraction_method = "ai"
             extraction_model = parsed.get("model")
             extraction_warnings.extend(parsed.get("warnings", []))
@@ -1189,7 +1292,8 @@ async def upload_document(
         from app.extraction.canonical_adapter import finding_to_canonical
 
         if parsed is None:
-            parsed = extract_findings(extracted_text)
+            with step("Find findings (rule-based reader)"):
+                parsed = extract_findings(extracted_text)
             extraction_warnings.extend(parsed.get("warnings", []))
 
         canonical_findings = finding_to_canonical(
@@ -1209,7 +1313,8 @@ async def upload_document(
         # findings: a finding already stored (same title, CVEs and asset)
         # is updated in place and keeps its analyst review and status.
         repository = FindingRepository()
-        existing = repository.index_by_fingerprint()
+        with step("Match against earlier uploads"):
+            existing = repository.index_by_fingerprint()
         updated_ids: set[str] = set()
         for finding in canonical_findings:
             match = existing.get(finding_fingerprint(finding))
@@ -1246,7 +1351,8 @@ async def upload_document(
 
     for finding in canonical_findings:
         try:
-            result, errors = await assess_canonical_finding(finding)
+            with step(f"Assess: {(finding.title or finding.finding_id)[:60]}"):
+                result, errors = await assess_canonical_finding(finding)
 
             assessed_findings.append(
                 {
@@ -1274,6 +1380,33 @@ async def upload_document(
                         }
                     ],
                 }
+            )
+
+    # ==========================================
+    # SOFTWARE JOURNEY
+    # ==========================================
+
+    software = None
+    if product and product_version:
+        try:
+            with step("Compare with the previous version"):
+                software = await run_in_threadpool(
+                    lambda: sdlc.link_upload(
+                        product=product,
+                        organisation=metadata.get("organisation"),
+                        version=product_version,
+                        build=build,
+                        stage=sdlc_stage,
+                        finding_ids=[
+                            item["finding"]["finding_id"] for item in assessed_findings
+                        ],
+                        uploaded_by=metadata.get("uploaded_by"),
+                    )
+                )
+        except Exception:
+            error_log.exception("software journey link failed document=%s", document_id)
+            extraction_warnings.append(
+                "The findings were saved, but could not be linked to the product version."
             )
 
     # ==========================================
@@ -1311,7 +1444,8 @@ async def upload_document(
             "sha256": sha256,
             "previous_uploads": len(seen_before),
         },
-        "text_length": len(extracted_text),
+        "text_length": len(extracted_text) if is_pdf else len(content),
+        "source_tool": parsed.get("tool_name"),
         "page_count": document.get("page_count"),
         "ocr_pages": document.get("ocr_pages", []),
         "ocr_engine": document.get("ocr_engine"),
@@ -1325,6 +1459,7 @@ async def upload_document(
         "extraction_model": extraction_model,
         "extraction_warnings": extraction_warnings,
         "findings": assessed_findings,
+        "software": software,
     }
 
 
@@ -1337,6 +1472,12 @@ def get_uploads(organisation: str | None = None, limit: int = 200):
 @app.get("/api/organisations")
 def get_organisations():
     return {"organisations": organisations()}
+
+
+@app.get("/api/debug/timings")
+def debug_timings():
+    """Start-up timings and the most recent timed operations."""
+    return snapshot()
 
 
 @app.get("/api/ai/status")

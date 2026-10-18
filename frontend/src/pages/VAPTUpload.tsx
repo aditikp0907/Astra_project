@@ -21,6 +21,11 @@ import { getOrganisations } from "../api/uploads";
 import { getUser } from "../lib/auth";
 import { KevBadge, PriorityBadge } from "../components/Badges";
 import UploadHistory from "../components/UploadHistory";
+import { UploadTimings } from "../components/DebugTimings";
+import { SoftwareVersionFields, VersionComparisonCard } from "../components/SoftwareVersion";
+import { EMPTY_SOFTWARE, softwareProblem } from "../api/software";
+import type { SoftwareDetails, VersionComparison } from "../api/software";
+import type { Trace } from "../lib/debug";
 import FactorBar from "../components/FactorBar";
 import { ui } from "../components/ui";
 import { API_ORIGIN, apiRequest } from "../lib/api";
@@ -30,6 +35,7 @@ interface VAPTUploadProps {
   onInvestigate: () => void;
   onDataChanged?: () => void;
   onOpenReports?: () => void;
+  onOpenJourney?: () => void;
 }
 
 interface UploadResponse {
@@ -51,9 +57,12 @@ interface UploadResponse {
     previous_uploads: number;
   };
   document_classification?: string;
-  extraction_method?: "ai" | "rules";
+  extraction_method?: "ai" | "rules" | "import";
+  source_tool?: string | null;
   extraction_model?: string | null;
   extraction_warnings?: string[];
+  timings?: Trace;
+  software?: VersionComparison | null;
   findings: Array<{
     finding: CanonicalFinding;
     errors?: Array<{ code?: string; message?: string }>;
@@ -81,6 +90,10 @@ const STAGES = [
   { label: "Enriching with NVD, FIRST EPSS and CISA KEV", icon: Zap, after: 5500 },
   { label: "Scoring and prioritising", icon: Shield, after: 9000 },
 ];
+
+// PDF reports, plus the native exports of the common VAPT tools.
+const ACCEPTED = [".pdf", ".nessus", ".xml", ".json", ".jsonl", ".csv"];
+const TOOL_FORMATS = "Nessus (.nessus, CSV) · OpenVAS / Greenbone XML · Burp Suite XML · OWASP ZAP XML/JSON · Nuclei JSON · Nmap XML · Qualys CSV";
 
 const PRIORITY_ORDER: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
@@ -116,7 +129,7 @@ function saveDetails(details: ReportDetails) {
   }
 }
 
-export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports }: VAPTUploadProps) {
+export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports, onOpenJourney }: VAPTUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -128,6 +141,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const [details, setDetails] = useState<ReportDetails>(loadDetails);
   const [organisations, setOrganisations] = useState<string[]>([]);
   const [historyKey, setHistoryKey] = useState(0);
+  const [software, setSoftware] = useState<SoftwareDetails>(EMPTY_SOFTWARE);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Signed in: the account is the uploader, so no name is typed.
@@ -174,9 +188,9 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const choose = (selected: File | null) => {
     setResult(null);
     setError(null);
-    if (selected && !selected.name.toLowerCase().endsWith(".pdf")) {
+    if (selected && !ACCEPTED.some((extension) => selected.name.toLowerCase().endsWith(extension))) {
       setFile(null);
-      setError("ASTRA reads PDF reports. Export the report to PDF and try again.");
+      setError(`ASTRA reads PDF reports and tool exports: ${TOOL_FORMATS}.`);
       return;
     }
     setFile(selected);
@@ -189,7 +203,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   };
 
   const upload = async () => {
-    if (!file || !detailsComplete) return;
+    if (!file || !detailsComplete || softwareProblem(software)) return;
     saveDetails(details);
     setLoading(true);
     setElapsed(0);
@@ -200,7 +214,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
     try {
       const form = new FormData();
       form.append("file", file);
-      for (const [field, value] of Object.entries(details)) {
+      for (const [field, value] of Object.entries({ ...details, ...software })) {
         if (value.trim()) form.append(field, value.trim());
       }
       const response = await fetch(`${API_ORIGIN}/api/documents/upload`, { method: "POST", body: form });
@@ -216,6 +230,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
       setHistoryKey((key) => key + 1);
       // The next report is usually a different engagement.
       setDetails((current) => ({ ...current, engagement: "", test_date: "" }));
+      // Keep the product for the next version's report; the version changes.
+      setSoftware((current) => ({ ...current, product_version: "", build: "" }));
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -263,8 +279,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
               <div className={ui.eyebrow}>Document intake</div>
               <h2 className={ui.sectionTitle}>Upload a VAPT report</h2>
               <p className={ui.sectionDescription}>
-                Consultancy reports, scanner exports and short advisories. Each finding is extracted separately and
-                every value is taken from the report or an official feed.
+                Consultancy PDF reports, or the native export of your scanner ({TOOL_FORMATS}). Each finding is read
+                separately and every value is taken from the report or an official feed.
               </p>
             </div>
             {capabilities && (
@@ -368,6 +384,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   </datalist>
                 </fieldset>
 
+                <SoftwareVersionFields value={software} onChange={setSoftware} />
+
                 <label
                   onDragOver={(event) => {
                     event.preventDefault();
@@ -384,7 +402,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   <input
                     ref={inputRef}
                     type="file"
-                    accept=".pdf,application/pdf"
+                    accept={ACCEPTED.join(",")}
                     onChange={(event) => choose(event.target.files?.[0] ?? null)}
                     className="sr-only"
                   />
@@ -392,10 +410,10 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                     <FileUp size={24} className="text-cyan-300" />
                   </div>
                   <div className="mt-5 text-sm font-medium text-slate-200">
-                    {file ? file.name : "Drop a PDF report here, or click to choose"}
+                    {file ? file.name : "Drop a PDF report or scanner export here, or click to choose"}
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500">
-                    {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to assess` : "PDF up to 25 MB · typed or scanned"}
+                    {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to assess` : "PDF (typed or scanned), .nessus, XML, JSON or CSV · up to 25 MB"}
                   </div>
                 </label>
 
@@ -410,7 +428,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   <button
                     type="button"
                     onClick={upload}
-                    disabled={!file || !detailsComplete}
+                    disabled={!file || !detailsComplete || Boolean(softwareProblem(software))}
                     className={`${ui.buttonPrimary} flex-1`}
                     title={detailsComplete ? undefined : "Enter the organisation and your name first"}
                   >
@@ -430,6 +448,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
       )}
 
       {result && <Results result={result} rows={rows} expanded={expanded} onExpand={setExpanded} />}
+      {result?.software && <VersionComparisonCard comparison={result.software} onOpenJourney={onOpenJourney} />}
+      {result && <UploadTimings trace={result.timings} />}
 
       {result && (
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -521,10 +541,12 @@ function Results({
   const facts = [
     result.page_count ? `${result.page_count} page${result.page_count === 1 ? "" : "s"}` : null,
     ocrPages.length ? `${ocrPages.length} OCR'd with ${result.ocr_engine ?? "OCR"}` : null,
-    `${result.text_length.toLocaleString()} characters`,
-    result.extraction_method === "ai"
-      ? `AI extraction (${result.extraction_model ?? "Claude"}), grounded in the report text`
-      : `Rule-based extraction${segmentationLabel(result.segmentation)}`,
+    result.extraction_method === "import" ? null : `${result.text_length.toLocaleString()} characters`,
+    result.extraction_method === "import"
+      ? `Imported from ${result.source_tool ?? "a tool export"}: values exactly as the tool recorded them`
+      : result.extraction_method === "ai"
+        ? `AI extraction (${result.extraction_model ?? "Claude"}), grounded in the report text`
+        : `Rule-based extraction${segmentationLabel(result.segmentation)}`,
   ].filter(Boolean);
 
   return (

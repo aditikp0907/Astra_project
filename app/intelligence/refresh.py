@@ -24,6 +24,7 @@ from app.intelligence.enrichment.service import enrich_canonical_finding
 from app.persistence.history import ensure_history_schema, record_history_event
 from app.persistence.repository import FindingRepository
 from app.reasoning.engine import LOW_CONFIDENCE, calculate_priority
+from app.diagnostics import trace
 
 log = logging.getLogger("astra.refresh")
 
@@ -52,7 +53,12 @@ def _now() -> str:
 
 
 async def refresh_all(delay_seconds: float | None = None) -> dict:
-    """Re-enrich and re-score every finding with a CVE."""
+    """Re-enrich and re-score every finding with a CVE (timed for debug mode)."""
+    with trace("Intelligence refresh"):
+        return await _refresh_all(delay_seconds)
+
+
+async def _refresh_all(delay_seconds: float | None = None) -> dict:
     if _lock.locked():
         return {"status": "already_running", **refresh_status()}
 

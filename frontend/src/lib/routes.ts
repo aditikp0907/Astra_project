@@ -7,6 +7,7 @@ export type Page =
   | "add-finding"
   | "risk-audit"
   | "findings"
+  | "software"
   | "assets"
   | "threat-intelligence"
   | "analysis"
@@ -44,6 +45,7 @@ export const PAGES: PageInfo[] = [
   { page: "add-finding", title: "Add Findings", stage: "ingest", hint: "Upload a VAPT report or enter a finding", keywords: "upload pdf vapt new create intake import" },
   { page: "risk-audit", title: "Risk Register Audit", stage: "ingest", hint: "Check accepted risks against CISA KEV", keywords: "csv register exceptions accepted audit" },
   { page: "findings", title: "Findings", stage: "understand", hint: "Every finding, prioritised and explained", keywords: "list vulnerabilities cve" },
+  { page: "software", title: "Software Journey", stage: "understand", hint: "Vulnerabilities across versions, builds and SDLC stages", keywords: "sdlc version build release product feature segment traceability journey forecast regression" },
   { page: "assets", title: "Asset Inventory", stage: "understand", hint: "Exposure and business context per asset", keywords: "inventory context criticality exposure servers" },
   { page: "threat-intelligence", title: "Threat Intelligence", stage: "understand", hint: "EPSS, KEV and the automatic refresh", keywords: "epss kev nvd refresh feeds" },
   { page: "analysis", title: "Analysis", stage: "understand", hint: "Risk matrix: severity against context", keywords: "matrix chart heatmap" },

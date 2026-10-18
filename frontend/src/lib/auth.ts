@@ -1,4 +1,5 @@
 import { API_ORIGIN } from "./api";
+import { recordRequest } from "./debug";
 
 /**
  * Sign-in for a deployed ASTRA (the backend's ASTRA_AUTH=on).
@@ -62,11 +63,32 @@ export function installAuthFetch() {
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (!isApiRequest(url) || !memoryToken) return original(input, init);
+    if (!isApiRequest(url)) return original(input, init);
+
+    // Debug mode: time every ASTRA API call made by this browser.
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const started = performance.now();
+    if (!memoryToken) {
+      try {
+        const response = await original(input, init);
+        recordRequest(method, url, response.status, performance.now() - started);
+        return response;
+      } catch (error) {
+        recordRequest(method, url, null, performance.now() - started);
+        throw error;
+      }
+    }
 
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${memoryToken}`);
-    const response = await original(input, { ...init, headers });
+    let response: Response;
+    try {
+      response = await original(input, { ...init, headers });
+    } catch (error) {
+      recordRequest(method, url, null, performance.now() - started);
+      throw error;
+    }
+    recordRequest(method, url, response.status, performance.now() - started);
 
     if (response.status === 401 && !url.includes("/api/auth/login")) {
       writeToken(null);

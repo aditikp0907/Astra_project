@@ -26,6 +26,7 @@ import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 import RiskAudit from "./pages/RiskAudit";
 import Users from "./pages/Users";
+import SoftwareJourney from "./pages/SoftwareJourney";
 import SignIn from "./components/SignIn";
 import UserMenu from "./components/UserMenu";
 import { authEnabled, getUser, onSignedOut, restoreSession, setUser } from "./lib/auth";
@@ -379,6 +380,7 @@ function Shell() {
             navigate("findings", findingId ? { findingId } : undefined);
           }}
           onOpenReports={() => navigate("reports")}
+          onOpenJourney={() => navigate("software")}
         />
       );
       break;
@@ -395,6 +397,9 @@ function Shell() {
       break;
     case "engine-health":
       content = <EngineHealth />;
+      break;
+    case "software":
+      content = <SoftwareJourney onOpenFinding={(id) => navigate("findings", { findingId: id })} />;
       break;
     case "users":
       content = getUser()?.role === "admin" ? <Users /> : <CommandCenterFallback onHome={() => navigate("dashboard")} />;

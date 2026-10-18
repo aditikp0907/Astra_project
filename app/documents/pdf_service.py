@@ -29,6 +29,8 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from app.diagnostics import step
+
 
 log = logging.getLogger("astra.pdf")
 
@@ -108,7 +110,8 @@ def extract_pdf_document(file_path: str) -> dict[str, Any]:
     engine_name = None
 
     if scanned:
-        engine = _ocr_engine() if ocr_enabled() else None
+        with step("Load OCR engine"):
+            engine = _ocr_engine() if ocr_enabled() else None
 
         if engine is None:
             if len(scanned) == len(page_texts):
@@ -133,7 +136,8 @@ def extract_pdf_document(file_path: str) -> dict[str, Any]:
 
             for index, image in _render_pages(path, to_ocr):
                 try:
-                    text = clean_text(run_ocr(image))
+                    with step(f"OCR page {index + 1}"):
+                        text = clean_text(run_ocr(image))
                 except Exception:
                     log.exception("OCR failed on page %s", index + 1)
                     warnings.append(f"OCR failed on page {index + 1}.")
