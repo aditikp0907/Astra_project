@@ -453,3 +453,44 @@ Severity: Low
 Host: 10.0.0.9
 """
     assert [f["title"] for f in extract_findings(text)["findings"]] == ["Weak TLS Configuration"]
+
+
+def test_a_heading_wrapped_onto_two_lines_is_joined():
+    text = """\
+Finding 5: Jenkins Console Exposed with Default Credentials (Jenkins
+2.150)
+Severity
+HIGH
+https://ci.globex.example:8080
+Description
+The server is reachable from
+the internet and accepts the default administrator credentials.
+"""
+    finding = extract_findings(text)["findings"][0]
+    assert finding["title"] == "Jenkins Console Exposed with Default Credentials (Jenkins 2.150)"
+    assert finding["description"].startswith("The server is reachable")
+    # The phrase is split across lines in the PDF.
+    assert finding["exposure"] == "EXTERNAL"
+
+
+def test_a_host_on_its_own_line_is_the_affected_asset():
+    text = """\
+Finding 4: Apache Log4j Vulnerable Version in Use (Log4j 2.14.1)
+Severity
+CRITICAL
+api.globex.example (internal service: order-processing)
+Description
+The order-processing API bundles Log4j 2.14.1.
+"""
+    finding = extract_findings(text)["findings"][0]
+    assert finding["hostnames"] == ["api.globex.example"]
+    assert finding["exposure"] == "INTERNAL"
+
+
+def test_a_sentence_is_not_mistaken_for_a_host_line():
+    text = """\
+Finding 1: Weak TLS
+Severity: Low
+The server example.com supports TLS 1.0 for legacy clients.
+"""
+    assert extract_findings(text)["findings"][0]["hostnames"] == []
