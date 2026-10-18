@@ -36,15 +36,14 @@ class FindingRepository:
             # first, and the ON DELETE CASCADE foreign keys would then wipe
             # the finding's remediation actions, SLA, attack paths and
             # correlations on every re-score.
-            connection.execute(
-                f"""
-                INSERT INTO findings ({", ".join(columns)})
-                VALUES ({", ".join(":" + column for column in columns)})
-                ON CONFLICT(finding_id) DO UPDATE SET
-                    {updates}
-                """,
-                values,
+            # Column names are the fixed keys of _finding_row(); every value
+            # is a bound parameter.
+            query = (
+                f"INSERT INTO findings ({', '.join(columns)}) "  # nosec B608
+                f"VALUES ({', '.join(':' + column for column in columns)}) "
+                f"ON CONFLICT(finding_id) DO UPDATE SET {updates}"
             )
+            connection.execute(query, values)
 
             connection.execute(
                 "DELETE FROM intelligence_provenance WHERE finding_id = ?",

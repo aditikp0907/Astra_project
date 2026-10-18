@@ -233,8 +233,9 @@ def remove_demo() -> dict:
         ).rowcount
         connection.execute("DELETE FROM risk_acceptances WHERE finding_id LIKE ?", (pattern,))
         connection.execute("DELETE FROM prioritization_history WHERE finding_id LIKE ?", (pattern,))
+        # Only "?" placeholders are formatted in; the keys are bound.
         connection.execute(
-            f"DELETE FROM assets WHERE asset_key IN ({', '.join('?' for _ in keys)})",
+            f"DELETE FROM assets WHERE asset_key IN ({', '.join('?' for _ in keys)})",  # nosec B608
             keys,
         )
 

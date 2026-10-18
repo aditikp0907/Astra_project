@@ -213,8 +213,8 @@ def _native_dpi(page, pdfium) -> float:
                 largest = max(largest, pixel_width / ((right - left) / 72))
         if largest:
             return min(max(largest, 150.0), 300.0)
-    except Exception:  # unusual page structure: use the default
-        pass
+    except Exception as error:  # unusual page structure: use the default
+        log.debug("native resolution unavailable: %s", error)
     return OCR_DPI
 
 

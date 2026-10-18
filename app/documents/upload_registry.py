@@ -146,10 +146,12 @@ def complete_upload(document_id: str, **results) -> None:
     fields = {key: value for key, value in results.items() if key in allowed}
     if not fields:
         return
+    # Column names come only from the fixed `allowed` set; every value is
+    # a bound parameter.
     assignments = ", ".join(f"{key} = ?" for key in fields)
     with get_connection() as connection:
         connection.execute(
-            f"UPDATE report_uploads SET {assignments} WHERE document_id = ?",
+            f"UPDATE report_uploads SET {assignments} WHERE document_id = ?",  # nosec B608
             (*fields.values(), document_id),
         )
 
