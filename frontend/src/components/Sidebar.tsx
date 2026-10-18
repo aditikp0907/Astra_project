@@ -6,6 +6,7 @@ import {
   Database,
   FileText,
   FlaskConical,
+  GitBranch,
   LayoutDashboard,
   Scale,
   Search,
@@ -28,6 +29,7 @@ import { CountBubble } from "./Badges";
 export const PAGE_ICONS: Record<Page, LucideIcon> = {
   dashboard: LayoutDashboard,
   "add-finding": Upload,
+  software: GitBranch,
   "risk-audit": Siren,
   findings: Search,
   assets: Database,

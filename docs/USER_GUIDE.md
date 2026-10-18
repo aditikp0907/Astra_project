@@ -199,6 +199,25 @@ Sidebar → **Analysis**.
    - **Flow:** reads left to right, from assets to findings, then to weaknesses and CVEs, then to threat evidence.
    - **Hover** over anything to highlight its connections; **click** a finding to open it.
 
+### Step 14b. Follow your software across versions (Software Journey)
+
+Use this when the reports are tests of **your own software**, version after version.
+
+1. **When you upload**, open **Software version** under the report details and fill in:
+   - **Product**, e.g. "Contoso Shop" (names you used before are suggested);
+   - **Version**, e.g. 1.5, and the **Build** if you have one;
+   - **SDLC stage tested**: Development, Testing / QA, Staging / UAT or Production.
+2. After the upload, the **Software journey** card compares this version with the previous one:
+   - **New in this version** (red), **Still open** (amber), **Gone: likely fixed** (green), **Came back** (purple, a regression).
+   - "Gone" is only *likely* fixed: a smaller test also hides findings. Confirm it on the finding.
+3. Sidebar → **Software Journey** shows the whole product:
+   - **Version journey:** one card per version or build with its open findings, +new / −gone and a risk line; the dashed card at the end is the **next version forecast**.
+   - **What if:** tick the findings the next release will fix (ASTRA ticks the open High ones) and watch the forecast and risk line change.
+   - **Where vulnerabilities were caught:** findings per SDLC stage, and the % caught before production. Higher is better.
+   - **Traceability:** every finding, version by version (dot = found, tick = not found again), with its feature, the version it was introduced in, where it was found and where it was fixed.
+   - **Features and segments:** add the product's features, each in one segment (Payments, Accounts, Mobile app …).
+4. **On a finding** (Findings → open one), the **Software journey** panel records which feature introduced it, the versions it was introduced / found / fixed in, the stage it was caught at, **what caused it**, and **Fix confirmed** once it was retested.
+
 ---
 
 ## Part 4 — Decide

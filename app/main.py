@@ -78,6 +78,8 @@ from app.demo.service import load_demo, remove_demo
 from app.persistence.database import get_connection
 from app.diagnostics import record_startup, snapshot, startup_step, step, trace
 from app.auth.routes import router as auth_router
+from app.sdlc import service as sdlc
+from app.sdlc.routes import router as sdlc_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -119,6 +121,8 @@ with startup_step("Prepare sign-in tables"):
     ensure_auth_schema()
 with startup_step("Check first admin account"):
     bootstrap_admin()
+with startup_step("Prepare software journey tables"):
+    sdlc.ensure_sdlc_schema()
 
 
 # ==========================================
@@ -142,6 +146,7 @@ app.add_middleware(
 
 
 app.include_router(auth_router)
+app.include_router(sdlc_router)
 
 
 # ==========================================
@@ -1030,12 +1035,17 @@ async def upload_document(
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
     include_informational: bool = Form(False),
+    product: str | None = Form(None),
+    product_version: str | None = Form(None),
+    build: str | None = Form(None),
+    sdlc_stage: str | None = Form(None),
 ):
     """Upload wrapper: times every step (debug mode shows them)."""
     with trace("Report upload", file=safe_display_name(file.filename or "")) as timings:
         result = await _upload_document(
             request, file, extraction, organisation, engagement,
             uploaded_by, assessor, test_date, notes, include_informational,
+            product, product_version, build, sdlc_stage,
         )
     result["timings"] = timings.to_dict()
     return result
@@ -1052,6 +1062,10 @@ async def _upload_document(
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
     include_informational: bool = False,
+    product: str | None = None,
+    product_version: str | None = None,
+    build: str | None = None,
+    sdlc_stage: str | None = None,
 ):
     """
     Accepts a PDF report or a VAPT tool's native export (Nessus, OpenVAS,
@@ -1084,6 +1098,20 @@ async def _upload_document(
             status_code=400,
             detail="Filename is required.",
         )
+
+    # Optional: which product version this report tested (software journey).
+    product = " ".join((product or "").split()) or None
+    product_version = " ".join((product_version or "").split()) or None
+    if bool(product) != bool(product_version):
+        raise HTTPException(
+            status_code=400,
+            detail="Give both the product and its version, or neither.",
+        )
+    if sdlc_stage:
+        try:
+            sdlc._stage(sdlc_stage)
+        except sdlc.SdlcError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
 
     lower_name = file.filename.lower()
     if not lower_name.endswith((".pdf", *TOOL_EXPORT_EXTENSIONS)):
@@ -1355,6 +1383,33 @@ async def _upload_document(
             )
 
     # ==========================================
+    # SOFTWARE JOURNEY
+    # ==========================================
+
+    software = None
+    if product and product_version:
+        try:
+            with step("Compare with the previous version"):
+                software = await run_in_threadpool(
+                    lambda: sdlc.link_upload(
+                        product=product,
+                        organisation=metadata.get("organisation"),
+                        version=product_version,
+                        build=build,
+                        stage=sdlc_stage,
+                        finding_ids=[
+                            item["finding"]["finding_id"] for item in assessed_findings
+                        ],
+                        uploaded_by=metadata.get("uploaded_by"),
+                    )
+                )
+        except Exception:
+            error_log.exception("software journey link failed document=%s", document_id)
+            extraction_warnings.append(
+                "The findings were saved, but could not be linked to the product version."
+            )
+
+    # ==========================================
     # RESPONSE
     # ==========================================
 
@@ -1404,6 +1459,7 @@ async def _upload_document(
         "extraction_model": extraction_model,
         "extraction_warnings": extraction_warnings,
         "findings": assessed_findings,
+        "software": software,
     }
 
 

@@ -27,6 +27,7 @@ import { FindingPriority, KevBadge, PriorityBadge } from "../components/Badges";
 import { STATUS_LABELS } from "../lib/labels";
 import { useToast } from "../components/Toast";
 import PageContainer from "../components/PageContainer";
+import TracePanel from "../components/TracePanel";
 import { ui } from "../components/ui";
 import { FACTOR_LABELS, UNKNOWN, availabilityLabel, cvssLabel, epssLabel, exposureLabel, kevLabel, levelLabel } from "../lib/format";
 
@@ -622,6 +623,8 @@ export default function Investigation({
           />
 
           <ReportEvidencePanel finding={finding} />
+
+          <TracePanel findingId={finding.finding_id} />
 
           <MitreEvidencePanel finding={finding} />
         </div>

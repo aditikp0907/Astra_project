@@ -40,6 +40,8 @@ ASTRA addresses both: it ranks with real-world evidence and business context, an
 | **Keeps watching** | Every 24 hours it re-checks all evidence, re-scores findings, and flags any accepted risk that is no longer safe. |
 | **Reports** | Every uploaded report gets its own professional assessment report, with a mind map of how the findings relate, downloadable as a PDF. |
 | **Keeps a record** | Every report and finding records the organisation, who uploaded or entered it, and when. |
+| **Follows the software** | Tell ASTRA which product version, build and SDLC stage a report tested. It compares each version with the previous one (new, still open, likely fixed, came back), records which feature introduced each vulnerability and why, shows how many were caught before production, and forecasts the next version if chosen fixes ship. |
+| **Shows its timing** | **Debug mode** (Engine Health) shows how long every step of an upload took, so a slow report points straight at the slow step. |
 
 ---
 

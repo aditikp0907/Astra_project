@@ -9,6 +9,7 @@ interface FindingIntakeProps {
   onInvestigate: (findingId?: string) => void;
   onDataChanged?: () => void;
   onOpenReports?: () => void;
+  onOpenJourney?: () => void;
 }
 
 const MODES = [
@@ -16,7 +17,7 @@ const MODES = [
   { id: "manual", label: "Manual finding", icon: PenLine },
 ] as const;
 
-export default function FindingIntake({ onInvestigate, onDataChanged, onOpenReports }: FindingIntakeProps) {
+export default function FindingIntake({ onInvestigate, onDataChanged, onOpenReports, onOpenJourney }: FindingIntakeProps) {
   // Most findings arrive in reports, so the report upload is the default.
   const [mode, setMode] = useState<"manual" | "vapt">("vapt");
 
@@ -57,6 +58,7 @@ export default function FindingIntake({ onInvestigate, onDataChanged, onOpenRepo
           onInvestigate={() => onInvestigate()}
           onDataChanged={onDataChanged}
           onOpenReports={onOpenReports}
+          onOpenJourney={onOpenJourney}
         />
       )}
     </PageContainer>

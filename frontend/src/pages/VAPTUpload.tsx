@@ -22,6 +22,9 @@ import { getUser } from "../lib/auth";
 import { KevBadge, PriorityBadge } from "../components/Badges";
 import UploadHistory from "../components/UploadHistory";
 import { UploadTimings } from "../components/DebugTimings";
+import { SoftwareVersionFields, VersionComparisonCard } from "../components/SoftwareVersion";
+import { EMPTY_SOFTWARE, softwareProblem } from "../api/software";
+import type { SoftwareDetails, VersionComparison } from "../api/software";
 import type { Trace } from "../lib/debug";
 import FactorBar from "../components/FactorBar";
 import { ui } from "../components/ui";
@@ -32,6 +35,7 @@ interface VAPTUploadProps {
   onInvestigate: () => void;
   onDataChanged?: () => void;
   onOpenReports?: () => void;
+  onOpenJourney?: () => void;
 }
 
 interface UploadResponse {
@@ -58,6 +62,7 @@ interface UploadResponse {
   extraction_model?: string | null;
   extraction_warnings?: string[];
   timings?: Trace;
+  software?: VersionComparison | null;
   findings: Array<{
     finding: CanonicalFinding;
     errors?: Array<{ code?: string; message?: string }>;
@@ -124,7 +129,7 @@ function saveDetails(details: ReportDetails) {
   }
 }
 
-export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports }: VAPTUploadProps) {
+export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports, onOpenJourney }: VAPTUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,6 +141,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const [details, setDetails] = useState<ReportDetails>(loadDetails);
   const [organisations, setOrganisations] = useState<string[]>([]);
   const [historyKey, setHistoryKey] = useState(0);
+  const [software, setSoftware] = useState<SoftwareDetails>(EMPTY_SOFTWARE);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Signed in: the account is the uploader, so no name is typed.
@@ -197,7 +203,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   };
 
   const upload = async () => {
-    if (!file || !detailsComplete) return;
+    if (!file || !detailsComplete || softwareProblem(software)) return;
     saveDetails(details);
     setLoading(true);
     setElapsed(0);
@@ -208,7 +214,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
     try {
       const form = new FormData();
       form.append("file", file);
-      for (const [field, value] of Object.entries(details)) {
+      for (const [field, value] of Object.entries({ ...details, ...software })) {
         if (value.trim()) form.append(field, value.trim());
       }
       const response = await fetch(`${API_ORIGIN}/api/documents/upload`, { method: "POST", body: form });
@@ -224,6 +230,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
       setHistoryKey((key) => key + 1);
       // The next report is usually a different engagement.
       setDetails((current) => ({ ...current, engagement: "", test_date: "" }));
+      // Keep the product for the next version's report; the version changes.
+      setSoftware((current) => ({ ...current, product_version: "", build: "" }));
     } catch (err) {
       setError(
         err instanceof TypeError
@@ -376,6 +384,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   </datalist>
                 </fieldset>
 
+                <SoftwareVersionFields value={software} onChange={setSoftware} />
+
                 <label
                   onDragOver={(event) => {
                     event.preventDefault();
@@ -418,7 +428,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   <button
                     type="button"
                     onClick={upload}
-                    disabled={!file || !detailsComplete}
+                    disabled={!file || !detailsComplete || Boolean(softwareProblem(software))}
                     className={`${ui.buttonPrimary} flex-1`}
                     title={detailsComplete ? undefined : "Enter the organisation and your name first"}
                   >
@@ -438,6 +448,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
       )}
 
       {result && <Results result={result} rows={rows} expanded={expanded} onExpand={setExpanded} />}
+      {result?.software && <VersionComparisonCard comparison={result.software} onOpenJourney={onOpenJourney} />}
       {result && <UploadTimings trace={result.timings} />}
 
       {result && (
