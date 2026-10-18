@@ -25,6 +25,11 @@ import DecisionLab from "./pages/DecisionLab";
 import RiskMatrix from "./pages/RiskMatrix";
 import RiskOperations from "./pages/RiskOperations";
 import RiskAudit from "./pages/RiskAudit";
+import Users from "./pages/Users";
+import SignIn from "./components/SignIn";
+import UserMenu from "./components/UserMenu";
+import { authEnabled, getUser, onSignedOut, restoreSession, setUser } from "./lib/auth";
+import type { User } from "./lib/auth";
 
 import PageContainer from "./components/PageContainer";
 import ThemeToggle from "./components/ThemeToggle";
@@ -391,6 +396,9 @@ function Shell() {
     case "engine-health":
       content = <EngineHealth />;
       break;
+    case "users":
+      content = getUser()?.role === "admin" ? <Users /> : <CommandCenterFallback onHome={() => navigate("dashboard")} />;
+      break;
     case "findings":
       content = route.findingId ? (
         investigated ? (
@@ -519,6 +527,7 @@ function Shell() {
               </button>
               <AlertBell onOpen={openAlert} onNewAlerts={reloadFindings} />
               <ThemeToggle />
+              {getUser() && <UserMenu user={getUser()!} onManageUsers={() => navigate("users")} />}
             </div>
           </header>
 
@@ -566,10 +575,108 @@ function Shell() {
   );
 }
 
+/** A page the signed-in user may not open (e.g. Users for a non-admin). */
+function CommandCenterFallback({ onHome }: { onHome: () => void }) {
+  return (
+    <div className="mx-auto max-w-lg p-10 text-center">
+      <h1 className="text-xl font-semibold text-white">This page is for admins</h1>
+      <p className="mt-2 text-sm text-slate-500">Ask an ASTRA admin if you need access.</p>
+      <button type="button" onClick={onHome} className="mt-5 rounded-lg border border-slate-800 px-4 py-2 text-xs text-slate-300">
+        Go to Command Center
+      </button>
+    </div>
+  );
+}
+
+type AuthState =
+  | { phase: "checking" }
+  | { phase: "open" } // sign-in is off: local install
+  | { phase: "signed-out"; notice?: string }
+  | { phase: "signed-in"; user: User }
+  | { phase: "unreachable" };
+
+/**
+ * On a deployment with sign-in (ASTRA_AUTH=on), show the sign-in page until
+ * the user has a valid session. On a local install, go straight in.
+ */
+function AuthGate() {
+  const [state, setState] = useState<AuthState>({ phase: "checking" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        if (!(await authEnabled())) {
+          if (!cancelled) setState({ phase: "open" });
+          return;
+        }
+        const user = await restoreSession();
+        if (!cancelled) setState(user ? { phase: "signed-in", user } : { phase: "signed-out" });
+      } catch {
+        if (!cancelled) setState({ phase: "unreachable" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  useEffect(
+    () =>
+      onSignedOut(() =>
+        setState((current) =>
+          current.phase === "open" ? current : { phase: "signed-out", notice: "You have been signed out." },
+        ),
+      ),
+    [],
+  );
+
+  if (state.phase === "checking" || state.phase === "unreachable") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas px-6 text-center">
+        <AstraMark size={28} className="text-cyan-300" />
+        {state.phase === "checking" ? (
+          <p className="text-sm text-slate-500">Connecting to ASTRA… a server that was idle can take up to a minute to wake up.</p>
+        ) : (
+          <>
+            <p className="text-sm text-slate-400">ASTRA's server could not be reached.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setState({ phase: "checking" });
+                setAttempt((value) => value + 1);
+              }}
+              className="rounded-lg border border-slate-800 px-4 py-2 text-xs text-slate-300 hover:border-slate-700"
+            >
+              Try again
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (state.phase === "signed-out") {
+    return (
+      <SignIn
+        notice={state.notice}
+        onSignedIn={(user) => {
+          setUser(user);
+          setState({ phase: "signed-in", user });
+        }}
+      />
+    );
+  }
+
+  // Remount the app per user so no data from a previous session lingers.
+  return <Shell key={state.phase === "signed-in" ? state.user.id : "open"} />;
+}
+
 export default function App() {
   return (
     <ToastProvider>
-      <Shell />
+      <AuthGate />
     </ToastProvider>
   );
 }

@@ -4,7 +4,8 @@ import { ArrowRight, CornerDownLeft, FileSearch, Search, Zap } from "lucide-reac
 
 import type { Finding } from "../api/findings";
 import { effectivePriority } from "../api/findings";
-import { PAGES } from "../lib/routes";
+import { visiblePages } from "../lib/routes";
+import { getUser } from "../lib/auth";
 import type { Page } from "../lib/routes";
 import { PRIORITY_DOT } from "../lib/labels";
 
@@ -59,7 +60,7 @@ export default function CommandPalette({ open, onClose, findings, actions, onNav
       }
     }
 
-    for (const info of PAGES) {
+    for (const info of visiblePages(getUser()?.role)) {
       if (!q || matches(q, `${info.title} ${info.hint} ${info.keywords ?? ""}`)) {
         result.push({
           id: `page-${info.page}`,
