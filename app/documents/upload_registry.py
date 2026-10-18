@@ -161,7 +161,7 @@ def list_uploads(organisation: str | None = None, limit: int = 200) -> list[dict
     query = "SELECT * FROM report_uploads"
     params: list = []
     if organisation:
-        query += " WHERE organisation = ? COLLATE NOCASE"
+        query += " WHERE LOWER(organisation) = LOWER(?)"
         params.append(organisation)
     query += " ORDER BY uploaded_at DESC LIMIT ?"
     params.append(max(1, min(limit, 1000)))
@@ -177,13 +177,13 @@ def organisations() -> list[dict]:
     with get_connection() as connection:
         rows = connection.execute(
             """
-            SELECT organisation,
+            SELECT MIN(organisation) AS organisation,
                    COUNT(*) AS uploads,
                    SUM(COALESCE(findings_found, 0)) AS findings,
                    MAX(uploaded_at) AS last_upload
             FROM report_uploads
             WHERE organisation IS NOT NULL AND status = 'completed'
-            GROUP BY organisation COLLATE NOCASE
+            GROUP BY LOWER(organisation)
             ORDER BY last_upload DESC
             """
         ).fetchall()

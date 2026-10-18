@@ -8,7 +8,6 @@ Tests for the end-to-end flow fixes:
 - the asset inventory applies context to findings and re-scores them
 """
 
-import sqlite3
 
 import pytest
 from fastapi.testclient import TestClient
@@ -55,8 +54,7 @@ def store(finding_id="F-1", asset_name="web-01", **threat):
 
 
 def history(finding_id, event_type):
-    with sqlite3.connect(database.DATABASE_PATH) as connection:
-        connection.row_factory = sqlite3.Row
+    with database.get_connection() as connection:
         return connection.execute(
             "SELECT * FROM prioritization_history "
             "WHERE finding_id = ? AND event_type = ? ORDER BY id",

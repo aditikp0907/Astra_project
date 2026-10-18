@@ -1,6 +1,5 @@
 """Tests for decision integrity: stale analyst risk decisions are flagged."""
 
-import sqlite3
 from datetime import date, datetime, timezone
 
 from fastapi.testclient import TestClient
@@ -31,12 +30,13 @@ def decide(finding_id, decision="accepted", expiry_date=None):
 
 
 def invalidation_events(finding_id):
-    with sqlite3.connect(database.DATABASE_PATH) as connection:
-        return connection.execute(
+    with database.get_connection() as connection:
+        rows = connection.execute(
             "SELECT reason FROM prioritization_history "
             "WHERE finding_id = ? AND event_type = 'decision_invalidated'",
             (finding_id,),
         ).fetchall()
+        return [(row["reason"],) for row in rows]
 
 
 def governance():
@@ -92,7 +92,7 @@ def test_expired_acceptance_is_stale(sources):
     add_finding("F1")
     decide("F1", expiry_date="2099-01-31")
     # Time passes: the acceptance reaches its expiry date.
-    with sqlite3.connect(database.DATABASE_PATH) as connection:
+    with database.get_connection() as connection:
         connection.execute("UPDATE risk_acceptances SET expiry_date = '2020-01-31'")
 
     status = governance()["decisions"][0]
@@ -115,7 +115,7 @@ def test_decision_without_snapshot_compares_recorded_priority(sources):
     add_finding("F1")
     ensure_history_schema()
     now = datetime.now(timezone.utc).isoformat()
-    with sqlite3.connect(database.DATABASE_PATH) as connection:
+    with database.get_connection() as connection:
         connection.execute(
             "INSERT INTO risk_acceptances "
             "(finding_id, decision, reason, expiry_date, created_at, updated_at) "

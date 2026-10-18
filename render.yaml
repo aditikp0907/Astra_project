@@ -1,0 +1,36 @@
+# Render Blueprint for the ASTRA backend (free plan).
+# Render -> New -> Blueprint -> pick this repository. Fill in the values
+# marked "sync: false" when Render asks. Full steps: docs/DEPLOYMENT.md.
+
+services:
+  - type: web
+    name: astra-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Neon connection string: postgresql://...?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Sign-in is required on the internet.
+      - key: ASTRA_AUTH
+        value: "on"
+      - key: ASTRA_ADMIN_USERNAME
+        sync: false
+      - key: ASTRA_ADMIN_PASSWORD
+        sync: false
+      - key: ASTRA_ADMIN_NAME
+        sync: false
+      # The Vercel address of the web interface, e.g. https://astra-xyz.vercel.app
+      - key: ASTRA_ALLOWED_ORIGINS
+        sync: false
+      # The free plan has 512 MB of memory; OCR models need more.
+      # Typed PDFs work without it. Set to "on" on a larger plan.
+      - key: ASTRA_OCR
+        value: "off"
+      # Report text never leaves the server unless you add an API key.
+      - key: ASTRA_AI_EXTRACTION
+        value: "off"
+      - key: ASTRA_REFRESH_HOURS
+        value: "24"

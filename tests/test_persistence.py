@@ -1,6 +1,5 @@
 """Persistence tests: schema migration and assessment round-trip."""
 
-import sqlite3
 
 import pytest
 
@@ -23,9 +22,9 @@ def temp_db(tmp_path, monkeypatch):
     return path
 
 
-def columns(path):
-    with sqlite3.connect(path) as connection:
-        return {row[1] for row in connection.execute("PRAGMA table_info(findings)")}
+def columns(_path):
+    with database.get_connection() as connection:
+        return database.table_columns(connection, "findings")
 
 
 def test_initialize_is_idempotent(temp_db):
@@ -37,7 +36,7 @@ def test_initialize_is_idempotent(temp_db):
 def test_old_database_gains_new_columns(temp_db):
     initialize_database()
 
-    with sqlite3.connect(temp_db) as connection:
+    with database.get_connection() as connection:
         # An old database has neither the columns nor the index on them.
         connection.execute("DROP INDEX idx_findings_status")
         for column in FINDINGS_ADDED_COLUMNS:

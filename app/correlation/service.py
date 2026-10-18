@@ -1,5 +1,4 @@
 ﻿import re
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -113,12 +112,8 @@ def find_correlations(
 
         return correlations
 
-    except sqlite3.Error as error:
-        _log(f"Database correlation error: {error}")
-        return []
-
     except Exception as error:
-        _log(f"Unexpected correlation error: {error}")
+        _log(f"Correlation error: {error}")
         return []
 
 
@@ -140,9 +135,9 @@ def persist_correlations(correlations: list[dict]) -> int:
         written = 0
 
         for item in correlations:
-            connection.execute(
+            cursor = connection.execute(
                 """
-                INSERT OR IGNORE INTO finding_correlations (
+                INSERT INTO finding_correlations (
                     finding_id,
                     related_finding_id,
                     correlation_score,
@@ -151,6 +146,7 @@ def persist_correlations(correlations: list[dict]) -> int:
                     created_at
                 )
                 VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO NOTHING
                 """,
                 (
                     item["finding_id"],
@@ -162,7 +158,9 @@ def persist_correlations(correlations: list[dict]) -> int:
                 ),
             )
 
-            if connection.total_changes:
+            # rowcount, not total_changes: the latter is cumulative and
+            # counted every row after the first insert as new.
+            if cursor.rowcount > 0:
                 written += 1
 
         connection.commit()
@@ -172,12 +170,8 @@ def persist_correlations(correlations: list[dict]) -> int:
 
         return written
 
-    except sqlite3.Error as error:
-        _log(f"Correlation persistence error: {error}")
-        return 0
-
     except Exception as error:
-        _log(f"Unexpected persistence error: {error}")
+        _log(f"Correlation persistence error: {error}")
         return 0
 
 

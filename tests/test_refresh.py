@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import sqlite3
 
 import pytest
 
@@ -71,12 +70,16 @@ def run_refresh():
 
 
 def history(finding_id):
-    with sqlite3.connect(database.DATABASE_PATH) as connection:
-        return connection.execute(
+    with database.get_connection() as connection:
+        rows = connection.execute(
             "SELECT event_type, new_priority, reason, metadata "
             "FROM prioritization_history WHERE finding_id = ?",
             (finding_id,),
         ).fetchall()
+        return [
+            (row["event_type"], row["new_priority"], row["reason"], row["metadata"])
+            for row in rows
+        ]
 
 
 def test_new_kev_listing_raises_priority_and_is_recorded(sources):
