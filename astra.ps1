@@ -31,6 +31,8 @@ $Python = Join-Path $Root ".venv\Scripts\python.exe"
 $Logs = Join-Path $Root "logs"
 $BackendUrl = "http://127.0.0.1:8000"
 $FrontendUrl = "http://localhost:5173"
+# Checked on the IPv4 address the frontend listens on.
+$FrontendCheckUrl = "http://127.0.0.1:5173"
 
 function Write-Step($Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok($Text) { Write-Host "    [ok]   $Text" -ForegroundColor Green }
@@ -135,14 +137,22 @@ function Invoke-Start {
     }
 
     Write-Step "Frontend"
-    if (Test-Url $FrontendUrl) {
+    if (Test-Url $FrontendCheckUrl) {
         Write-Ok "already running on $FrontendUrl"
     } else {
-        $npm = (Get-Command npm.cmd).Source
-        Start-Process -FilePath $npm -WorkingDirectory $Frontend -WindowStyle Minimized `
-            -ArgumentList "run", "dev"
-        if (-not (Wait-Url $FrontendUrl 60)) {
-            throw "Frontend did not start within 60 s. Check the frontend window."
+        # Vite is started with Node directly, on the IPv4 address: through
+        # npm.cmd it could hang in its minimized window, and on "localhost"
+        # it may listen on IPv6 only, which the health check cannot reach.
+        $node = (Get-Command node.exe).Source
+        $vite = Join-Path $Frontend "node_modules\vite\bin\vite.js"
+        if (-not (Test-Path $vite)) {
+            throw "Frontend dependencies are missing. Run: .\astra.ps1 setup"
+        }
+        Start-Process -FilePath $node -WorkingDirectory $Frontend -WindowStyle Minimized `
+            -ArgumentList "`"$vite`"", "--host", "127.0.0.1", "--port", "5173", "--strictPort"
+        # The first start after an update prepares libraries and can be slow.
+        if (-not (Wait-Url $FrontendCheckUrl 120)) {
+            throw "Frontend did not start within 120 s. Check the frontend window."
         }
         Write-Ok "serving on $FrontendUrl"
     }
@@ -169,7 +179,7 @@ function Invoke-Stop {
 
 function Invoke-Status {
     if (Test-Url "$BackendUrl/api/health") { Write-Ok "backend  $BackendUrl" } else { Write-Fail "backend  not running" }
-    if (Test-Url $FrontendUrl) { Write-Ok "frontend $FrontendUrl" } else { Write-Fail "frontend not running" }
+    if (Test-Url $FrontendCheckUrl) { Write-Ok "frontend $FrontendUrl" } else { Write-Fail "frontend not running" }
 }
 
 function Invoke-Tests {
