@@ -276,7 +276,12 @@ Sidebar → **Reports**.
 
 ## Part 6 — Every day after that
 
-1. Open **Command Center**. It shows open risk, what to fix first (**Attention queue**), **accepted risks to re-review**, and where ASTRA disagrees with a simple "fix every CVSS ≥ 7" rule. Click any number to jump to those findings.
+1. Open **Command Center**. From top to bottom it shows:
+   - the headline, with open findings by priority;
+   - the **Workflow** row: click a step to see those findings;
+   - **Fix first**, the five most urgent findings;
+   - **Accepted risks to re-review**;
+   - a one-line summary of where ASTRA disagrees with a "fix every CVSS ≥ 7" rule. Click **Show chart** to see it.
 2. Check the **bell** for overnight changes.
 3. Clear **Awaiting review** in Findings.
 4. Re-review any **stale** decisions in Decision Center.
