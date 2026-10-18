@@ -1414,7 +1414,7 @@ async def _upload_document(
             f"NVD details for {len(deferred_ids)} finding"
             f"{'s are' if len(deferred_ids) != 1 else ' is'} still arriving (NVD limits "
             "requests without an API key); they are added in the background within a "
-            "few minutes and the scores update automatically. Set NVD_API_KEY to avoid the wait."
+            "few minutes and the scores are refreshed automatically. An NVD_API_KEY avoids the wait."
         )
 
     # ==========================================
