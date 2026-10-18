@@ -11,16 +11,44 @@ interface FindingIntakeProps {
 
 const API_BASE_URL = API_ORIGIN;
 
+// Shared with the report upload form, so the name and organisation are
+// entered once.
+const DETAILS_KEY = "astra-upload-details";
+
+function rememberedDetails(): { organisation: string; uploaded_by: string } {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? "null");
+    return { organisation: stored?.organisation ?? "", uploaded_by: stored?.uploaded_by ?? "" };
+  } catch {
+    return { organisation: "", uploaded_by: "" };
+  }
+}
+
+function rememberDetails(organisation: string, enteredBy: string) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? "{}") ?? {};
+    localStorage.setItem(DETAILS_KEY, JSON.stringify({ ...stored, organisation, uploaded_by: enteredBy }));
+  } catch {
+    // Storage unavailable: nothing is remembered.
+  }
+}
+
+/** "" means unknown and is sent as null: ASTRA never scores a guess. */
+const orNull = (value: string) => (value ? value : null);
+
 export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
   const [cveId, setCveId] = useState("")
   const [assetName, setAssetName] = useState("")
   const [assetIp, setAssetIp] = useState("")
-  const [internetFacing, setInternetFacing] = useState(false)
-  const [assetCriticality, setAssetCriticality] = useState("medium")
-  const [dataSensitivity, setDataSensitivity] = useState("medium")
-  const [confidentiality, setConfidentiality] = useState("medium")
-  const [integrity, setIntegrity] = useState("medium")
-  const [availability, setAvailability] = useState("medium")
+  const [internetFacing, setInternetFacing] = useState("")
+  const [assetCriticality, setAssetCriticality] = useState("")
+  const [dataSensitivity, setDataSensitivity] = useState("")
+  const [confidentiality, setConfidentiality] = useState("")
+  const [integrity, setIntegrity] = useState("")
+  const [availability, setAvailability] = useState("")
+  const [organisation, setOrganisation] = useState(() => rememberedDetails().organisation)
+  const [engagement, setEngagement] = useState("")
+  const [enteredBy, setEnteredBy] = useState(() => rememberedDetails().uploaded_by)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -36,6 +64,13 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
       setError("Asset name is required.")
       return
     }
+
+    if (!organisation.trim() || !enteredBy.trim()) {
+      setError("Enter the organisation and your name.")
+      return
+    }
+
+    rememberDetails(organisation.trim(), enteredBy.trim())
 
     setLoading(true)
 
@@ -65,21 +100,22 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
             hostname: assetIp.trim() || null,
             port: null,
             protocol: null,
-            criticality: assetCriticality,
-            internet_facing: internetFacing,
-            data_sensitivity: dataSensitivity,
+            criticality: orNull(assetCriticality),
+            internet_facing: internetFacing === "" ? null : internetFacing === "yes",
+            data_sensitivity: orNull(dataSensitivity),
           },
 
           threat: {
             epss_score: null,
-            kev_listed: false,
-            cti_available: false,
+            // Looked up from CISA by ASTRA; never assumed "not listed".
+            kev_listed: null,
+            cti_available: null,
           },
 
           impact: {
-            confidentiality,
-            integrity,
-            availability,
+            confidentiality: orNull(confidentiality),
+            integrity: orNull(integrity),
+            availability: orNull(availability),
           },
 
           source_name: "ASTRA Analyst Intake",
@@ -87,6 +123,9 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
 
           raw_fields: {
             submitted_via: "web_intake",
+            organisation: organisation.trim(),
+            engagement: engagement.trim() || undefined,
+            entered_by: enteredBy.trim(),
           },
 
           extraction_confidence: 1.0,
@@ -135,11 +174,49 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
           </div>
           <h2 className={ui.sectionTitle}>Vulnerability and asset context</h2>
           <p className={ui.sectionDescription}>
-            Enter the information you have. Unknown values stay unknown.
+            Enter the information you have. Fields left as Unknown stay unknown: ASTRA uses a neutral default,
+            says so in the reasons and lowers the confidence instead of guessing.
           </p>
         </div>
 
         <div className={ui.panelBody}>
+          <div className="mb-6 grid gap-5 border-b border-slate-800 pb-6 md:grid-cols-3">
+            <label className="space-y-2">
+              <span className={ui.label}>
+                Organisation <span className="text-red-300">*</span>
+              </span>
+              <input
+                value={organisation}
+                onChange={(e) => setOrganisation(e.target.value)}
+                placeholder="Whose system is affected"
+                maxLength={120}
+                className={ui.input}
+              />
+            </label>
+            <label className="space-y-2">
+              <span className={ui.label}>Engagement</span>
+              <input
+                value={engagement}
+                onChange={(e) => setEngagement(e.target.value)}
+                placeholder="e.g. Internal audit 2026"
+                maxLength={160}
+                className={ui.input}
+              />
+            </label>
+            <label className="space-y-2">
+              <span className={ui.label}>
+                Entered by <span className="text-red-300">*</span>
+              </span>
+              <input
+                value={enteredBy}
+                onChange={(e) => setEnteredBy(e.target.value)}
+                placeholder="Your name"
+                maxLength={120}
+                className={ui.input}
+              />
+            </label>
+          </div>
+
           <div className="grid gap-5 md:grid-cols-2">
             <label className="space-y-2">
               <span className={ui.label}>CVE ID</span>
@@ -171,16 +248,17 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
               />
             </label>
 
-            <label className="flex items-center gap-3 md:pt-6">
-              <input
-                type="checkbox"
-                checked={internetFacing}
-                onChange={(e) => setInternetFacing(e.target.checked)}
-                className="h-4 w-4 accent-cyan-400"
-              />
-              <span className="text-xs text-slate-300">
-                Internet-facing asset
-              </span>
+            <label className="space-y-2">
+              <span className={ui.label}>Internet-facing</span>
+              <select
+                value={internetFacing}
+                onChange={(e) => setInternetFacing(e.target.value)}
+                className={ui.input}
+              >
+                <option value="">Unknown</option>
+                <option value="yes">Yes, reachable from the internet</option>
+                <option value="no">No, internal only</option>
+              </select>
             </label>
 
             <SelectField
@@ -266,9 +344,11 @@ function SelectField({
         onChange={(e) => onChange(e.target.value)}
         className={ui.input}
       >
+        <option value="">Unknown</option>
         <option value="low">Low</option>
         <option value="medium">Medium</option>
         <option value="high">High</option>
+        <option value="critical">Critical</option>
       </select>
     </label>
   )

@@ -1,5 +1,5 @@
 ﻿import { useMemo, useRef, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpRight, FileSearch, Search, Shield, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpRight, Building2, FileSearch, Search, Shield, X } from "lucide-react";
 
 import type { Finding, Priority } from "../api/findings";
 import { effectivePriority, isActive } from "../api/findings";
@@ -63,6 +63,11 @@ export default function Findings({ findings, view, onViewChange, onInvestigate }
   const [query, setQuery] = useState("");
   const [priority, setPriority] = useState<"ALL" | Priority>("ALL");
   const [sort, setSort] = useState<Sort>("priority");
+  const [organisation, setOrganisation] = useState("");
+  const organisations = useMemo(
+    () => [...new Set(findings.map((finding) => finding.report.organisation).filter(Boolean))].sort() as string[],
+    [findings],
+  );
   const searchRef = useRef<HTMLInputElement>(null);
 
   const counts = useMemo(
@@ -79,16 +84,27 @@ export default function Findings({ findings, view, onViewChange, onInvestigate }
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return inView
       .filter((finding) => priority === "ALL" || effectivePriority(finding) === priority)
+      .filter((finding) => !organisation || finding.report.organisation === organisation)
       .filter((finding) => {
         if (!words.length) return true;
-        const text = [finding.cve_id, finding.cwe_id, finding.title, finding.asset_name, finding.asset_ip, finding.finding_id]
+        const text = [
+          finding.cve_id,
+          finding.cwe_id,
+          finding.title,
+          finding.asset_name,
+          finding.asset_ip,
+          finding.finding_id,
+          finding.report.organisation,
+          finding.report.engagement,
+          finding.report.uploaded_by,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
         return words.every((word) => text.includes(word));
       })
       .sort(compare(sort));
-  }, [inView, priority, query, sort]);
+  }, [inView, priority, query, sort, organisation]);
 
   const priorityCounts = useMemo(() => {
     const result: Record<Priority, number> = { HIGH: 0, MEDIUM: 0, LOW: 0 };
@@ -138,7 +154,7 @@ export default function Findings({ findings, view, onViewChange, onInvestigate }
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => event.key === "Escape" && setQuery("")}
-              placeholder="Filter by CVE, CWE, asset, IP or title..."
+              placeholder="Filter by CVE, CWE, asset, IP, title, organisation or uploader..."
               className="h-10 w-full rounded-lg border border-slate-800 bg-field pl-9 pr-9 text-xs text-slate-300 outline-none transition placeholder:text-slate-600 focus:border-cyan-400/30"
             />
             {query && (
@@ -172,6 +188,25 @@ export default function Findings({ findings, view, onViewChange, onInvestigate }
                 </button>
               ))}
             </div>
+
+            {organisations.length > 0 && (
+              <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-800 bg-field px-3 text-xs text-slate-500">
+                <Building2 size={14} />
+                <select
+                  value={organisation}
+                  onChange={(event) => setOrganisation(event.target.value)}
+                  className="max-w-[180px] bg-transparent text-slate-300 outline-none"
+                  aria-label="Filter by organisation"
+                >
+                  <option value="">All organisations</option>
+                  {organisations.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label className="flex h-10 items-center gap-2 rounded-lg border border-slate-800 bg-field px-3 text-xs text-slate-500">
               <ArrowDownWideNarrow size={14} />
@@ -219,7 +254,11 @@ export default function Findings({ findings, view, onViewChange, onInvestigate }
                       {needsReview(finding) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" title="Awaiting review" />}
                     </div>
                     <div className="mt-1 truncate text-[11px] text-slate-500">
-                      {finding.cve_id ? finding.title ?? "Vulnerability finding" : finding.source_name ?? "Report finding"}
+                      {finding.cve_id
+                        ? finding.title ?? "Vulnerability finding"
+                        : [finding.report.organisation, finding.report.engagement].filter(Boolean).join(" · ") ||
+                          (finding.source_name === "VAPT_REPORT" ? "From a VAPT report" : finding.source_name) ||
+                          "Report finding"}
                     </div>
                   </td>
                   <td className="px-5 py-4">

@@ -1,658 +1,754 @@
-import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
-import { epssLabel } from "../lib/format";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DragEvent, ReactNode } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
   FileText,
+  FileUp,
   Loader2,
+  RotateCcw,
+  ScanText,
   Shield,
   Sparkles,
+  Zap,
 } from "lucide-react";
-import { API_ORIGIN } from "../lib/api";
 
-const API_BASE_URL = API_ORIGIN;
-
-interface AIStatus {
-  ai_extraction_available: boolean;
-  model: string;
-}
+import { effectivePriority, toFinding } from "../api/findings";
+import type { CanonicalFinding, Finding, Priority } from "../api/findings";
+import { getOrganisations } from "../api/uploads";
+import { KevBadge, PriorityBadge } from "../components/Badges";
+import UploadHistory from "../components/UploadHistory";
+import FactorBar from "../components/FactorBar";
+import { ui } from "../components/ui";
+import { API_ORIGIN, apiRequest } from "../lib/api";
+import { epssLabel, FACTOR_LABELS } from "../lib/format";
 
 interface VAPTUploadProps {
   onInvestigate: () => void;
-}
-
-interface AssessmentResult {
-  finding_id?: string;
-  title?: string;
-  vulnerability?: {
-    cve_id?: string | null;
-    cwe_id?: string | null;
-    cvss_score?: number | null;
-  };
-  threat?: {
-    epss_score?: number | null;
-    kev_listed?: boolean | null;
-  };
-  asset?: {
-    asset_ip?: string | null;
-    internet_facing?: boolean | null;
-  };
-  assessment?: {
-    priority?: string | null;
-    astra_score?: number | null;
-    confidence?: number | null;
-    reasons?: string[];
-  };
-  requires_review?: boolean;
-  extraction_confidence?: number | null;
+  onDataChanged?: () => void;
+  onOpenReports?: () => void;
 }
 
 interface UploadResponse {
   filename: string;
   text_length: number;
+  page_count?: number | null;
+  ocr_pages?: number[];
+  ocr_engine?: string | null;
+  segmentation?: string | null;
   findings_found: number;
+  updated_existing?: number;
+  upload?: {
+    organisation: string | null;
+    engagement: string | null;
+    uploaded_by: string | null;
+    assessor: string | null;
+    test_date: string | null;
+    uploaded_at: string;
+    previous_uploads: number;
+  };
   document_classification?: string;
   extraction_method?: "ai" | "rules";
   extraction_model?: string | null;
   extraction_warnings?: string[];
   findings: Array<{
-    finding: AssessmentResult;
-    errors?: Array<{
-      code?: string;
-      message?: string;
-    }>;
+    finding: CanonicalFinding;
+    errors?: Array<{ code?: string; message?: string }>;
+    updated_existing?: boolean;
   }>;
 }
 
-export default function FindingIntake({
-  onInvestigate,
-}: VAPTUploadProps) {
+interface Capabilities {
+  ai: boolean;
+  model: string | null;
+  ocr: string | null;
+}
+
+interface Row {
+  finding: Finding;
+  notes: string[];
+  updated: boolean;
+}
+
+const STAGES = [
+  { label: "Uploading report", icon: FileUp, after: 0 },
+  { label: "Reading text and OCR for scanned pages", icon: ScanText, after: 1200 },
+  { label: "Separating the individual findings", icon: FileText, after: 3500 },
+  { label: "Enriching with NVD, FIRST EPSS and CISA KEV", icon: Zap, after: 5500 },
+  { label: "Scoring and prioritising", icon: Shield, after: 9000 },
+];
+
+const PRIORITY_ORDER: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+
+interface ReportDetails {
+  organisation: string;
+  engagement: string;
+  uploaded_by: string;
+  assessor: string;
+  test_date: string;
+}
+
+const DETAILS_KEY = "astra-upload-details";
+const EMPTY_DETAILS: ReportDetails = { organisation: "", engagement: "", uploaded_by: "", assessor: "", test_date: "" };
+
+/** The uploader and organisation are remembered; the engagement is per report. */
+function loadDetails(): ReportDetails {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? "null");
+    return stored ? { ...EMPTY_DETAILS, organisation: stored.organisation ?? "", uploaded_by: stored.uploaded_by ?? "", assessor: stored.assessor ?? "" } : EMPTY_DETAILS;
+  } catch {
+    return EMPTY_DETAILS;
+  }
+}
+
+function saveDetails(details: ReportDetails) {
+  try {
+    localStorage.setItem(
+      DETAILS_KEY,
+      JSON.stringify({ organisation: details.organisation, uploaded_by: details.uploaded_by, assessor: details.assessor }),
+    );
+  } catch {
+    // Storage unavailable: the fields are simply not remembered.
+  }
+}
+
+export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports }: VAPTUploadProps) {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<UploadResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [aiStatus, setAiStatus] = useState<AIStatus | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [details, setDetails] = useState<ReportDetails>(loadDetails);
+  const [organisations, setOrganisations] = useState<string[]>([]);
+  const [historyKey, setHistoryKey] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const detailsComplete = Boolean(details.organisation.trim() && details.uploaded_by.trim());
+  const setDetail = (field: keyof ReportDetails, value: string) =>
+    setDetails((current) => ({ ...current, [field]: value }));
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/ai/status`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((status: AIStatus | null) => setAiStatus(status))
-      .catch(() => setAiStatus(null));
+    const controller = new AbortController();
+    getOrganisations(controller.signal)
+      .then((data) => setOrganisations(data.organisations.map((item) => item.organisation)))
+      .catch(() => setOrganisations([]));
+    return () => controller.abort();
+  }, [historyKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<{ components?: Record<string, { status: string; engine?: string | null; model?: string | null }> }>(
+      "/api/health",
+      { signal: controller.signal },
+    )
+      .then((health) => {
+        const ocr = health.components?.document_ocr;
+        const ai = health.components?.ai_extraction;
+        setCapabilities({
+          ai: ai?.status === "healthy",
+          model: ai?.model ?? null,
+          ocr: ocr?.status === "healthy" ? (ocr.engine ?? "OCR") : null,
+        });
+      })
+      .catch(() => setCapabilities(null));
+    return () => controller.abort();
   }, []);
 
-  const selectFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const selected = event.target.files?.[0] ?? null;
+  useEffect(() => {
+    if (!loading) return;
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - started), 250);
+    return () => clearInterval(timer);
+  }, [loading]);
 
-    setFile(selected);
+  const choose = (selected: File | null) => {
     setResult(null);
     setError(null);
+    if (selected && !selected.name.toLowerCase().endsWith(".pdf")) {
+      setFile(null);
+      setError("ASTRA reads PDF reports. Export the report to PDF and try again.");
+      return;
+    }
+    setFile(selected);
   };
 
-  const uploadReport = async (event: FormEvent) => {
+  const onDrop = (event: DragEvent) => {
     event.preventDefault();
+    setDragging(false);
+    choose(event.dataTransfer.files?.[0] ?? null);
+  };
 
-    if (!file) {
-      setError("Please select a PDF VAPT report first.");
-      return;
-    }
-
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setError("ASTRA currently accepts PDF reports only.");
-      return;
-    }
-
+  const upload = async () => {
+    if (!file || !detailsComplete) return;
+    saveDetails(details);
     setLoading(true);
+    setElapsed(0);
     setError(null);
     setResult(null);
-    setSelectedIndex(0);
+    setExpanded(null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch(
-        `${API_BASE_URL}/api/documents/upload`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
-
-      const payload = await response.json();
-
+      const form = new FormData();
+      form.append("file", file);
+      for (const [field, value] of Object.entries(details)) {
+        if (value.trim()) form.append(field, value.trim());
+      }
+      const response = await fetch(`${API_ORIGIN}/api/documents/upload`, { method: "POST", body: form });
+      const payload = await response.json().catch(() => null);
       if (!response.ok) {
+        const detail = payload?.detail;
         throw new Error(
-          payload?.detail ??
-            `Upload failed with HTTP ${response.status}`,
+          typeof detail === "string" ? detail : `Upload failed (HTTP ${response.status}).`,
         );
       }
-
       setResult(payload as UploadResponse);
+      onDataChanged?.();
+      setHistoryKey((key) => key + 1);
+      // The next report is usually a different engagement.
+      setDetails((current) => ({ ...current, engagement: "", test_date: "" }));
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "ASTRA could not process the report.",
+        err instanceof TypeError
+          ? "Cannot reach the ASTRA backend. Make sure the API server is running."
+          : err instanceof Error
+            ? err.message
+            : "ASTRA could not process the report.",
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const firstResult = result?.findings?.[selectedIndex]?.finding ?? null;
-  const firstErrors = result?.findings?.[selectedIndex]?.errors ?? [];
-  const aiExtracted = result?.extraction_method === "ai";
-  const extractionWarnings = result?.extraction_warnings ?? [];
+  const reset = () => {
+    setFile(null);
+    setResult(null);
+    setError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  };
 
-  const priority = firstResult?.assessment?.priority ?? null;
+  const rows = useMemo<Row[]>(
+    () =>
+      (result?.findings ?? [])
+        .map((item) => ({
+          finding: toFinding(item.finding),
+          notes: (item.errors ?? []).map((note) => note.message ?? note.code ?? "Processing note"),
+          updated: item.updated_existing === true,
+        }))
+        .sort(
+          (a, b) =>
+            PRIORITY_ORDER[effectivePriority(a.finding)] - PRIORITY_ORDER[effectivePriority(b.finding)] ||
+            b.finding.astra_score - a.finding.astra_score,
+        ),
+    [result],
+  );
 
-  const priorityClass =
-    priority === "HIGH"
-      ? "border-red-400/20 bg-red-400/[0.06] text-red-300"
-      : priority === "MEDIUM"
-        ? "border-amber-400/20 bg-amber-400/[0.06] text-amber-300"
-        : "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-300";
+  const stageIndex = STAGES.reduce((current, stage, index) => (elapsed >= stage.after ? index : current), 0);
 
   return (
-      <div>
-        {error && (
-          <section className="mb-6 rounded-xl border border-red-400/20 bg-red-400/[0.04] p-5">
-            <div className="flex items-start gap-3">
-              <AlertTriangle
-                size={18}
-                className="mt-0.5 shrink-0 text-red-400"
-              />
-
-              <div>
-                <div className="text-sm font-medium text-red-300">
-                  Processing failed
-                </div>
-
-                <div className="mt-1 text-xs leading-5 text-slate-500">
-                  {error}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <form onSubmit={uploadReport}>
-          <section className="rounded-xl border border-slate-800 bg-surface">
-
-            <div className="border-b border-slate-800 px-6 py-5">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
-                Document intake
-              </div>
-
-              <h2 className="mt-2 text-lg font-medium text-white">
-                Upload VAPT report
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-600">
-                PDF format is currently supported.
+    <div className="space-y-6">
+      {!result && (
+        <section className={ui.panel}>
+          <div className={`${ui.panelHeader} flex flex-col gap-3 md:flex-row md:items-end md:justify-between`}>
+            <div>
+              <div className={ui.eyebrow}>Document intake</div>
+              <h2 className={ui.sectionTitle}>Upload a VAPT report</h2>
+              <p className={ui.sectionDescription}>
+                Consultancy reports, scanner exports and short advisories. Each finding is extracted separately and
+                every value is taken from the report or an official feed.
               </p>
-
-              {aiStatus && (
-                <div
-                  className={`mt-3 inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${
-                    aiStatus.ai_extraction_available
-                      ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
-                      : "border-slate-800 text-slate-500"
-                  }`}
-                >
-                  <Sparkles size={11} />
-                  {aiStatus.ai_extraction_available
-                    ? `AI extraction on · ${aiStatus.model}`
-                    : "AI extraction off · rule-based parser"}
-                </div>
-              )}
             </div>
-
-            <div className="p-6">
-
-              <label className="group flex min-h-[250px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-inset px-6 py-10 text-center transition hover:border-cyan-400/30 hover:bg-cyan-400/[0.02]">
-
-                <input
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={selectFile}
-                  className="hidden"
-                />
-
-                <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-cyan-400/15 bg-cyan-400/[0.05]">
-                  <FileText
-                    size={25}
-                    className="text-cyan-300"
-                  />
-                </div>
-
-                <div className="mt-5 text-sm font-medium text-slate-200">
-                  {file
-                    ? file.name
-                    : "Select a VAPT PDF report"}
-                </div>
-
-                <div className="mt-2 max-w-md text-xs leading-5 text-slate-600">
-                  {file
-                    ? `${(file.size / 1024 / 1024).toFixed(2)} MB selected`
-                    : "ASTRA will extract the report text and identify potential vulnerability findings."}
-                </div>
-
-                <div className="mt-5 rounded-md border border-slate-800 px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-slate-500 transition group-hover:text-cyan-300">
-                  Choose PDF
-                </div>
-              </label>
-
-              <button
-                type="submit"
-                disabled={!file || loading}
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.07] px-5 py-3.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-300 transition hover:bg-cyan-400/[0.12] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" />
-                    ASTRA is processing report...
-                  </>
-                ) : (
-                  <>
-                    <Shield size={14} />
-                    Analyze with ASTRA
-                  </>
-                )}
-              </button>
-            </div>
-          </section>
-        </form>
-
-        {result && (
-          <section className="mt-6 rounded-xl border border-slate-800 bg-surface">
-
-            <div className="flex flex-col gap-3 border-b border-slate-800 px-6 py-5 md:flex-row md:items-center md:justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-400/80">
-                  <CheckCircle2 size={13} />
-                  Assessment completed
-                </div>
-
-                <h2 className="mt-2 text-lg font-medium text-white">
-                  {result.filename}
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-600">
-                  {result.findings_found} finding(s) identified
-                  {" • "}
-                  {result.text_length.toLocaleString()} characters extracted
-                </p>
-              </div>
-
+            {capabilities && (
               <div className="flex flex-wrap gap-2">
-                <span
-                  className={`rounded-md border px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] ${
-                    aiExtracted
-                      ? "border-violet-400/20 bg-violet-400/[0.05] text-violet-300"
-                      : "border-slate-800 text-slate-400"
-                  }`}
-                >
-                  {aiExtracted
-                    ? `AI-extracted · ${result.extraction_model ?? "Claude"}`
-                    : "Rule-based extraction"}
-                </span>
-
-                <span className="rounded-md border border-emerald-400/15 bg-emerald-400/[0.04] px-3 py-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
-                  Pipeline complete
-                </span>
-              </div>
-            </div>
-
-            {extractionWarnings.length > 0 && (
-              <div className="border-b border-slate-800 px-6 py-4">
-                <div className="flex gap-2">
-                  <AlertTriangle
-                    size={14}
-                    className="mt-0.5 shrink-0 text-amber-400"
-                  />
-
-                  <div>
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.15em] text-amber-300">
-                      Extraction checks
-                    </div>
-
-                    <div className="mt-1 text-[11px] leading-5 text-slate-500">
-                      Values not found in the report text were discarded, not
-                      stored.
-                    </div>
-
-                    <ul className="mt-2 space-y-1">
-                      {extractionWarnings.map((warning, index) => (
-                        <li
-                          key={index}
-                          className="text-[11px] leading-5 text-slate-500"
-                        >
-                          {warning}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+                <Capability on={capabilities.ai} icon={<Sparkles size={11} />}>
+                  {capabilities.ai ? `AI extraction · ${capabilities.model}` : "Rule-based extraction"}
+                </Capability>
+                <Capability on={Boolean(capabilities.ocr)} icon={<ScanText size={11} />}>
+                  {capabilities.ocr ? `Scanned PDFs · ${capabilities.ocr}` : "No OCR engine"}
+                </Capability>
               </div>
             )}
+          </div>
 
-            {result.findings.length === 0 ? (
-              <div className="p-8">
-                <div className="rounded-lg border border-slate-800 bg-inset p-5">
-                  <div className="text-sm font-medium text-slate-300">
-                    No identifiable vulnerability finding
-                  </div>
-
-                  <div className="mt-2 text-xs leading-5 text-slate-600">
-                    ASTRA did not invent a finding from this document.
-                    Classification:
-                    {" "}
-                    {result.document_classification ??
-                      "unknown"}
+          <div className={ui.panelBody}>
+            {loading ? (
+              <div className="mx-auto max-w-xl py-6">
+                <div className="mb-5 flex items-center gap-3">
+                  <Loader2 size={18} className="animate-spin text-cyan-300" />
+                  <div>
+                    <div className="text-sm font-medium text-white">Assessing {file?.name}</div>
+                    <div className="text-xs text-slate-500">{(elapsed / 1000).toFixed(0)} s · large or scanned reports take longer</div>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="p-6">
-
-                {result.findings.length > 1 && (
-                  <div className="mb-6 space-y-2">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
-                      Extracted findings
-                    </div>
-
-                    {result.findings.map((item, index) => (
-                      <button
-                        key={item.finding.finding_id ?? index}
-                        type="button"
-                        onClick={() => setSelectedIndex(index)}
-                        className={`flex w-full items-center justify-between gap-4 rounded-lg border px-4 py-3 text-left transition ${
-                          index === selectedIndex
-                            ? "border-cyan-400/30 bg-cyan-400/[0.05]"
-                            : "border-slate-800 bg-inset hover:border-slate-700"
+                <ol className="space-y-2.5">
+                  {STAGES.map((stage, index) => {
+                    const Icon = stage.icon;
+                    const state = index < stageIndex ? "done" : index === stageIndex ? "active" : "waiting";
+                    return (
+                      <li
+                        key={stage.label}
+                        className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-xs transition ${
+                          state === "active"
+                            ? "border-cyan-400/30 bg-cyan-400/[0.05] text-slate-200"
+                            : state === "done"
+                              ? "border-slate-800 text-slate-400"
+                              : "border-slate-800/60 text-slate-600"
                         }`}
                       >
-                        <span className="text-xs font-medium text-slate-200">
-                          {item.finding.title ?? "Unidentified finding"}
-                        </span>
-
-                        <span className="shrink-0 text-[10.5px] uppercase tracking-[0.12em] text-slate-500">
-                          {item.finding.assessment?.priority ?? "UNKNOWN"}
-                          {item.finding.vulnerability?.cve_id
-                            ? ` · ${item.finding.vulnerability.cve_id}`
-                            : ""}
-                        </span>
-                      </button>
+                        {state === "done" ? (
+                          <CheckCircle2 size={14} className="text-emerald-400" />
+                        ) : state === "active" ? (
+                          <Loader2 size={14} className="animate-spin text-cyan-300" />
+                        ) : (
+                          <Icon size={14} />
+                        )}
+                        {stage.label}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ) : (
+              <>
+                <fieldset className="mb-5">
+                  <legend className={`${ui.label} mb-3`}>Report details</legend>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+                    <DetailField
+                      label="Organisation"
+                      required
+                      value={details.organisation}
+                      placeholder="Whose systems were tested"
+                      list="astra-organisations"
+                      onChange={(value) => setDetail("organisation", value)}
+                    />
+                    <DetailField
+                      label="Engagement"
+                      value={details.engagement}
+                      placeholder="e.g. External VAPT Q4 2026"
+                      onChange={(value) => setDetail("engagement", value)}
+                    />
+                    <DetailField
+                      label="Uploaded by"
+                      required
+                      value={details.uploaded_by}
+                      placeholder="Your name"
+                      onChange={(value) => setDetail("uploaded_by", value)}
+                    />
+                    <DetailField
+                      label="Testing firm"
+                      value={details.assessor}
+                      placeholder="Who performed the test"
+                      onChange={(value) => setDetail("assessor", value)}
+                    />
+                    <DetailField
+                      label="Test date"
+                      type="date"
+                      value={details.test_date}
+                      onChange={(value) => setDetail("test_date", value)}
+                    />
+                  </div>
+                  <datalist id="astra-organisations">
+                    {organisations.map((name) => (
+                      <option key={name} value={name} />
                     ))}
+                  </datalist>
+                </fieldset>
+
+                <label
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={onDrop}
+                  className={`group flex min-h-[230px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
+                    dragging
+                      ? "border-cyan-400/60 bg-cyan-400/[0.06]"
+                      : "border-slate-700 bg-inset hover:border-cyan-400/40 hover:bg-cyan-400/[0.02]"
+                  }`}
+                >
+                  <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    onChange={(event) => choose(event.target.files?.[0] ?? null)}
+                    className="sr-only"
+                  />
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/20 bg-cyan-400/[0.06] transition group-hover:scale-105">
+                    <FileUp size={24} className="text-cyan-300" />
+                  </div>
+                  <div className="mt-5 text-sm font-medium text-slate-200">
+                    {file ? file.name : "Drop a PDF report here, or click to choose"}
+                  </div>
+                  <div className="mt-1.5 text-xs text-slate-500">
+                    {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to assess` : "PDF up to 25 MB · typed or scanned"}
+                  </div>
+                </label>
+
+                {error && (
+                  <div className={`${ui.error} mt-4 flex items-start gap-2`}>
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                    <span>{error}</span>
                   </div>
                 )}
 
-                {firstResult && (
-                  <>
-                    <div className="grid gap-4 md:grid-cols-4">
+                <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={upload}
+                    disabled={!file || !detailsComplete}
+                    className={`${ui.buttonPrimary} flex-1`}
+                    title={detailsComplete ? undefined : "Enter the organisation and your name first"}
+                  >
+                    <Shield size={14} />
+                    {detailsComplete ? "Assess report" : "Enter organisation and your name to continue"}
+                  </button>
+                  {file && (
+                    <button type="button" onClick={reset} className={ui.buttonSecondary}>
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
-                      <ResultMetric
-                        label="ASTRA priority"
-                        value={priority ?? "UNKNOWN"}
-                        className={priorityClass}
-                      />
+      {result && <Results result={result} rows={rows} expanded={expanded} onExpand={setExpanded} />}
 
-                      <ResultMetric
-                        label="ASTRA score"
-                        value={
-                          firstResult.assessment?.astra_score ??
-                          "N/A"
-                        }
-                      />
+      {result && (
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button type="button" onClick={onInvestigate} className={`${ui.buttonPrimary} flex-1`}>
+            Work the findings
+            <ArrowRight size={13} />
+          </button>
+          {onOpenReports && rows.length > 0 && (
+            <button type="button" onClick={onOpenReports} className={`${ui.buttonSecondary} flex-1`}>
+              <FileText size={13} />
+              Build the report
+            </button>
+          )}
+          <button type="button" onClick={reset} className={`${ui.buttonSecondary} flex-1`}>
+            <RotateCcw size={13} />
+            Upload another report
+          </button>
+        </div>
+      )}
 
-                      <ResultMetric
-                        label="Confidence"
-                        value={
-                          firstResult.assessment?.confidence != null
-                            ? `${firstResult.assessment.confidence}%`
-                            : "N/A"
-                        }
-                      />
+      <UploadHistory refreshKey={historyKey} />
+    </div>
+  );
+}
 
-                      <ResultMetric
-                        label="Review"
-                        value={
-                          firstResult.requires_review
-                            ? "Required"
-                            : "Not required"
-                        }
-                      />
-                    </div>
+function DetailField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  required,
+  type = "text",
+  list,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  type?: "text" | "date";
+  list?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="text-[11px] font-medium text-slate-400">
+        {label}
+        {required && <span className="text-red-300"> *</span>}
+      </span>
+      <input
+        type={type}
+        value={value}
+        list={list}
+        required={required}
+        maxLength={160}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${ui.input} mt-1.5`}
+      />
+    </label>
+  );
+}
 
-                    <div className="mt-6 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+// ============================================================
+// Results
+// ============================================================
 
-                      <div className="rounded-lg border border-slate-800 bg-inset p-5">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
-                          Vulnerability intelligence
-                        </div>
+function Results({
+  result,
+  rows,
+  expanded,
+  onExpand,
+}: {
+  result: UploadResponse;
+  rows: Row[];
+  expanded: string | null;
+  onExpand: (id: string | null) => void;
+}) {
+  const counts = { HIGH: 0, MEDIUM: 0, LOW: 0 } as Record<Priority, number>;
+  for (const row of rows) counts[effectivePriority(row.finding)] += 1;
+  const kev = rows.filter((row) => row.finding.kev_listed).length;
+  const exploited = rows.filter((row) => row.finding.report.exploitation_demonstrated).length;
+  const warnings = result.extraction_warnings ?? [];
+  const ocrPages = result.ocr_pages ?? [];
 
-                        <div className="mt-4 space-y-3">
-                          <InfoRow
-                            label="Finding"
-                            value={
-                              firstResult.title ??
-                              "Unidentified finding"
-                            }
-                          />
+  const facts = [
+    result.page_count ? `${result.page_count} page${result.page_count === 1 ? "" : "s"}` : null,
+    ocrPages.length ? `${ocrPages.length} OCR'd with ${result.ocr_engine ?? "OCR"}` : null,
+    `${result.text_length.toLocaleString()} characters`,
+    result.extraction_method === "ai"
+      ? `AI extraction (${result.extraction_model ?? "Claude"}), grounded in the report text`
+      : `Rule-based extraction${segmentationLabel(result.segmentation)}`,
+  ].filter(Boolean);
 
-                          <InfoRow
-                            label="CVE"
-                            value={
-                              firstResult.vulnerability?.cve_id ??
-                              "Not available"
-                            }
-                          />
+  return (
+    <section className={ui.panel}>
+      <div className={`${ui.panelHeader} flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between`}>
+        <div>
+          <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-emerald-400">
+            <CheckCircle2 size={13} />
+            Assessment complete
+          </div>
+          <h2 className={ui.sectionTitle}>{result.filename}</h2>
+          {result.upload && (
+            <p className="mt-1 text-xs text-slate-300">
+              {[
+                result.upload.organisation,
+                result.upload.engagement,
+                result.upload.assessor ? `tested by ${result.upload.assessor}` : null,
+                result.upload.test_date ? `on ${result.upload.test_date}` : null,
+                result.upload.uploaded_by ? `uploaded by ${result.upload.uploaded_by}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+          <p className={ui.sectionDescription}>{facts.join(" · ")}</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <Tile label="Findings" value={rows.length} />
+          <Tile label="High" value={counts.HIGH} tone="text-red-300" />
+          <Tile label="Medium" value={counts.MEDIUM} tone="text-amber-300" />
+          <Tile label="Low" value={counts.LOW} tone="text-emerald-300" />
+          <Tile label="In KEV" value={kev} tone={kev ? "text-red-300" : undefined} />
+          <Tile label="Exploited" value={exploited} tone={exploited ? "text-violet-300" : undefined} />
+        </div>
+      </div>
 
-                          <InfoRow
-                            label="CWE"
-                            value={
-                              firstResult.vulnerability?.cwe_id ??
-                              "Not available"
-                            }
-                          />
+      {(result.updated_existing ?? 0) > 0 && (
+        <div className="border-b border-slate-800 px-6 py-3 text-xs text-slate-400">
+          {result.updated_existing} finding{result.updated_existing === 1 ? " was" : "s were"} already in ASTRA from an
+          earlier upload and {result.updated_existing === 1 ? "was" : "were"} updated, not duplicated. Analyst reviews
+          and status were kept.
+        </div>
+      )}
 
-                          <InfoRow
-                            label="CVSS"
-                            value={
-                              firstResult.vulnerability?.cvss_score ??
-                              "Not available"
-                            }
-                          />
+      {warnings.length > 0 && (
+        <details className="border-b border-slate-800 px-6 py-3">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-amber-300">
+            <AlertTriangle size={13} />
+            {warnings.length} extraction note{warnings.length === 1 ? "" : "s"}
+            <ChevronDown size={13} className="text-slate-500" />
+          </summary>
+          <ul className="mt-2 space-y-1 pl-5 text-[11.5px] leading-5 text-slate-500">
+            {warnings.map((warning, index) => (
+              <li key={index} className="list-disc">
+                {warning}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
-                          <InfoRow
-                            label="EPSS"
-                            value={
-                              epssLabel(firstResult.threat?.epss_score)
-                            }
-                          />
+      {rows.length === 0 ? (
+        <div className="p-8 text-center">
+          <div className="text-sm font-medium text-slate-300">No vulnerability findings were identified</div>
+          <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-slate-500">
+            ASTRA does not invent findings. The document has no recognisable finding sections, severity ratings, CVEs
+            or CVSS scores. If it is a scanned report, check that its text is legible.
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-slate-800">
+          <div className="hidden grid-cols-[90px_1fr_170px_120px_70px_24px] gap-4 px-6 py-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500 md:grid">
+            <span>ASTRA</span>
+            <span>Finding</span>
+            <span>Asset</span>
+            <span>Report → ASTRA</span>
+            <span className="text-right">Score</span>
+            <span />
+          </div>
+          {rows.map((row) => (
+            <FindingRow
+              key={row.finding.finding_id}
+              row={row}
+              open={expanded === row.finding.finding_id}
+              onToggle={() => onExpand(expanded === row.finding.finding_id ? null : row.finding.finding_id)}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
-                          <InfoRow
-                            label="KEV"
-                            value={
-                              firstResult.threat?.kev_listed
-                                ? "CISA KEV listed"
-                                : "Not listed / unknown"
-                            }
-                          />
+function FindingRow({ row, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
+  const { finding } = row;
+  const priority = effectivePriority(finding);
+  const reported = finding.report.severity;
 
-                          <InfoRow
-                            label="Asset"
-                            value={
-                              firstResult.asset?.asset_ip ??
-                              "Not available"
-                            }
-                          />
+  return (
+    <div className={open ? "bg-inset/60" : undefined}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-6 py-3.5 text-left transition hover:bg-white/[0.02] md:grid-cols-[90px_1fr_170px_120px_70px_24px] md:gap-4"
+      >
+        <span>
+          <PriorityBadge priority={priority} />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium text-slate-200">
+            {finding.title || finding.cve_id || "Unidentified finding"}
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+            {finding.cve_id && <span className="font-mono">{finding.cve_id}</span>}
+            {finding.cwe_id && <span className="font-mono">{finding.cwe_id}</span>}
+            {finding.kev_listed && <KevBadge />}
+            {finding.report.exploitation_demonstrated && (
+              <span className="rounded-md border border-violet-400/25 bg-violet-400/[0.08] px-1.5 py-0.5 text-[9.5px] font-bold tracking-[0.08em] text-violet-300">
+                EXPLOITED IN TEST
+              </span>
+            )}
+            {row.updated && <span className="text-slate-500">· updated existing</span>}
+          </span>
+        </span>
+        <span className="hidden truncate text-xs text-slate-400 md:block">{finding.asset_name}</span>
+        <span className="hidden text-xs text-slate-400 md:block">
+          {reported ? (reported === "INFO" ? "Info" : reported.charAt(0) + reported.slice(1).toLowerCase()) : "—"}
+          <span className="mx-1 text-slate-600">→</span>
+          <span className="font-semibold text-slate-200">{priority.charAt(0) + priority.slice(1).toLowerCase()}</span>
+        </span>
+        <span className="hidden text-right font-mono text-sm font-semibold text-white md:block">{finding.astra_score}</span>
+        <ChevronDown size={14} className={`text-slate-500 transition ${open ? "rotate-180" : ""}`} />
+      </button>
 
-                          <InfoRow
-                            label="Exposure"
-                            value={
-                              firstResult.asset?.internet_facing
-                                ? "Internet-facing"
-                                : "Not identified as internet-facing"
-                            }
-                          />
-
-                          {aiExtracted && (
-                            <InfoRow
-                              label="Extraction confidence"
-                              value={
-                                firstResult.extraction_confidence != null
-                                  ? `${Math.round(
-                                      firstResult.extraction_confidence * 100,
-                                    )}% · analyst review required`
-                                  : "Unknown · analyst review required"
-                              }
-                            />
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="rounded-lg border border-slate-800 bg-inset p-5">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-slate-600">
-                          ASTRA reasoning
-                        </div>
-
-                        <div className="mt-4 space-y-2.5">
-                          {(firstResult.assessment?.reasons ?? []).length ? (
-                            firstResult.assessment?.reasons?.map(
-                              (reason, index) => (
-                                <div
-                                  key={`${reason}-${index}`}
-                                  className="flex gap-3 rounded-lg border border-slate-800 bg-surface p-3"
-                                >
-                                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cyan-400/[0.06] text-[10.5px] font-semibold text-cyan-300">
-                                    {String(index + 1).padStart(2, "0")}
-                                  </div>
-
-                                  <div className="text-xs leading-5 text-slate-400">
-                                    {reason}
-                                  </div>
-                                </div>
-                              ),
-                            )
-                          ) : (
-                            <div className="rounded-lg border border-slate-800 p-4 text-xs text-slate-600">
-                              No explicit reasoning factors were recorded.
-                            </div>
-                          )}
-                        </div>
-
-                        {firstErrors.length > 0 && (
-                          <div className="mt-5 rounded-lg border border-amber-400/15 bg-amber-400/[0.03] p-4">
-                            <div className="flex gap-2">
-                              <AlertTriangle
-                                size={14}
-                                className="mt-0.5 shrink-0 text-amber-400"
-                              />
-
-                              <div>
-                                <div className="text-[10.5px] font-semibold uppercase tracking-[0.15em] text-amber-300">
-                                  Processing notes
-                                </div>
-
-                                <div className="mt-2 space-y-1">
-                                  {firstErrors.map(
-                                    (item, index) => (
-                                      <div
-                                        key={index}
-                                        className="text-[11px] leading-5 text-slate-500"
-                                      >
-                                        {item.message ??
-                                          item.code ??
-                                          "Processing note"}
-                                      </div>
-                                    ),
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                      <button
-                        type="button"
-                        onClick={onInvestigate}
-                        className="flex-1 rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-cyan-300 hover:bg-cyan-400/[0.1]"
-                      >
-                        Open Findings
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFile(null);
-                          setResult(null);
-                          setError(null);
-                        }}
-                        className="flex-1 rounded-lg border border-slate-800 bg-inset px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.15em] text-slate-400 hover:border-slate-700 hover:text-slate-200"
-                      >
-                        Upload Another Report
-                      </button>
-                    </div>
-                  </>
-                )}
+      {open && (
+        <div className="grid gap-5 px-6 pb-5 pt-1 lg:grid-cols-[1fr_1.2fr]">
+          <div className="space-y-2">
+            <Info label="CVSS" value={finding.cvss_score != null ? finding.cvss_score.toFixed(1) : "Unknown"} />
+            <Info label="EPSS" value={epssLabel(finding.epss_score)} />
+            <Info
+              label="CISA KEV"
+              value={finding.kev_listed === true ? "Listed" : finding.kev_listed === false ? "Not listed" : "Unknown"}
+            />
+            <Info
+              label="Exposure"
+              value={finding.internet_facing === true ? "Internet-facing" : finding.internet_facing === false ? "Internal" : "Unknown"}
+            />
+            <Info label="Location" value={[finding.asset_ip, finding.hostname, finding.port ? `port ${finding.port}` : null].filter(Boolean).join(" · ") || "Not stated"} />
+            <Info label="Confidence" value={`${finding.confidence}% · ${finding.requires_review ? "analyst review needed" : "evidence-backed"}`} />
+            {finding.report.related_cves.length > 1 && (
+              <Info
+                label="CVEs in finding"
+                value={finding.report.related_cves
+                  .map((item) => `${item.cve_id}${item.primary ? " (scored)" : ""}${item.kev_listed ? " KEV" : ""}`)
+                  .join(", ")}
+              />
+            )}
+            {finding.report.ruled_out_cves.length > 0 && (
+              <Info label="Ruled out by report" value={finding.report.ruled_out_cves.join(", ")} />
+            )}
+            {finding.report.remediation && (
+              <div className="pt-2">
+                <div className={ui.label}>Report recommendation</div>
+                <p className="mt-1 text-xs leading-5 text-slate-400">{finding.report.remediation}</p>
               </div>
             )}
-          </section>
-        )}
-      </div>
+          </div>
+
+          <div>
+            <div className={ui.label}>Score breakdown</div>
+            <div className="mt-2">
+              <FactorBar finding={finding} height="h-2" />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-500">
+              {finding.factors.map((factor) => (
+                <span key={factor.name}>
+                  {FACTOR_LABELS[factor.name] ?? factor.name}: <b className="text-slate-300">+{factor.contribution.toFixed(1)}</b>
+                  {factor.source !== "observed" && <span className="text-slate-600"> ({factor.source})</span>}
+                </span>
+              ))}
+            </div>
+            <ul className="mt-3 space-y-1.5">
+              {finding.reasons.map((reason, index) => (
+                <li key={index} className="flex gap-2 text-xs leading-5 text-slate-400">
+                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-cyan-400" />
+                  {reason}
+                </li>
+              ))}
+            </ul>
+            {row.notes.length > 0 && (
+              <div className="mt-3 rounded-lg border border-amber-400/15 bg-amber-400/[0.03] p-3 text-[11px] leading-5 text-slate-500">
+                {row.notes.map((note, index) => (
+                  <div key={index}>{note}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
-function ResultMetric({
-  label,
-  value,
-  className = "",
-}: {
-  label: string;
-  value: string | number;
-  className?: string;
-}) {
+function segmentationLabel(segmentation?: string | null) {
+  if (segmentation === "headings") return ", split at finding headings";
+  if (segmentation === "table_rows") return ", one finding per table row";
+  if (segmentation === "document") return ", read as a single finding";
+  return "";
+}
+
+function Capability({ on, icon, children }: { on: boolean; icon: ReactNode; children: ReactNode }) {
   return (
-    <div
-      className={`rounded-lg border border-slate-800 bg-inset p-4 ${className}`}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10.5px] font-semibold tracking-[0.06em] ${
+        on ? "border-cyan-400/20 bg-cyan-400/[0.05] text-cyan-300" : "border-slate-800 text-slate-500"
+      }`}
     >
-      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-        {label}
-      </div>
-
-      <div className="mt-3 text-xl font-semibold text-white">
-        {value}
-      </div>
-    </div>
+      {icon}
+      {children}
+    </span>
   );
 }
 
-function InfoRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number;
-}) {
+function Tile({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="flex items-start justify-between gap-5 border-b border-slate-800/70 pb-2.5 last:border-0 last:pb-0">
-      <span className="text-[10.5px] uppercase tracking-[0.12em] text-slate-500">
-        {label}
-      </span>
-
-      <span className="text-right text-[11px] font-medium text-slate-300">
-        {value}
-      </span>
+    <div className="rounded-lg border border-slate-800 bg-inset px-3 py-2 text-center">
+      <div className={`font-display text-lg font-bold ${tone ?? "text-white"}`}>{value}</div>
+      <div className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
     </div>
   );
 }
 
-
-
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-1.5 text-xs">
+      <span className="text-slate-500">{label}</span>
+      <span className="text-right text-slate-300">{value}</span>
+    </div>
+  );
+}

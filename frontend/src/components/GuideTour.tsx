@@ -41,9 +41,9 @@ const GUIDE_STEPS: Step[] = [
   {
     page: "add-finding",
     title: "1 · Bring in: Add Findings",
-    what: "Brings findings into ASTRA: type one in, or upload a VAPT / penetration-test PDF.",
-    you: "Fill in the form, or upload a PDF and choose AI or rule-based extraction. Add asset details (internet-facing, criticality) when you know them.",
-    auto: "ASTRA extracts every finding, discards anything not in the report, pulls CVSS from NVD, EPSS from FIRST and KEV status from CISA, and scores it.",
+    what: "Brings findings into ASTRA: upload a VAPT / penetration-test PDF (typed or scanned), or type a single finding in. The upload register below the form shows who uploaded which report, for which organisation.",
+    you: "Enter the organisation and your name, drop in the PDF and click Assess report. For a manual finding, fill in what you know and leave the rest as Unknown.",
+    auto: "ASTRA reads the PDF (OCR for scanned pages), separates the individual findings, ignores anything the report does not state, pulls CVSS from NVD, EPSS from FIRST and KEV status from CISA, and scores each finding. Uploading the same report again updates its findings instead of duplicating them.",
   },
   {
     page: "risk-audit",
@@ -76,8 +76,8 @@ const GUIDE_STEPS: Step[] = [
   {
     page: "analysis",
     title: "2 · Understand: Analysis",
-    what: "Compares technical severity (CVSS) with ASTRA's contextual priority, so you can see findings CVSS over- or under-rates. CVSS itself is never changed.",
-    you: "Click a finding in the chart to investigate it.",
+    what: "Compares technical severity (CVSS) with ASTRA's contextual priority, and draws a mind map of how assets, findings and shared weaknesses connect. CVSS itself is never changed.",
+    you: "Click a finding in the chart or the map to investigate it. Hover the map to trace a finding's links.",
   },
   {
     page: "decision-center",
@@ -103,8 +103,8 @@ const GUIDE_STEPS: Step[] = [
   {
     page: "reports",
     title: "4 · Act: Reports",
-    what: "A documented assessment of a finding: evidence, context, reasoning, priority and the analyst's decision, ready for management or auditors.",
-    you: "Pick a finding, then click Print / Save PDF.",
+    what: "A complete, client-ready assessment report: cover, executive summary, relationship mind map, findings overview, detailed findings with evidence and recommendations, and the method.",
+    you: "Fill in the title and who it is for, choose the scope (all findings, one organisation or one report), then click Print / Save PDF. CSV and HTML downloads are there too.",
   },
   {
     page: "engine-health",

@@ -5,26 +5,30 @@ import ManualFinding from "./ManualFinding";
 import VAPTUpload from "./VAPTUpload";
 
 interface FindingIntakeProps {
-  onInvestigate: () => void;
+  /** Opens the findings list, or one finding when its ID is given. */
+  onInvestigate: (findingId?: string) => void;
+  onDataChanged?: () => void;
+  onOpenReports?: () => void;
 }
 
 const MODES = [
-  { id: "manual", label: "Manual finding", icon: PenLine },
   { id: "vapt", label: "VAPT report", icon: FileText },
+  { id: "manual", label: "Manual finding", icon: PenLine },
 ] as const;
 
-export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
-  const [mode, setMode] = useState<"manual" | "vapt">("manual");
+export default function FindingIntake({ onInvestigate, onDataChanged, onOpenReports }: FindingIntakeProps) {
+  // Most findings arrive in reports, so the report upload is the default.
+  const [mode, setMode] = useState<"manual" | "vapt">("vapt");
 
   return (
     <PageContainer
       eyebrow="Assessment intake"
       icon={<PlusCircle size={13} />}
-      title="Add Finding"
+      title="Add Findings"
       description={
         mode === "manual"
           ? "Provide vulnerability and asset context for an ASTRA assessment."
-          : "Upload a VAPT report. ASTRA extracts findings, enriches available intelligence and calculates contextual priority."
+          : "Upload a VAPT report (typed or scanned PDF). ASTRA reads it, separates the individual findings, enriches them with CVSS, EPSS and CISA KEV, and prioritises each one."
       }
       actions={
         <div className="flex rounded-lg border border-slate-800 bg-surface p-1">
@@ -47,9 +51,13 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
       }
     >
       {mode === "manual" ? (
-        <ManualFinding onInvestigate={onInvestigate} />
+        <ManualFinding onInvestigate={(finding) => onInvestigate(finding.finding_id)} />
       ) : (
-        <VAPTUpload onInvestigate={onInvestigate} />
+        <VAPTUpload
+          onInvestigate={() => onInvestigate()}
+          onDataChanged={onDataChanged}
+          onOpenReports={onOpenReports}
+        />
       )}
     </PageContainer>
   );

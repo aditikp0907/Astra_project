@@ -612,6 +612,8 @@ export default function Investigation({
             </div>
           </section>
 
+          <ReportEvidencePanel finding={finding} />
+
           <MitreEvidencePanel finding={finding} />
         </div>
 
@@ -796,5 +798,91 @@ export default function Investigation({
         </div>
       </div>
     </PageContainer>
+  );
+}
+
+/** What the VAPT report itself said about the finding. */
+function ReportEvidencePanel({ finding }: { finding: Finding }) {
+  const report = finding.report;
+  const related = report.related_cves.filter((item) => !item.primary);
+  const hasContent =
+    report.severity ||
+    report.exploitation_demonstrated ||
+    report.remediation ||
+    report.proof_of_concept ||
+    related.length ||
+    report.ruled_out_cves.length ||
+    finding.description;
+
+  const fromReport = finding.source_name === "VAPT_REPORT";
+  const manual = Boolean(report.entered_by);
+  if (!(fromReport && hasContent) && !manual && !report.organisation) return null;
+
+  const rows: [string, string][] = [];
+  const day = (value: string | null) => (value ? new Date(value).toLocaleDateString() : null);
+  if (report.organisation) rows.push(["Organisation", report.organisation]);
+  if (report.engagement) rows.push(["Engagement", report.engagement]);
+  if (report.assessor) rows.push(["Testing firm", report.assessor]);
+  if (report.test_date) rows.push(["Test date", report.test_date]);
+  if (manual) rows.push(["Entered by", [report.entered_by, day(report.entered_at)].filter(Boolean).join(" · ")]);
+  if (report.uploaded_by || report.uploaded_at)
+    rows.push(["Last uploaded", [report.uploaded_by, day(report.uploaded_at)].filter(Boolean).join(" · ")]);
+  if (report.first_uploaded_by && report.first_uploaded_by !== report.uploaded_by)
+    rows.push(["First reported by", [report.first_uploaded_by, day(report.first_uploaded_at)].filter(Boolean).join(" · ")]);
+  if (report.severity) rows.push(["Report severity", report.severity === "INFO" ? "Informational" : report.severity]);
+  if (fromReport)
+    rows.push(["Exploited during the test", report.exploitation_demonstrated ? "Yes, stated in the report" : "Not stated"]);
+  if (report.cvss_source === "computed from report vector") rows.push(["CVSS", "Computed from the report's CVSS vector"]);
+  if (related.length)
+    rows.push([
+      "Other CVEs listed",
+      related.map((item) => `${item.cve_id}${item.kev_listed ? " (KEV)" : ""}`).join(", "),
+    ]);
+  if (report.ruled_out_cves.length) rows.push(["CVEs the report rules out", report.ruled_out_cves.join(", ")]);
+  if (finding.source_document) rows.push(["Source document", finding.source_document]);
+
+  return (
+    <section className={ui.panel}>
+      <div className={ui.panelHeader}>
+        <div className={ui.eyebrow}>
+          <FileText size={13} />
+          {fromReport ? "From the report" : "Source"}
+        </div>
+        <h2 className={ui.sectionTitle}>{fromReport ? "What the assessors reported" : "Where this finding came from"}</h2>
+        <p className={ui.sectionDescription}>
+          {fromReport
+            ? "Extracted from the uploaded report and kept beside ASTRA's assessment, never in place of it."
+            : "Entered by hand in ASTRA."}
+        </p>
+      </div>
+      <div className="space-y-5 p-6">
+        <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-start justify-between gap-4 border-b border-slate-800/70 pb-2 text-xs">
+              <span className="text-slate-500">{label}</span>
+              <span className="text-right text-slate-300">{value}</span>
+            </div>
+          ))}
+        </div>
+        {finding.description && (
+          <div>
+            <div className={ui.label}>Description</div>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">{finding.description}</p>
+          </div>
+        )}
+        {report.proof_of_concept && (
+          <div>
+            <div className={ui.label}>Proof of concept</div>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">{report.proof_of_concept}</p>
+          </div>
+        )}
+        {report.remediation && (
+          <div>
+            <div className={ui.label}>Recommendation</div>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">{report.remediation}</p>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
