@@ -342,7 +342,8 @@ def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
             if title is _SECTION_END:
                 continue
             end = starts[position + 1][0] if position + 1 < len(starts) else len(lines)
-            body = "\n".join(lines[start + 1:end]).strip()
+            title, body_start = _continued_title(title, lines, start + 1, end)
+            body = "\n".join(lines[body_start:end]).strip()
             blocks.append(_summary_row(title, body))
         return blocks, "headings"
 
@@ -351,6 +352,24 @@ def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
         return rows, "table_rows"
 
     return [(None, text)], "document"
+
+
+def _continued_title(title: str, lines: list[str], next_index: int, end: int) -> tuple[str, int]:
+    """
+    A heading the PDF wrapped onto a second line: "Jenkins Console Exposed
+    (Jenkins" + "2.150)". An unclosed bracket continues onto the next short
+    line. Returns the full title and where the body starts.
+    """
+    if (
+        title.count("(") > title.count(")")
+        and next_index < end
+        and ")" in lines[next_index]
+        and len(lines[next_index].strip()) <= 40
+    ):
+        joined = f"{title} {lines[next_index].strip()}"
+        joined = _Declared(joined) if isinstance(title, _Declared) else joined
+        return joined, next_index + 1
+    return title, next_index
 
 
 # A non-finding section heading ("5. Conclusion"): it ends the finding
@@ -545,9 +564,18 @@ def _parse_block(
     hostnames = _hostnames(body, urls)
     ports = _ports(full, urls)
 
-    exposure = _exposure(full) or scope_exposure
+    # The note beside a bare host line ("(internal service: ...)") also
+    # states exposure.
+    host_line = _bare_host_line(body)
+    host_note = host_line[1] if host_line else ""
+    finding_exposure = _exposure(full) or (
+        "INTERNAL" if re.search(r"\binternal\b", host_note, re.IGNORECASE)
+        else "EXTERNAL" if re.search(r"\b(?:external|internet|public)\b", host_note, re.IGNORECASE)
+        else None
+    )
+    exposure = finding_exposure or scope_exposure
     exposure_source = (
-        "finding" if _exposure(full) else ("report scope" if scope_exposure else None)
+        "finding" if finding_exposure else ("report scope" if scope_exposure else None)
     )
 
     product, version = _product_version(body)
@@ -805,7 +833,31 @@ def _hostnames(body: str, urls: list[str]) -> list[str]:
                 continue
             names.append(candidate)
 
+    host_line = _bare_host_line(body)
+    if host_line:
+        names.append(host_line[0])
+
     return _unique(names)
+
+
+# A line that is only a hostname, optionally with a note in brackets:
+# "api.globexcorp.com (internal service: order-processing)".
+BARE_HOST_LINE = re.compile(
+    r"^((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})(?::\d{1,5})?\s*(?:\(([^)]{0,120})\))?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _bare_host_line(body: str) -> tuple[str, str] | None:
+    """
+    The affected host when a report writes it on its own line without a
+    "Host:" label, near the top of the finding. Returns (host, note).
+    """
+    for line in body.splitlines()[:8]:
+        match = BARE_HOST_LINE.match(line.strip())
+        if match and not match.group(1).lower().endswith(NOT_HOSTNAME_SUFFIXES):
+            return match.group(1).lower(), (match.group(2) or "")
+    return None
 
 
 def _ports(text: str, urls: list[str]) -> list[int]:
@@ -838,7 +890,8 @@ def _protocol(text: str) -> str | None:
 
 
 def _exposure(text: str) -> str | None:
-    lower = text.lower()
+    # Phrases often wrap across lines in PDFs ("reachable from\nthe internet").
+    lower = " ".join(text.lower().split())
     external = any(
         term in lower
         for term in (
@@ -846,6 +899,9 @@ def _exposure(text: str) -> str | None:
             "internet-facing", "internet facing", "publicly accessible",
             "publicly exposed", "exposed to the internet",
             "accessible from the internet", "public-facing", "public facing",
+            "reachable from the internet", "reachable over the internet",
+            "publicly reachable", "public web server", "public web application",
+            "public website",
         )
     )
     internal = any(
