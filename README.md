@@ -12,6 +12,8 @@ You give ASTRA a penetration-test report (a PDF). It finds every vulnerability i
 
 ASTRA advises; people decide. It never closes, accepts or changes anything on its own.
 
+▶ **[Watch the 4-minute narrated walkthrough](docs/media/ASTRA_walkthrough.mp4)**: from uploading a report to downloading the final PDF.
+
 ---
 
 ## The problem, in plain words
@@ -272,6 +274,7 @@ Details and the reproducible method: [research/README.md](research/README.md).
 
 | Document | For |
 |---|---|
+| [Walkthrough video](docs/media/ASTRA_walkthrough.mp4) | A narrated 4-minute tour of every step |
 | [User Guide](docs/USER_GUIDE.md) | Step-by-step use of every page |
 | [Deployment Guide](docs/DEPLOYMENT.md) | Putting ASTRA online for free, with sign-in |
 | [Technical Overview](docs/TECHNICAL_OVERVIEW.md) | Full feature list, research questions, architecture, configuration |
