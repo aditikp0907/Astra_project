@@ -161,6 +161,22 @@ sections 2.1 and 2.1a. Neither exists in public CVE data, so the CVE-level
 evaluation in section 5 is unchanged; they affect only findings without a
 CVSS score or with exploitation demonstrated in the test.
 
+**CVEs matched from a product version.** When a report names a product
+and version but no CVE ("Apache 2.4.49"), ASTRA asks NVD which CVEs affect
+that exact version (CPE match) and scores the finding on the one with the
+strongest exploitation evidence: CISA KEV first, then EPSS, then CVSS. This
+applies only when the finding is about the software itself; a finding
+about another weakness on the same server (default credentials, SQL
+injection) keeps its subject, and the version's CVEs are reported as an
+extra observation. Because installed packages sometimes carry security
+fixes without a new version number, a version-matched CVE's severity and
+exploitation evidence count as half-observed for confidence, and the
+reasons ask the analyst to confirm the patch level.
+
+**Weakness type and ATT&CK.** A CWE read from the finding's own words
+("SQL injection" → CWE-89) and MITRE ATT&CK techniques are recorded for the
+analyst but do not change the score (section 3: metadata is not risk).
+
 Stored findings can be re-scored with the current model through
 `POST /api/findings/reassess`; each change is recorded in the
 prioritisation history.

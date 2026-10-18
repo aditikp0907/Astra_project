@@ -163,6 +163,13 @@ Opening a finding shows:
 - **Signals available to ASTRA:** every piece of evidence, with **Unknown** wherever nothing is known. If exposure or criticality is unknown, an **Add asset context** button takes you to the inventory.
 - **From the report** (or **Where this finding came from** for manual findings): organisation, engagement, who uploaded or entered it and when, the testing firm and date, the report's own severity, whether the testers exploited it, description, proof of concept and recommendation.
 
+- **What ASTRA added to the report:** what ASTRA found that the report didn't state:
+  - the **CVEs** affecting the software version the report names, with the one the score uses marked **scored**;
+  - the **weakness type** (CWE) read from the description;
+  - suggested **MITRE ATT&CK techniques**, each labelled **Mapped for this CVE**, **ATT&CK definition** or **Typical for this weakness**.
+
+  Click **Confirm** on a technique that applies; it becomes the finding's ATT&CK mapping.
+
 Then answer **"Do you agree with ASTRA?"**:
 
 - **Agree: keep HIGH / MEDIUM / LOW**: you accept ASTRA's priority.

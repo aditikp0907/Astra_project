@@ -33,6 +33,8 @@ ASTRA addresses both: it ranks with real-world evidence and business context, an
 |---|---|
 | **Reads reports** | Upload a VAPT / penetration-test PDF, typed or scanned. ASTRA separates it into individual findings and reads each one's severity, CVE, affected host and recommendation. |
 | **Adds evidence** | For every known vulnerability (CVE) it fetches the official severity (NIST NVD), the chance it will be exploited (FIRST EPSS), and whether it is already being exploited (the CISA KEV list). |
+| **Fills the gaps** | The report doesn't need CVE numbers, CVSS scores or CWEs. From "the server runs Apache 2.4.49" ASTRA finds the CVEs affecting that version (NVD) and picks the most dangerous one. From "SQL injection in the search page" it works out the weakness type (CWE-89). |
+| **Maps attacks** | Each finding gets **MITRE ATT&CK** techniques: MITRE's own expert mapping for known exploited CVEs, otherwise the technique ATT&CK defines for that weakness, each labelled with its basis, for the analyst to confirm. |
 | **Ranks** | Each finding gets a score from 0 to 100 and a priority: **High**, **Medium** or **Low**, with the reasons written out. |
 | **Asks you** | You confirm or change each priority. ASTRA keeps both your answer and its own. |
 | **Keeps watching** | Every 24 hours it re-checks all evidence, re-scores findings, and flags any accepted risk that is no longer safe. |
@@ -167,11 +169,22 @@ The complete walkthrough, page by page, is in the **[User Guide](docs/USER_GUIDE
 
 ### Which VAPT reports work best
 
-ASTRA reads any PDF report, typed or scanned. It works best when:
-- each finding has its own **heading**, such as "4.1 SQL Injection", "Finding 3: …" or "VAPT-004 …";
-- each finding has **labelled lines**, such as "Severity: High", "CVSS v3.1 Base Score: 9.8", "CVE: …", "Affected Host: …" and "Recommendation: …".
+ASTRA reads any PDF report, typed or scanned. What it needs from the report is only what a tester naturally writes:
+- each finding under its own **heading**, such as "4.1 SQL Injection", "Finding 3: …" or "VAPT-004 …";
+- a **severity**, the **affected host** or URL, and a short **description** that names the software and version when it matters ("Apache 2.4.49", "jQuery 1.8.3").
 
-Missing details are fine. A finding without CVSS uses the report's own rating. A finding with a CVE gets CVSS, EPSS and CISA KEV data from the official sources. Anything nobody stated is shown as **Unknown**, with lower confidence, so an analyst knows to check it. Scanner exports with one issue per table row also work.
+Everything else ASTRA can find itself:
+
+| Not in the report | ASTRA gets it from |
+|---|---|
+| CVE numbers | NVD, using the product version in the description |
+| CVSS score, CWE | NVD, for the CVE |
+| CWE when there is no CVE | The finding's own words ("SQL injection" → CWE-89) |
+| Exploitation likelihood | FIRST EPSS |
+| Actively exploited? | CISA KEV |
+| ATT&CK techniques | MITRE CTID mappings and ATT&CK definitions |
+
+Anything nobody can establish is shown as **Unknown**, with lower confidence, so an analyst knows to check it. Values the report does state (CVE, CVSS, CWE) are always used as given. Scanner exports with one issue per table row also work.
 
 ### Put ASTRA online for others (free)
 
