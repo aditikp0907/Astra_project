@@ -968,11 +968,11 @@ def finding_fingerprint(finding: CanonicalFinding) -> tuple | None:
 
     raw = finding.raw_fields or {}
     title = re.sub(r"[^a-z0-9]", "", (finding.title or "").lower())
-    cves = tuple(sorted(
-        str(cve).upper()
-        for cve in (raw.get("cves") or [finding.vulnerability.cve_id])
-        if cve
-    ))
+    # Only the CVEs the report itself listed: a CVE ASTRA worked out later
+    # (from a product version) must not make the next upload of the same
+    # report look like a different finding.
+    listed = raw["cves"] if "cves" in raw else [finding.vulnerability.cve_id]
+    cves = tuple(sorted(str(cve).upper() for cve in (listed or []) if cve))
     asset = (
         finding.asset.asset_ip
         or finding.asset.hostname
