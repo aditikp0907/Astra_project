@@ -40,6 +40,21 @@ The first time you open ASTRA, a **guided tour** appears. Click **Next** to walk
 
 > **Just exploring?** On the empty **Command Center**, click **Load the demo environment**. It loads a fictional hospital with real vulnerabilities, assets and past decisions, and fetches live threat data, so every page has something to show. To remove it later, run this in PowerShell while ASTRA is running: `Invoke-RestMethod -Method Delete http://127.0.0.1:8000/api/demo`
 
+### Using an online ASTRA instead
+
+If someone has put ASTRA online for you (see the [Deployment Guide](DEPLOYMENT.md)), skip Steps 1 and 2:
+
+1. Open the link you were given, e.g. `https://astra-yourname.vercel.app`. If it says **Connecting to ASTRA…**, wait up to a minute while the free server wakes up.
+2. **Sign in** with the username and password your admin gave you.
+3. Click your name (top right) → **Change password** to choose your own password.
+4. Your **role** decides what you can do:
+   - **Analyst:** everything in this guide.
+   - **Viewer:** read only.
+   - **Admin:** also manages users, under your name → **Manage users**.
+5. "Uploaded by" and "Entered by" are filled from your account.
+6. Online, ASTRA reads **typed PDFs only**; scanned PDFs need ASTRA on your own computer.
+7. Click your name → **Sign out** when you are done on a shared computer.
+
 ---
 
 ## Part 2 — Bring findings in
@@ -83,7 +98,7 @@ Then choose:
 
 Below the upload form, the **Upload register** lists every report ever uploaded: when, for which organisation and engagement, the file, who uploaded it, how many findings it produced, and whether it succeeded. Use the **organisation filter** at its top right to see one client.
 
-> Names are as typed (ASTRA has no logins). The audit log also records where each upload came from.
+> On your own computer, names are as typed. On an online ASTRA with sign-in, "Uploaded by" is filled from your account and cannot be changed. The audit log also records where each upload came from.
 
 ### Step 8. Add a finding by hand (when there is no report)
 

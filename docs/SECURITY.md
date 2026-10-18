@@ -7,9 +7,15 @@ of the application, and how to deploy it safely. Controls live in
 
 ## Threat model
 
-ASTRA is a **single-user tool bound to localhost** (`uvicorn` default
-`127.0.0.1:8000`), used from its own web UI on `localhost:5173`. It stores
-vulnerability findings, which are sensitive.
+ASTRA runs in two modes. It stores vulnerability findings, which are
+sensitive, in both.
+
+- **Local** (default): a single-user tool bound to localhost (`uvicorn`
+  default `127.0.0.1:8000`), used from its own web UI on `localhost:5173`.
+  Sign-in is off because nothing else can reach it.
+- **Deployed** ([DEPLOYMENT.md](DEPLOYMENT.md)): reachable over the
+  internet, with `ASTRA_AUTH=on`. Every API request except signing in
+  needs a session token, and users have roles.
 
 Primary risks:
 
@@ -19,9 +25,30 @@ Primary risks:
 3. Leaking internal details (paths, SQL errors) through API errors.
 4. Untrusted report content steering the AI extractor (prompt injection).
 
-Out of scope: multi-user access control. **Do not expose ASTRA beyond
-localhost** (for example with `--host 0.0.0.0`) unless it is behind an
-authenticating reverse proxy with TLS.
+**Never expose ASTRA beyond localhost without `ASTRA_AUTH=on`.** The
+hosted setup in DEPLOYMENT.md enables it and serves everything over HTTPS.
+
+### Sign-in design (`app/auth/`)
+
+- Passwords are hashed with scrypt (n=2^14, r=8, p=1), salted per user, and
+  compared in constant time. A sign-in attempt for an unknown username checks
+  a dummy hash, so it takes as long as a wrong password and both return the
+  same message (no username enumeration).
+- Session tokens are 256-bit random values sent as `Authorization: Bearer`.
+  Only their SHA-256 is stored. They expire after `ASTRA_SESSION_HOURS`
+  (default 12), and are revoked on sign-out, password change, password
+  reset and account disabling.
+- Bearer tokens are not sent automatically by browsers, so cross-site
+  requests cannot act as a signed-in user; the Origin check remains.
+- The first admin comes from server environment variables, so a fresh
+  deployment cannot be claimed by whoever signs up first. The last active
+  admin cannot be demoted or disabled.
+- Roles: admin (manages users), analyst, viewer. Viewer writes are refused
+  by the server, not just hidden in the interface.
+- Sign-in attempts are rate-limited (10 per minute per client) and every
+  success and failure is written to the audit log.
+- With sign-in on, "uploaded by" and "entered by" come from the account,
+  not from form fields.
 
 ## OWASP Top 10 review
 
@@ -29,7 +56,7 @@ authenticating reverse proxy with TLS.
 |---|---|---|
 | A01 Broken Access Control | PDF upload wrote to `uploads/<client filename>`, allowing path traversal (`..\..\x.pdf`, `C:\...\x.pdf`) to write files anywhere | **Fixed:** files stored as `<random id>.pdf`; client name is display-only and sanitised |
 | A01 Broken Access Control | Uploads and body-less POSTs are "simple" requests that skip CORS preflight, so any website could trigger them (CSRF) | **Fixed:** state-changing requests from browsers must carry an allowed `Origin`; cross-site `Sec-Fetch-Site` without Origin is rejected |
-| A01 Broken Access Control | No user authentication | Accepted for localhost single-user use; see deployment rules |
+| A01 Broken Access Control | No user authentication | **Fixed for deployments:** `ASTRA_AUTH=on` requires sign-in for every API call; roles enforced server-side. Local mode stays localhost-only |
 | A02 Cryptographic Failures | Anthropic API key stored in `.env` | `.env` is git-ignored and was never committed; no other secrets |
 | A03 Injection | All SQL uses bound parameters; schema DDL uses constant identifiers only | No issue |
 | A03 Injection | CVE IDs from URLs were forwarded to external APIs unvalidated | **Fixed:** strict `CVE-YYYY-NNNN` validation before any lookup |
@@ -40,9 +67,9 @@ authenticating reverse proxy with TLS.
 | A04 Insecure Design | PDF parsing and OCR blocked the event loop | **Fixed:** run in a worker thread |
 | A05 Security Misconfiguration | Raw exception text returned in ~10 responses; absolute upload path returned | **Fixed:** generic messages with a request ID; details logged server-side |
 | A05 Security Misconfiguration | No security headers | **Fixed:** `nosniff`, `X-Frame-Options: DENY`, strict CSP, `no-referrer`, `no-store`, Permissions-Policy |
-| A05 Security Misconfiguration | CORS allowed all methods and headers with credentials | **Fixed:** UI origins only, used methods, `Content-Type` header, no credentials |
+| A05 Security Misconfiguration | CORS allowed all methods and headers with credentials | **Fixed:** UI origins only, used methods, `Content-Type` and `Authorization` headers, no cookies |
 | A06 Vulnerable Components | `npm audit`: 1 high (source-map-js) | **Fixed** (`npm audit fix`); `pip-audit`: no known vulnerabilities |
-| A07 Identification & Auth Failures | No sessions or passwords exist | Not applicable (see A01) |
+| A07 Identification & Auth Failures | Accounts added for deployments | scrypt password hashing, 10-character minimum, hashed expiring tokens, rate-limited sign-in, no username enumeration, revocation on password change and disabling |
 | A08 Software & Data Integrity | AI output could carry injected or invented values | Mitigated: every security identifier is checked against the report text and dropped if absent; AI findings are marked unverified and require review |
 | A09 Logging & Monitoring | No security or audit logging | **Fixed:** `logs/astra.log` (rotating) records blocked requests, rate limiting, uploads, every state-changing request and server errors with request IDs |
 | A10 SSRF | Outbound requests go only to fixed NVD, FIRST and CISA URLs; user input is a validated query parameter | No issue |

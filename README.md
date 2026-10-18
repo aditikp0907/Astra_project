@@ -112,6 +112,16 @@ If PowerShell refuses to run the script, use:
 
 The complete walkthrough, page by page, is in the **[User Guide](docs/USER_GUIDE.md)**.
 
+### Put ASTRA online for others (free)
+
+ASTRA can run on the internet for free, so people use it from a browser with nothing to install:
+- the website on **Vercel**;
+- the engine on **Render**;
+- the data in **Neon**;
+- with **sign-in and roles** (admin, analyst, viewer).
+
+No Claude or API key is needed. Follow the click-by-click **[Deployment Guide](docs/DEPLOYMENT.md)** (about 30 minutes).
+
 ---
 
 ## All commands
@@ -167,6 +177,7 @@ Details and the reproducible method: [research/README.md](research/README.md).
 | Document | For |
 |---|---|
 | [User Guide](docs/USER_GUIDE.md) | Step-by-step use of every page |
+| [Deployment Guide](docs/DEPLOYMENT.md) | Putting ASTRA online for free, with sign-in |
 | [Technical Overview](docs/TECHNICAL_OVERVIEW.md) | Full feature list, research questions, architecture, configuration |
 | [Scoring Model](docs/SCORING_MODEL.md) | Exactly how scores are calculated, and why |
 | [Security](docs/SECURITY.md) | How ASTRA itself is protected |
@@ -180,4 +191,4 @@ Python (FastAPI) backend with a local SQLite database, and a React + TypeScript 
 
 ## Disclaimer
 
-ASTRA is a research and decision-support tool. Its results should be reviewed by qualified security staff and do not replace professional judgement. It is designed to run on one machine (localhost) and has no user accounts; do not expose it to a network without adding authentication.
+ASTRA is a research and decision-support tool. Its results should be reviewed by qualified security staff and do not replace professional judgement. On your own computer it needs no sign-in, because only that computer can reach it. Online, it always requires sign-in (see the deployment guide).
