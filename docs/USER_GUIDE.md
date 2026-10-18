@@ -300,3 +300,13 @@ Sidebar → **Reports**.
 | Values show **Unknown** | Nothing reported them. Add asset context in **Asset Inventory**; unknown threat data fills in after the next **Refresh now**. |
 | A finding has a low confidence | Its score rests on defaults. Add the asset's exposure and criticality. |
 | The Engine box says offline | Open **Engine Health** to see which part is down. |
+| An upload or start-up feels slow | Turn on **Debug mode** (below) and try again. |
+
+### Debug mode: find out what is slow
+
+1. Open **Engine Health** and switch **Debug mode** on (or open ASTRA with `?debug=1` at the end of the address).
+2. Upload a report as usual. Under the results, **Where the time went** lists every step with how long it took: reading the PDF, OCR per page, finding the findings, each NVD / EPSS / KEV lookup, scoring and saving.
+3. Steps slower than 3 seconds are shown in **amber**. The longest bar is your bottleneck.
+4. Back on **Engine Health** you also see how long the server took to start, the last operations (uploads, refreshes) and how long each of this browser's requests took.
+
+Debug mode only changes what you see; scores are not affected. Change the 3-second limit with `ASTRA_SLOW_STEP_SECONDS`. The same timings are at `GET /api/debug/timings`, and slow steps are written to the server log.

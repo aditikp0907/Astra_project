@@ -31,7 +31,9 @@ backups/
 *.backup
 *.backup-*
 *_before_*
-data/uploads/test_*
+# Uploaded reports are client data: never commit them.
+data/uploads/*
+!data/uploads/ASTRA.pdf
 data/knowledge/nvd_feeds/
 data/knowledge/astra_knowledge*.db
 data/astra_before_*.db

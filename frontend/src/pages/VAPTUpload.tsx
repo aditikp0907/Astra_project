@@ -21,6 +21,8 @@ import { getOrganisations } from "../api/uploads";
 import { getUser } from "../lib/auth";
 import { KevBadge, PriorityBadge } from "../components/Badges";
 import UploadHistory from "../components/UploadHistory";
+import { UploadTimings } from "../components/DebugTimings";
+import type { Trace } from "../lib/debug";
 import FactorBar from "../components/FactorBar";
 import { ui } from "../components/ui";
 import { API_ORIGIN, apiRequest } from "../lib/api";
@@ -54,6 +56,7 @@ interface UploadResponse {
   extraction_method?: "ai" | "rules";
   extraction_model?: string | null;
   extraction_warnings?: string[];
+  timings?: Trace;
   findings: Array<{
     finding: CanonicalFinding;
     errors?: Array<{ code?: string; message?: string }>;
@@ -430,6 +433,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
       )}
 
       {result && <Results result={result} rows={rows} expanded={expanded} onExpand={setExpanded} />}
+      {result && <UploadTimings trace={result.timings} />}
 
       {result && (
         <div className="flex flex-col gap-3 sm:flex-row">

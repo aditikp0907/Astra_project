@@ -1,6 +1,7 @@
 ﻿from datetime import datetime, timezone
 from typing import Any
 
+from app.diagnostics import step
 from app.domain.errors.models import AstraError
 from app.domain.errors.models import AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
@@ -136,7 +137,8 @@ async def match_version_cves(finding: CanonicalFinding) -> list[AstraError]:
 
     target = products[0]
     try:
-        matches = await cves_for_version(target["cpe"])
+        with step("NVD: CVEs for version", product=f"{target['name']} {target['version']}"):
+            matches = await cves_for_version(target["cpe"])
     except Exception as error:  # NVD unreachable or rate-limited
         return [
             AstraError(
@@ -320,7 +322,8 @@ async def enrich_canonical_finding(
     # NVD / CVE
     # =========================
     try:
-        cve_data = await get_cve(cve_id)
+        with step("NVD: CVE details", cve=cve_id):
+            cve_data = await get_cve(cve_id)
 
         cve_fields: list[str] = []
 
@@ -355,7 +358,8 @@ async def enrich_canonical_finding(
     # EPSS
     # =========================
     try:
-        epss_data = await get_epss(cve_id)
+        with step("FIRST: EPSS", cve=cve_id):
+            epss_data = await get_epss(cve_id)
 
         if epss_data.get("epss_score") is not None:
             finding.threat.epss_score = epss_data["epss_score"]
@@ -380,7 +384,8 @@ async def enrich_canonical_finding(
     # CISA KEV
     # =========================
     try:
-        kev_data = await get_kev(cve_id)
+        with step("CISA: KEV", cve=cve_id):
+            kev_data = await get_kev(cve_id)
 
         if "kev_listed" in kev_data:
             finding.threat.kev_listed = kev_data["kev_listed"]

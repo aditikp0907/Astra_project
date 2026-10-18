@@ -1,5 +1,9 @@
-﻿import asyncio
-import hashlib
+﻿import time
+
+_BOOT = time.perf_counter()
+
+import asyncio  # noqa: E402
+import hashlib  # noqa: E402
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -66,6 +70,7 @@ from app.domain.models.enums import AnalystDecision, AstraPriority, FindingStatu
 from app.assets.inventory import InvalidAssetContext, list_assets, save_asset_context
 from app.demo.service import load_demo, remove_demo
 from app.persistence.database import get_connection
+from app.diagnostics import record_startup, snapshot, startup_step, step, trace
 from app.auth.routes import router as auth_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
@@ -101,9 +106,13 @@ app = FastAPI(
 )
 
 # Create ASTRA tables on a fresh install; safe to run on every start.
-initialize_database()
-ensure_auth_schema()
-bootstrap_admin()
+record_startup("Load ASTRA modules", time.perf_counter() - _BOOT)
+with startup_step("Prepare database tables"):
+    initialize_database()
+with startup_step("Prepare sign-in tables"):
+    ensure_auth_schema()
+with startup_step("Check first admin account"):
+    bootstrap_admin()
 
 
 # ==========================================
@@ -1015,6 +1024,27 @@ async def upload_document(
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
 ):
+    """Upload wrapper: times every step (debug mode shows them)."""
+    with trace("Report upload", file=safe_display_name(file.filename or "")) as timings:
+        result = await _upload_document(
+            request, file, extraction, organisation, engagement,
+            uploaded_by, assessor, test_date, notes,
+        )
+    result["timings"] = timings.to_dict()
+    return result
+
+
+async def _upload_document(
+    request: Request,
+    file: UploadFile = File(...),
+    extraction: str = "auto",
+    organisation: str | None = Form(None),
+    engagement: str | None = Form(None),
+    uploaded_by: str | None = Form(None),
+    assessor: str | None = Form(None),
+    test_date: str | None = Form(None),
+    notes: str | None = Form(None),
+):
     """
     extraction:
         auto  - AI extraction when configured, otherwise rule-based
@@ -1122,9 +1152,10 @@ async def upload_document(
 
     try:
         # PDF parsing and OCR are CPU-bound; keep the event loop free.
-        document = await run_in_threadpool(
-            extract_pdf_document, str(destination)
-        )
+        with step("Read PDF text (and OCR)"):
+            document = await run_in_threadpool(
+                extract_pdf_document, str(destination)
+            )
         extracted_text = document["text"]
     except OCRUnavailableError as error:
         destination.unlink(missing_ok=True)
@@ -1167,7 +1198,8 @@ async def upload_document(
         extraction == "auto" and ai_extraction_available()
     ):
         try:
-            parsed = await extract_findings_with_ai(extracted_text)
+            with step("Find findings (AI)"):
+                parsed = await extract_findings_with_ai(extracted_text)
             extraction_method = "ai"
             extraction_model = parsed.get("model")
             extraction_warnings.extend(parsed.get("warnings", []))
@@ -1189,7 +1221,8 @@ async def upload_document(
         from app.extraction.canonical_adapter import finding_to_canonical
 
         if parsed is None:
-            parsed = extract_findings(extracted_text)
+            with step("Find findings (rule-based reader)"):
+                parsed = extract_findings(extracted_text)
             extraction_warnings.extend(parsed.get("warnings", []))
 
         canonical_findings = finding_to_canonical(
@@ -1209,7 +1242,8 @@ async def upload_document(
         # findings: a finding already stored (same title, CVEs and asset)
         # is updated in place and keeps its analyst review and status.
         repository = FindingRepository()
-        existing = repository.index_by_fingerprint()
+        with step("Match against earlier uploads"):
+            existing = repository.index_by_fingerprint()
         updated_ids: set[str] = set()
         for finding in canonical_findings:
             match = existing.get(finding_fingerprint(finding))
@@ -1246,7 +1280,8 @@ async def upload_document(
 
     for finding in canonical_findings:
         try:
-            result, errors = await assess_canonical_finding(finding)
+            with step(f"Assess: {(finding.title or finding.finding_id)[:60]}"):
+                result, errors = await assess_canonical_finding(finding)
 
             assessed_findings.append(
                 {
@@ -1337,6 +1372,12 @@ def get_uploads(organisation: str | None = None, limit: int = 200):
 @app.get("/api/organisations")
 def get_organisations():
     return {"organisations": organisations()}
+
+
+@app.get("/api/debug/timings")
+def debug_timings():
+    """Start-up timings and the most recent timed operations."""
+    return snapshot()
 
 
 @app.get("/api/ai/status")

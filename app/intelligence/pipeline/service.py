@@ -1,4 +1,5 @@
 from app.assets.inventory import apply_inventory
+from app.diagnostics import step
 from app.domain.errors.models import AstraError, AstraErrorCode
 from app.domain.models.canonical_finding import CanonicalFinding
 from app.intelligence.enrichment.service import enrich_canonical_finding
@@ -29,9 +30,10 @@ async def assess_canonical_finding(
     # 1. External intelligence
     # ---------------------------------
     try:
-        finding, enrichment_errors = await enrich_canonical_finding(
-            finding
-        )
+        with step("Enrich from NVD, FIRST EPSS and CISA KEV"):
+            finding, enrichment_errors = await enrich_canonical_finding(
+                finding
+            )
         errors.extend(enrichment_errors)
 
     except AstraError as error:
@@ -42,7 +44,8 @@ async def assess_canonical_finding(
     # ---------------------------------
     # Context the analyst recorded for this asset applies to new findings.
     try:
-        apply_inventory(finding)
+        with step("Apply asset inventory"):
+            apply_inventory(finding)
     except Exception as error:
         errors.append(
             AstraError(
@@ -63,7 +66,8 @@ async def assess_canonical_finding(
     # 4. ASTRA reasoning
     # ---------------------------------
     try:
-        finding.assessment = calculate_priority(finding)
+        with step("Score"):
+            finding.assessment = calculate_priority(finding)
 
         # A priority resting mostly on default values needs a human.
         if (finding.assessment.confidence or 0) < LOW_CONFIDENCE:
@@ -84,7 +88,8 @@ async def assess_canonical_finding(
 
     # Suggested techniques for the analyst; they never change the score.
     try:
-        finding.raw_fields["attack_mappings"] = suggest_attack_techniques(finding)
+        with step("Map MITRE ATT&CK"):
+            finding.raw_fields["attack_mappings"] = suggest_attack_techniques(finding)
     except Exception as error:
         errors.append(
             AstraError(
@@ -99,8 +104,9 @@ async def assess_canonical_finding(
     # 5. Persistence
     # ---------------------------------
     try:
-        repository = FindingRepository()
-        repository.save(finding)
+        with step("Save"):
+            repository = FindingRepository()
+            repository.save(finding)
 
     except Exception as error:
         database_error = AstraError(
