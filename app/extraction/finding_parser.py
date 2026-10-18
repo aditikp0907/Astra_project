@@ -358,6 +358,16 @@ def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
 _SECTION_END = "\x00section"
 
 
+class _Declared(str):
+    """
+    A title the report itself declares to be a finding ("Finding 3: ...",
+    "Title: ..."). Such a block is kept even when the report gives it no
+    severity, CVE or CVSS: the report says it is a finding, and dropping it
+    would hide an issue. Plain numbered sections ("2. Methodology") still
+    need finding evidence.
+    """
+
+
 def _summary_row(title: str, body: str) -> tuple[str, str]:
     """
     "SQL Injection in Login Critical" from a summary table: move the
@@ -384,7 +394,7 @@ def _heading_title(line: str, lines: list[str], index: int) -> str | None:
         title = (match.group(2) or "").strip(" :-.|")
         if not title:
             title = _next_title(lines, index)
-        return title or f"Finding {match.group(1)}"
+        return _Declared(title or f"Finding {match.group(1)}")
 
     match = ID_HEADING.match(line)
     if match:
@@ -395,7 +405,7 @@ def _heading_title(line: str, lines: list[str], index: int) -> str | None:
 
     match = TITLE_LABEL.match(line)
     if match and _looks_like_title(match.group(1)):
-        return match.group(1).strip(" :-.|")
+        return _Declared(match.group(1).strip(" :-.|"))
 
     match = NUMBERED_HEADING.match(line)
     if match:
@@ -516,7 +526,9 @@ def _parse_block(
     has_identifier = bool(cves or cwes or cvss_vector)
     has_described_issue = bool(vulnerability and (description or remediation))
 
-    if not (has_rating or has_identifier or has_described_issue):
+    declared_with_content = isinstance(title, _Declared) and len(body.strip()) >= 30
+
+    if not (has_rating or has_identifier or has_described_issue or declared_with_content):
         return None
 
     if title and BOILERPLATE_TITLES.match(_strip_tags(title)) and not has_identifier:
