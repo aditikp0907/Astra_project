@@ -237,24 +237,33 @@ Sidebar → **Risk Operations**.
 
 Sidebar → **Reports**.
 
-1. Fill in:
-   - **Report title**, e.g. "External Penetration Test — Risk Assessment".
-   - **Prepared for**: filled in automatically when you choose one organisation.
-   - **Prepared by**: you or your team.
-2. Choose the **Scope**: all findings, **one organisation**, or **one uploaded report**.
-3. Tick **Include closed findings** if remediated and false-positive findings should appear.
-4. Choose **Mind map** or **Flow** for the relationship diagram.
-5. Check the preview on the page. The report contains:
-   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source files.
+1. **Your reports** shows one card per uploaded report, newest first. Each card shows:
+   - the file name, organisation and engagement;
+   - who uploaded it and when;
+   - how many findings it has, split into high, medium and low.
+
+   Manually entered findings get their own card per organisation.
+2. To get a PDF straight away, click **PDF** on a card. ASTRA builds that report and downloads it as a PDF file, named after the organisation, the report and the date.
+3. To look first, click **View**. The report opens below the cards.
+4. Above the preview you can change:
+   - **Report title**;
+   - **Prepared for**, which is filled in from the report's organisation;
+   - **Prepared by**, which is you or your team;
+   - **Include closed findings**;
+   - **Mind map** or **Flow** for the relationship diagram.
+5. The report contains:
+   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source file.
    2. **Executive summary:** a plain-language overview, the priority split, the top five priorities with reasons, where ASTRA disagrees with the report's own severity and why, and a note on findings with little evidence.
    3. **Relationship mind map**.
    4. **Findings overview** table.
-   5. **Detailed findings:** evidence, score breakdown, reasons, recommendation and analyst notes for each finding.
+   5. **Detailed findings:** one page each, with evidence, score breakdown, reasons, recommendation and analyst notes.
    6. **Methodology:** how the score works, the sources, and the limitations.
-6. Export it:
-   - **Print / Save PDF**: in the print window choose **Save as PDF**.
+6. Download it with the buttons above the preview:
+   - **Download PDF**: a PDF file, ready to send.
+   - **Print**: the print window; choose **Save as PDF** there for a sharper, text-searchable PDF.
    - **HTML**: a single file that opens in any browser.
    - **CSV**: all findings as a spreadsheet.
+7. **Combined reports** under the cards put several reports together: all findings for one organisation, or everything in ASTRA.
 
 ---
 

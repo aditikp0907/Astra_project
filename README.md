@@ -36,7 +36,7 @@ ASTRA addresses both: it ranks with real-world evidence and business context, an
 | **Ranks** | Each finding gets a score from 0 to 100 and a priority: **High**, **Medium** or **Low**, with the reasons written out. |
 | **Asks you** | You confirm or change each priority. ASTRA keeps both your answer and its own. |
 | **Keeps watching** | Every 24 hours it re-checks all evidence, re-scores findings, and flags any accepted risk that is no longer safe. |
-| **Reports** | It produces a professional assessment report, with a mind map of how the findings relate, ready to print as PDF. |
+| **Reports** | Every uploaded report gets its own professional assessment report, with a mind map of how the findings relate, downloadable as a PDF. |
 | **Keeps a record** | Every report and finding records the organisation, who uploaded or entered it, and when. |
 
 ---
@@ -76,41 +76,102 @@ The full model, its design choices and its evaluation are in [docs/SCORING_MODEL
 
 ---
 
-## Getting started
+## Start ASTRA yourself
 
-### What you need
+You do not need Claude, an API key or Docker to run ASTRA on your computer.
 
-- Windows with PowerShell
-- Python 3.13
-- Node.js 20 or later (or a portable copy under `D:\Tools\Node`)
-- An internet connection, for the live NVD, EPSS and CISA data
+### 1. Install these once
 
-### Install (once)
+| Program | Where to get it | Notes |
+|---|---|---|
+| **Python 3.13** | python.org → Downloads | In the installer, tick **"Add python.exe to PATH"**. |
+| **Node.js 20 or newer** (LTS) | nodejs.org | Default options are fine. |
+| **Git** (optional) | git-scm.com | Only needed to download or update the project from GitHub. |
 
-In PowerShell, in the project folder:
+**Docker is not needed.** It is only used by Render when ASTRA is put online, and Render installs it itself.
+
+### 2. Get the project (once)
+
+If the folder `D:\Astra_project` is already on your computer, skip this. Otherwise, in PowerShell:
 
 ```powershell
+cd D:\
+git clone https://github.com/aditikp0907/Astra_project.git
+```
+
+### 3. Set it up (once, about 5 minutes)
+
+1. Press the **Windows key**, type **PowerShell**, and open **Windows PowerShell**.
+2. Type these two lines, pressing **Enter** after each:
+
+```powershell
+cd D:\Astra_project
 .\astra.ps1 setup
 ```
 
-### Start
+This creates ASTRA's Python environment and installs everything the backend and website need. It needs an internet connection.
+
+### 4. Start ASTRA (every time)
 
 ```powershell
+cd D:\Astra_project
 .\astra.ps1 start
 ```
 
-Your browser opens at **http://localhost:5173**. Stop ASTRA with `.\astra.ps1 stop`.
+Wait until both lines say **[ok]**. Your browser opens **http://localhost:5173** by itself; if it does not, open that address yourself.
 
-If PowerShell refuses to run the script, use:
-`powershell -ExecutionPolicy Bypass -File .\astra.ps1 start`
+### 5. Stop ASTRA (when you are done)
+
+```powershell
+.\astra.ps1 stop
+```
+
+### If something goes wrong
+
+| Message | What to do |
+|---|---|
+| "running scripts is disabled on this system" | Run `powershell -ExecutionPolicy Bypass -File .\astra.ps1 start` instead. |
+| "Python environment not found" | Run `.\astra.ps1 setup` first. |
+| "Node.js was not found" | Install Node.js (step 1), close and reopen PowerShell, then try again. |
+| The page says it cannot reach the backend | Run `.\astra.ps1 status`. If anything is stopped, run `.\astra.ps1 start` again. |
+| Anything else | Run `.\astra.ps1 status` and look in the `logs` folder. |
+
+### Starting without the script (if you prefer)
+
+Open **two** PowerShell windows.
+
+In the **first** window, start the backend:
+
+```powershell
+cd D:\Astra_project
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+In the **second** window, start the website:
+
+```powershell
+cd D:\Astra_project\frontend
+npm run dev
+```
+
+Then open **http://localhost:5173**. Press **Ctrl + C** in each window to stop.
 
 ### First use
 
 1. A short **guided tour** opens. Follow it, or reopen it later with **Guide** in the top bar.
 2. Go to **Add Findings**, enter the organisation and your name, and drop in a report PDF.
-3. No report to hand? On the empty home page click **Load the demo environment** to explore with a fictional hospital's data.
+3. Open **Reports**. Every uploaded report has its own card; click **PDF** to download its assessment report.
+4. No report to hand? On the empty home page click **Load the demo environment** to explore with a fictional hospital's data.
 
 The complete walkthrough, page by page, is in the **[User Guide](docs/USER_GUIDE.md)**.
+
+### Which VAPT reports work best
+
+ASTRA reads any PDF report, typed or scanned. It works best when:
+- each finding has its own **heading**, such as "4.1 SQL Injection", "Finding 3: …" or "VAPT-004 …";
+- each finding has **labelled lines**, such as "Severity: High", "CVSS v3.1 Base Score: 9.8", "CVE: …", "Affected Host: …" and "Recommendation: …".
+
+Missing details are fine. A finding without CVSS uses the report's own rating. A finding with a CVE gets CVSS, EPSS and CISA KEV data from the official sources. Anything nobody stated is shown as **Unknown**, with lower confidence, so an analyst knows to check it. Scanner exports with one issue per table row also work.
 
 ### Put ASTRA online for others (free)
 
