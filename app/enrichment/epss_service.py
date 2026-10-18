@@ -1,3 +1,4 @@
+import time
 import httpx
 
 from app.domain.errors.models import AstraError, AstraErrorCode
@@ -6,8 +7,22 @@ from app.domain.errors.models import AstraError, AstraErrorCode
 EPSS_API_URL = "https://api.first.org/data/v1/epss"
 
 
+# EPSS is published daily; one lookup per CVE per few hours is enough.
+_CACHE_SECONDS = 6 * 3600
+_cache: dict[str, tuple[float, dict]] = {}
+
+
 async def get_epss(cve_id: str) -> dict:
     cve_id = cve_id.strip().upper()
+    cached = _cache.get(cve_id)
+    if cached and time.monotonic() - cached[0] < _CACHE_SECONDS:
+        return cached[1]
+    result = await _fetch_epss(cve_id)
+    _cache[cve_id] = (time.monotonic(), result)
+    return result
+
+
+async def _fetch_epss(cve_id: str) -> dict:
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -148,3 +163,19 @@ async def get_epss_batch(cve_ids: list[str]) -> tuple[dict[str, dict], list[Astr
                     continue
 
     return results, errors
+
+
+def remember(results: dict[str, dict]) -> None:
+    """Cache batch results so per-finding get_epss() calls need no request."""
+    now = time.monotonic()
+    for cve_id, row in results.items():
+        _cache[cve_id] = (
+            now,
+            {
+                "cve_id": cve_id,
+                "epss_score": row.get("epss_score"),
+                "percentile": row.get("percentile"),
+                "date": row.get("date"),
+                "source_url": EPSS_API_URL,
+            },
+        )

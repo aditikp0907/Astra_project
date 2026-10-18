@@ -159,6 +159,14 @@ async def _refresh_one(repository: FindingRepository, finding) -> dict | None:
 
     finding.vulnerability = enriched.vulnerability
     finding.threat = enriched.threat
+    # Evidence the enrichment keeps beside the finding (fix versions, CISA's
+    # required action and due date, the CVEs of a matched product version).
+    for key in (
+        "fixed_versions", "kev_required_action", "kev_due_date", "kev_ransomware",
+        "cvss_source", "related_cves", "version_match", "cve_source", "cwe_source",
+    ):
+        if key in enriched.raw_fields:
+            finding.raw_fields[key] = enriched.raw_fields[key]
     finding.requires_review = finding.requires_review or enriched.requires_review
 
     # Replace provenance only for sources that answered this time.

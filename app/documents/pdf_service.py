@@ -17,12 +17,14 @@ OCR engines, in order of preference:
 Pages are rendered with pypdfium2, so Poppler is not required.
 """
 
+import contextvars
 import importlib.util
 import logging
 import os
 import re
 import shutil
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -38,8 +40,11 @@ log = logging.getLogger("astra.pdf")
 MIN_PAGE_TEXT = 40
 # Rendering resolution for OCR; 200 dpi balances accuracy and speed.
 OCR_DPI = 200
-# OCR'ing hundreds of pages would block an upload for minutes.
-MAX_OCR_PAGES = 60
+# Scanned pages OCR'd per upload (ASTRA_MAX_OCR_PAGES). A dense scanned
+# page takes a few seconds; pages are OCR'd in parallel (OCR_WORKERS).
+MAX_OCR_PAGES = int(os.getenv("ASTRA_MAX_OCR_PAGES", "300") or 300)
+# Pages OCR'd at once, each with an equal share of the CPU threads.
+OCR_WORKERS = max(1, min(4, (os.cpu_count() or 2) // 2))
 # RapidOCR lines below this recognition confidence are discarded.
 MIN_OCR_CONFIDENCE = 0.5
 
@@ -134,12 +139,8 @@ def extract_pdf_document(file_path: str) -> dict[str, Any]:
                     "scanned pages were OCR'd."
                 )
 
-            for index, image in _render_pages(path, to_ocr):
-                try:
-                    with step(f"OCR page {index + 1}"):
-                        text = clean_text(run_ocr(image))
-                except Exception:
-                    log.exception("OCR failed on page %s", index + 1)
+            for index, text in _ocr_pages(path, to_ocr, run_ocr):
+                if text is None:
                     warnings.append(f"OCR failed on page {index + 1}.")
                     continue
 
@@ -207,6 +208,39 @@ def ocr_status() -> dict[str, Any]:
 # Rendering and OCR engines
 # ============================================================
 
+def _ocr_pages(path: Path, indexes: list[int], run_ocr):
+    """
+    (index, text or None) for each page, in page order. OCR_WORKERS pages
+    are recognised at once; rendering stays in this thread (pdfium is not
+    thread-safe) and only a few rendered pages are held in memory.
+    """
+
+    def recognise(index: int, image):
+        try:
+            with step(f"OCR page {index + 1}"):
+                return index, clean_text(run_ocr(image))
+        except Exception:
+            log.exception("OCR failed on page %s", index + 1)
+            return index, None
+
+    if OCR_WORKERS == 1:
+        for index, image in _render_pages(path, indexes):
+            yield recognise(index, image)
+        return
+
+    with ThreadPoolExecutor(max_workers=OCR_WORKERS) as pool:
+        pending = []
+        for index, image in _render_pages(path, indexes):
+            # Each task carries the upload's context, so debug timings
+            # record its OCR step.
+            context = contextvars.copy_context()
+            pending.append(pool.submit(context.run, recognise, index, image))
+            if len(pending) >= OCR_WORKERS * 2:
+                yield pending.pop(0).result()
+        for future in pending:
+            yield future.result()
+
+
 def _render_pages(path: Path, indexes: list[int]):
     import pypdfium2 as pdfium
 
@@ -264,6 +298,18 @@ def _ocr_engine():
                 # a missed "Severity:" field.
                 "Det.box_thresh": 0.4,
                 "Det.thresh": 0.2,
+                # Detection on a page scaled to 960 px is four times faster
+                # and finds the same lines on report pages.
+                "Det.limit_side_len": 960,
+                "Det.limit_type": "max",
+                # Report pages are upright. The angle classifier flipped
+                # some lines and lost text (81% vs 100% match on a test
+                # report), and costs time.
+                "Global.use_cls": False,
+                # Pages are OCR'd in parallel: share the cores between them.
+                "EngineConfig.onnxruntime.intra_op_num_threads": max(
+                    1, (os.cpu_count() or 2) // OCR_WORKERS
+                ),
                 "Global.log_level": "error",
             }
         )

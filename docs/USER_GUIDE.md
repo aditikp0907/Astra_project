@@ -282,8 +282,16 @@ Sidebar → **Reports**.
    2. **Executive summary:** a plain-language overview, the priority split, the top five priorities with reasons, where ASTRA disagrees with the report's own severity and why, and a note on findings with little evidence.
    3. **Relationship mind map**.
    4. **Findings overview** table.
-   5. **Detailed findings:** one page each, with evidence, score breakdown, reasons, recommendation and analyst notes.
-   6. **Methodology:** how the score works, the sources, and the limitations.
+   5. **Detailed findings:** each with evidence, score breakdown, reasons, analyst notes and a **remediation plan**:
+      - **Fix by** a date, and who should do it. The date is CISA's due date for known-exploited CVEs; otherwise 48 hours for exploited findings on exposed systems, 7 days for High, 30 for Medium and 90 for Low.
+      - **1. Fix:** exactly what to change, on which host and port, to which version. The fixed version comes from NVD, and if NVD does not name one, the plan says where to find it.
+      - **2. Until it is fixed:** a stop-gap for that same host.
+      - **3. Check the fix worked:** the exact command or test that proves it.
+      - **4. Watch for:** the signs of an attack using this weakness.
+   6. **Risk treatment and crisis plan:** every finding in a wave (within 48 hours, 7 days, 30 days, 90 days) with action, owner, "done when" and deadline. Then **what to do if an attacker gets in first**: an hour-by-hour timeline, including the 6-hour CERT-In reporting window in India; who does what; and for each finding attackers are most likely to use, the signs to watch for, how to contain it and what evidence to keep.
+   7. **Methodology:** how the score works, the sources, and the limitations.
+
+   The same remediation plan appears on every finding's page in **Findings**.
 6. Download it with the buttons above the preview:
    - **Download PDF**: a PDF file, ready to send.
    - **Print**: the print window; choose **Save as PDF** there for a sharper, text-searchable PDF.

@@ -1073,14 +1073,35 @@ def _merge_duplicates(
     """
     merged: dict[tuple, dict[str, Any]] = {}
     order: list[tuple] = []
+    # The same title on different hosts is a different finding: "Log4Shell"
+    # on nine servers is nine findings, not one with eight hosts lost.
+    by_title: dict[str, list[tuple]] = {}
 
     for finding in findings:
-        key: tuple = (re.sub(r"[^a-z0-9]", "", finding["title"].lower()),)
+        title = re.sub(r"[^a-z0-9]", "", finding["title"].lower())
+        key: tuple = (title,)
         if per_asset:
             key += (
                 tuple(sorted(finding["cves"])),
                 tuple(finding["asset_ips"] or finding["hostnames"]),
             )
+        else:
+            assets = _asset_set(finding)
+            match = next(
+                (
+                    candidate
+                    for candidate in by_title.get(title, [])
+                    # A summary row has no host; a detail section repeats
+                    # the same host. Either way it is the same finding.
+                    if not assets
+                    or not _asset_set(merged[candidate])
+                    or assets & _asset_set(merged[candidate])
+                ),
+                None,
+            )
+            key = match or (title, len(by_title.get(title, [])))
+            if match is None:
+                by_title.setdefault(title, []).append(key)
         if key not in merged:
             merged[key] = finding
             order.append(key)
@@ -1110,3 +1131,13 @@ def _richness(finding: dict[str, Any]) -> int:
 
 def _unique(values) -> list:
     return list(dict.fromkeys(values))
+
+
+def _asset_set(finding: dict[str, Any]) -> set[str]:
+    """The hosts a finding names: IPs, host names and URL hosts."""
+    hosts = {value.lower() for value in finding.get("asset_ips", []) + finding.get("hostnames", [])}
+    for url in finding.get("urls", []):
+        match = re.match(r"\w+://([^/:\s]+)", url)
+        if match:
+            hosts.add(match.group(1).lower())
+    return hosts

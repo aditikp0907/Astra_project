@@ -237,6 +237,12 @@ Put these in a `.env` file in the project folder:
 | `ASTRA_AI_EXTRACTION=off` | Never send report text to the AI, even if a key is set |
 | `ASTRA_REFRESH_HOURS=24` | How often threat data is re-checked (`0` turns it off) |
 | `ASTRA_DB_PATH=...` | Use a different database file, e.g. a separate one for demos |
+| `NVD_API_KEY=...` | **Recommended for big reports.** A free key from [nvd.nist.gov/developers/request-an-api-key](https://nvd.nist.gov/developers/request-an-api-key) raises NVD's limit from 5 to 50 lookups per 30 seconds. Without it, results still appear quickly and the remaining NVD details are filled in within a few minutes in the background. |
+| `ASTRA_NVD_UPLOAD_WAIT=15` | Seconds an upload waits for NVD before showing results and finishing the lookups in the background |
+| `ASTRA_MAX_OCR_PAGES=300` | Most scanned pages read per upload (scanned pages take about 4 seconds each) |
+| `ASTRA_SLOW_STEP_SECONDS=3` | Steps slower than this are highlighted in debug mode |
+
+**Big reports.** A typed 110-page report with 400 findings shows its results in about 20 seconds; every finding is read, including the same issue on many hosts (one finding per host). Scanned reports take about 4 seconds per page.
 
 ---
 

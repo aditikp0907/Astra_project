@@ -4,6 +4,7 @@ _BOOT = time.perf_counter()
 
 import asyncio  # noqa: E402
 import hashlib  # noqa: E402
+import os  # noqa: E402
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -13,7 +14,7 @@ from dotenv import load_dotenv
 # Load ANTHROPIC_API_KEY etc. before modules that read the environment.
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -24,6 +25,8 @@ from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
+from app.intelligence.enrichment.service import prefetch_intelligence
+from app.enrichment.nvd_limiter import nvd_deadline
 from app.reasoning.engine import MODEL_VERSION, calculate_priority
 from app.persistence.repository import (
     FindingRepository,
@@ -80,6 +83,7 @@ from app.diagnostics import record_startup, snapshot, startup_step, step, trace
 from app.auth.routes import router as auth_router
 from app.sdlc import service as sdlc
 from app.sdlc.routes import router as sdlc_router
+from app.remediation.routes import router as remediation_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -147,6 +151,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(sdlc_router)
+app.include_router(remediation_router)
 
 
 # ==========================================
@@ -1026,6 +1031,7 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 @app.post("/api/documents/upload")
 async def upload_document(
     request: Request,
+    background: BackgroundTasks,
     file: UploadFile = File(...),
     extraction: str = "auto",
     organisation: str | None = Form(None),
@@ -1048,6 +1054,9 @@ async def upload_document(
             product, product_version, build, sdlc_stage,
         )
     result["timings"] = timings.to_dict()
+    deferred = result.pop("_deferred", [])
+    if deferred:
+        background.add_task(complete_deferred_enrichment, deferred)
     return result
 
 
@@ -1347,30 +1356,41 @@ async def _upload_document(
     # ASTRA ASSESSMENT PIPELINE
     # ==========================================
 
-    assessed_findings = []
+    # KEV catalog and EPSS for every CVE in the report, fetched once.
+    report_cves = [
+        cve
+        for finding in canonical_findings
+        for cve in (finding.raw_fields.get("cves") or [finding.vulnerability.cve_id])
+        if cve
+    ]
+    try:
+        await prefetch_intelligence(report_cves)
+    except Exception:
+        error_log.exception("intelligence prefetch failed document=%s", document_id)
 
-    for finding in canonical_findings:
-        try:
-            with step(f"Assess: {(finding.title or finding.finding_id)[:60]}"):
-                result, errors = await assess_canonical_finding(finding)
+    # Findings are assessed in parallel. NVD allows few requests without an
+    # API key; lookups that would wait past the budget are completed in the
+    # background after the response (see complete_deferred_enrichment).
+    semaphore = asyncio.Semaphore(ASSESS_CONCURRENCY)
 
-            assessed_findings.append(
-                {
+    async def assess_one(finding):
+        async with semaphore:
+            try:
+                with step(f"Assess: {(finding.title or finding.finding_id)[:60]}"):
+                    result, errors = await assess_canonical_finding(finding)
+                return {
                     "finding": serialize_finding(result),
-                    "errors": [
-                        serialize_error(error)
-                        for error in errors
-                    ],
+                    "errors": [serialize_error(error) for error in errors],
                     "updated_existing": finding.finding_id in updated_ids,
+                    "_deferred": any(
+                        (error.details or {}).get("deferred") for error in errors
+                    ),
                 }
-            )
-
-        except Exception:
-            error_log.exception(
-                "assessment pipeline failed finding=%s", finding.finding_id
-            )
-            assessed_findings.append(
-                {
+            except Exception:
+                error_log.exception(
+                    "assessment pipeline failed finding=%s", finding.finding_id
+                )
+                return {
                     "finding": serialize_finding(finding),
                     "errors": [
                         {
@@ -1379,8 +1399,23 @@ async def _upload_document(
                             "it was kept for analyst review.",
                         }
                     ],
+                    "_deferred": False,
                 }
-            )
+
+    with nvd_deadline(nvd_upload_budget()):
+        assessed_findings = list(
+            await asyncio.gather(*(assess_one(finding) for finding in canonical_findings))
+        )
+    deferred_ids = [
+        item["finding"]["finding_id"] for item in assessed_findings if item.pop("_deferred")
+    ]
+    if deferred_ids:
+        extraction_warnings.append(
+            f"NVD details for {len(deferred_ids)} finding"
+            f"{'s are' if len(deferred_ids) != 1 else ' is'} still arriving (NVD limits "
+            "requests without an API key); they are added in the background within a "
+            "few minutes and the scores are refreshed automatically. An NVD_API_KEY avoids the wait."
+        )
 
     # ==========================================
     # SOFTWARE JOURNEY
@@ -1460,7 +1495,42 @@ async def _upload_document(
         "extraction_warnings": extraction_warnings,
         "findings": assessed_findings,
         "software": software,
+        "nvd_pending": len(deferred_ids),
+        "_deferred": deferred_ids,
     }
+
+
+# Findings assessed at once during an upload.
+ASSESS_CONCURRENCY = 8
+
+
+def nvd_upload_budget() -> float:
+    """Seconds an upload may wait for NVD before deferring lookups (ASTRA_NVD_UPLOAD_WAIT)."""
+    try:
+        return max(0.0, float(os.getenv("ASTRA_NVD_UPLOAD_WAIT", "15")))
+    except ValueError:
+        return 15.0
+
+
+async def complete_deferred_enrichment(finding_ids: list[str]) -> None:
+    """
+    After an upload: fetch the NVD details that were deferred, waiting for
+    NVD's rate limit, and re-score those findings. Analyst reviews made
+    meanwhile are kept (the refresh applies evidence to the current record).
+    """
+    from app.intelligence.refresh import _refresh_one
+
+    repository = FindingRepository()
+    with trace("Complete deferred NVD lookups", findings=len(finding_ids)):
+        for finding_id in finding_ids:
+            finding = repository.get_canonical(finding_id)
+            if finding is None or not finding.is_active:
+                continue
+            try:
+                with step(f"Complete: {(finding.title or finding_id)[:60]}"):
+                    await _refresh_one(repository, finding)
+            except Exception:
+                error_log.exception("deferred enrichment failed finding=%s", finding_id)
 
 
 @app.get("/api/uploads")

@@ -302,3 +302,15 @@ def test_burp_pdf_text_uses_issue_sections():
     assert finding["description"].startswith("The category parameter")
     assert finding["remediation"] == "Use parameterized queries."
     assert finding["cwes"] == ["CWE-89"]
+
+
+def test_same_issue_on_different_hosts_stays_separate():
+    text = "".join(
+        f"Finding {n}: Apache Log4j RCE (Log4Shell)\nSeverity: Critical\nCVE: CVE-2021-44228\nAffected host: 10.0.0.{n}\n\n"
+        for n in range(1, 6)
+    )
+    # A summary row (no host) and a repeated detail section still merge.
+    text = "Finding 0: Apache Log4j RCE (Log4Shell)\nSeverity: Critical\n\n" + text
+    text += "Finding 9: Apache Log4j RCE (Log4Shell)\nSeverity: Critical\nAffected host: 10.0.0.3\nRecommendation: Upgrade.\n"
+    findings = extract_findings(text)["findings"]
+    assert sorted(f["asset_ips"][0] for f in findings) == [f"10.0.0.{n}" for n in range(1, 6)]
