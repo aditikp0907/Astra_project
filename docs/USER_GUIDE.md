@@ -1,0 +1,266 @@
+# ASTRA User Guide
+
+A step-by-step walkthrough of ASTRA, from installing it to handing a finished report to a client. No security background beyond the basics is assumed; unfamiliar terms are explained in the [README](../README.md#words-you-will-see).
+
+**The idea in one line:** bring findings in → understand them → decide what to do → act and report. The sidebar follows the same order: **Bring in**, **Understand**, **Decide**, **Act**.
+
+---
+
+## Part 1 — Install and start
+
+### Step 1. Install (only the first time)
+
+1. Open **PowerShell**.
+2. Go to the project folder: `cd D:\Astra_project`
+3. Run `.\astra.ps1 setup`. This installs everything ASTRA needs and takes a few minutes.
+
+### Step 2. Start ASTRA
+
+1. Run `.\astra.ps1 start`.
+2. Wait for both lines to show **[ok]**. Your browser opens at **http://localhost:5173**.
+3. To stop ASTRA later, run `.\astra.ps1 stop`.
+
+> If PowerShell says scripts are blocked, run
+> `powershell -ExecutionPolicy Bypass -File .\astra.ps1 start`
+
+### Step 3. Take the tour
+
+The first time you open ASTRA, a **guided tour** appears. Click **Next** to walk through every page, or **Skip**. You can reopen it any time with **Guide** in the top bar.
+
+### Step 4. Get to know the screen
+
+- **Left sidebar:** every page, grouped by stage. Numbers next to a page show how many items need you.
+- **Top bar:**
+  - **Search (Ctrl + K):** jump to any page, finding, CVE or asset by typing.
+  - **Ask ASTRA:** ask questions such as "what should I fix first?".
+  - **Guide:** reopens the tour.
+  - **Bell:** alerts, e.g. a vulnerability that has just started being exploited.
+  - **Dark / Light:** switches the theme.
+- **Bottom-left box:** shows whether the engine is online and which scoring model is in use.
+
+> **Just exploring?** On the empty **Command Center**, click **Load the demo environment**. It loads a fictional hospital with real vulnerabilities, assets and past decisions, and fetches live threat data, so every page has something to show. To remove it later, run this in PowerShell while ASTRA is running: `Invoke-RestMethod -Method Delete http://127.0.0.1:8000/api/demo`
+
+---
+
+## Part 2 — Bring findings in
+
+### Step 5. Upload a VAPT report
+
+Sidebar → **Add Findings** → **VAPT report** tab.
+
+1. **Fill in the report details:**
+   - **Organisation** *(required)*: whose systems were tested, e.g. "Contoso Retail". Names you used before are suggested as you type.
+   - **Engagement**: the name of this test, e.g. "External VAPT Q4 2026".
+   - **Uploaded by** *(required)*: your name.
+   - **Testing firm**: who carried out the test.
+   - **Test date**: when the test took place.
+
+   Your name, organisation and testing firm are remembered for next time.
+2. **Add the PDF:** drag it into the dashed box, or click the box to choose it. Typed and scanned PDFs both work.
+3. Click **Assess report**. ASTRA shows each stage as it goes: reading the text (and OCR for scanned pages), separating the findings, fetching threat data, scoring. Scanned reports take about 4 seconds per page.
+
+### Step 6. Read the result
+
+- **Top of the card:** the file, the organisation, the engagement, who uploaded it, and how it was read (pages, OCR, how findings were separated).
+- **Counters:** how many findings, how many are High / Medium / Low, how many are on the CISA KEV list, and how many the testers actually exploited.
+- **Extraction notes** (if any): for example "This exact file was uploaded before, first on … by …", or pages that could not be read.
+- **The findings table:**
+  - **ASTRA:** the priority ASTRA gives the finding.
+  - **Finding:** title, CVE / CWE, and badges such as **KEV** or **EXPLOITED IN TEST**.
+  - **Report → ASTRA:** the report's own rating next to ASTRA's, e.g. "Medium → High". A change means ASTRA found evidence the report did not weigh, such as attackers already exploiting it.
+  - **Score:** 0 to 100.
+- **Click any row** to open its details: CVSS, EPSS, KEV, exposure, location, confidence, the score broken into its four factors, the reasons, and the report's recommendation.
+
+Then choose:
+
+- **Work the findings**: go to the Findings list.
+- **Build the report**: go to Reports.
+- **Upload another report**.
+
+**If you upload the same report again**, nothing is duplicated: the existing findings are updated and your earlier reviews are kept.
+
+### Step 7. Check the upload register
+
+Below the upload form, the **Upload register** lists every report ever uploaded: when, for which organisation and engagement, the file, who uploaded it, how many findings it produced, and whether it succeeded. Use the **organisation filter** at its top right to see one client.
+
+> Names are as typed (ASTRA has no logins). The audit log also records where each upload came from.
+
+### Step 8. Add a finding by hand (when there is no report)
+
+**Add Findings** → **Manual finding** tab.
+
+1. Fill in **Organisation** and **Entered by** (required), and the **Engagement** if there is one.
+2. Enter the **CVE ID** (e.g. `CVE-2017-0144`) and the **Asset name**. Add the IP or hostname if you know it.
+3. For **Internet-facing**, **Asset criticality**, **Data sensitivity**, **Confidentiality**, **Integrity** and **Availability**, choose a value **only if you actually know it**. Otherwise leave **Unknown**. ASTRA then uses a neutral value and lowers its confidence instead of trusting a guess.
+4. Click **Enrich & Assess**. ASTRA fetches the threat data, scores the finding and opens it.
+
+### Step 9. Check a list of accepted risks (optional)
+
+Sidebar → **Risk Register Audit**. Use this if the organisation already keeps a spreadsheet of vulnerabilities it decided not to fix yet.
+
+1. Upload a CSV file with a **CVE** column. A decision date, asset, status, expiry and reason are used if present. To see how it works, click **Try the sample register**.
+2. ASTRA checks every entry against the live CISA and EPSS data and shows:
+   - risks that were **exploited after** they were accepted;
+   - risks **accepted while already exploited**;
+   - risks linked to **ransomware**;
+   - how long each has been exposed;
+   - risks **past CISA's deadline**, and **expired** acceptances.
+3. Click **Track in ASTRA** to turn the dangerous entries into findings that ASTRA re-checks every day.
+
+---
+
+## Part 3 — Understand
+
+### Step 10. Tell ASTRA about your assets (important)
+
+Sidebar → **Asset Inventory**.
+
+A report rarely says whether a server faces the internet or how important it is, yet that is 35% of every score. You know it; ASTRA doesn't until you tell it.
+
+1. Find an asset (use **Find an asset…** to search). Assets with missing information are marked.
+2. Open it and set:
+   - **Exposure:** reachable from the internet, or internal only.
+   - **Business criticality:** how much the organisation depends on it.
+   - **Data sensitivity:** the most sensitive data it holds.
+   - **Owner:** the team or person responsible.
+3. Click **Save and re-score**. Every finding on that asset is re-scored at once, and you see which priorities changed.
+
+You only do this once per asset. It applies to all its current and future findings.
+
+### Step 11. Go through the findings
+
+Sidebar → **Findings**.
+
+- **Tabs along the top:** Open, Awaiting review, High priority, Reviewed, In remediation, Closed, All.
+- **Search box:** filter by CVE, CWE, asset, IP, title, organisation or uploader.
+- **High / Medium / Low buttons:** filter by priority.
+- **Organisation menu:** show one client's findings.
+- **Sort menu:** change the order.
+- **"How the score is built"** column: a coloured bar showing what drives each score, and how much of it rests on real evidence.
+
+Click a finding to open it (next step).
+
+### Step 12. Read a finding and give your verdict
+
+Opening a finding shows:
+
+- **How this priority was calculated:** the score, the confidence, the four factors and the reasons in plain sentences.
+- **Signals available to ASTRA:** every piece of evidence, with **Unknown** wherever nothing is known. If exposure or criticality is unknown, an **Add asset context** button takes you to the inventory.
+- **From the report** (or **Where this finding came from** for manual findings): organisation, engagement, who uploaded or entered it and when, the testing firm and date, the report's own severity, whether the testers exploited it, description, proof of concept and recommendation.
+
+Then answer **"Do you agree with ASTRA?"**:
+
+- **Agree: keep HIGH / MEDIUM / LOW**: you accept ASTRA's priority.
+- **Change the priority**: pick your own and write why. ASTRA keeps its recommendation beside yours.
+- **Not a real vulnerability**: a false positive. Say why; the finding is closed.
+
+Also move the finding through its **lifecycle** as work happens: **Open** → **In remediation** → **Remediated**.
+
+### Step 13. Watch the threat data
+
+Sidebar → **Threat Intelligence**.
+
+- See which findings have exploitation evidence (EPSS, CISA KEV, threat intelligence, MITRE ATT&CK).
+- ASTRA refreshes all of this automatically every 24 hours. Click **Refresh now** to do it immediately.
+- After a refresh, anything important appears under the **bell**.
+
+### Step 14. See how the findings connect
+
+Sidebar → **Analysis**.
+
+1. **Risk matrix:** each dot is a finding, placed by its CVSS score against its ASTRA score. Dots far from the diagonal are where context changed the picture. Click a dot to open it.
+2. **Relationship map:** switch between the two views with the buttons at its top right.
+   - **Mind map:**
+     - The assessment is in the centre, with your assets as branches and findings as leaves, coloured red / amber / green by priority.
+     - A **red ring** means the vulnerability is on the CISA KEV list; a **purple dot** means it was exploited during the test.
+     - **Dashed purple lines** join findings that share a weakness (CWE) or vulnerability (CVE). Those usually share a root cause, so one fix can close several.
+   - **Flow:** reads left to right, from assets to findings, then to weaknesses and CVEs, then to threat evidence.
+   - **Hover** over anything to highlight its connections; **click** a finding to open it.
+
+---
+
+## Part 4 — Decide
+
+### Step 15. Work the priority queue
+
+Sidebar → **Decision Center**.
+
+- The top part is the **global queue**: every finding in the order to deal with it.
+- **Decision integrity** lists every risk you accepted or deferred, and whether the evidence it was based on still holds. A decision turns **stale** (amber) by itself when:
+  - the vulnerability is newly added to the CISA KEV list;
+  - its priority rises to High; or
+  - the acceptance has passed its expiry date.
+- For each stale decision, open it and either confirm it or change it. ASTRA never overturns a decision by itself.
+
+### Step 16. Try "what if" and record decisions
+
+Sidebar → **Decision Lab**.
+
+1. Pick a finding.
+2. **Simulate environmental context:** change exposure, criticality, data sensitivity or CIA impact, and compare **Current ASTRA** with **Simulated ASTRA**. Nothing is saved. Use it to answer questions like "would this still be High if the server were internal?".
+3. **Record an analyst decision:**
+   - Choose **Accepted** (live with the risk), **Deferred** (fix later) or **Cleared**.
+   - Write the **Decision reason**.
+   - Set an **Expiry date**: when the decision must be looked at again.
+4. ASTRA saves the evidence the decision was based on, so it can tell you when that evidence changes. **Decision history** shows every decision ever made on the finding.
+
+---
+
+## Part 5 — Act and report
+
+### Step 17. Plan the fixes
+
+Sidebar → **Risk Operations**.
+
+1. Select a finding.
+2. Add **remediation actions** (what must be done) with an **Owner**.
+3. **Set SLA**: the due date for the fix. Overdue items are highlighted.
+4. Optionally describe **attack paths**: how an attacker could get from this weakness to something valuable, with MITRE technique IDs.
+5. Click **Complete** on each action when it is done, and move the finding to **Remediated** when it is fixed.
+
+### Step 18. Produce the report
+
+Sidebar → **Reports**.
+
+1. Fill in:
+   - **Report title**, e.g. "External Penetration Test — Risk Assessment".
+   - **Prepared for**: filled in automatically when you choose one organisation.
+   - **Prepared by**: you or your team.
+2. Choose the **Scope**: all findings, **one organisation**, or **one uploaded report**.
+3. Tick **Include closed findings** if remediated and false-positive findings should appear.
+4. Choose **Mind map** or **Flow** for the relationship diagram.
+5. Check the preview on the page. The report contains:
+   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source files.
+   2. **Executive summary:** a plain-language overview, the priority split, the top five priorities with reasons, where ASTRA disagrees with the report's own severity and why, and a note on findings with little evidence.
+   3. **Relationship mind map**.
+   4. **Findings overview** table.
+   5. **Detailed findings:** evidence, score breakdown, reasons, recommendation and analyst notes for each finding.
+   6. **Methodology:** how the score works, the sources, and the limitations.
+6. Export it:
+   - **Print / Save PDF**: in the print window choose **Save as PDF**.
+   - **HTML**: a single file that opens in any browser.
+   - **CSV**: all findings as a spreadsheet.
+
+---
+
+## Part 6 — Every day after that
+
+1. Open **Command Center**. It shows open risk, what to fix first (**Attention queue**), **accepted risks to re-review**, and where ASTRA disagrees with a simple "fix every CVSS ≥ 7" rule. Click any number to jump to those findings.
+2. Check the **bell** for overnight changes.
+3. Clear **Awaiting review** in Findings.
+4. Re-review any **stale** decisions in Decision Center.
+5. Upload new reports as they arrive, and add context for new assets.
+
+---
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The browser shows "cannot reach the ASTRA backend" | Run `.\astra.ps1 status`; if stopped, run `.\astra.ps1 start`. |
+| **Assess report** is greyed out | Fill in **Organisation** and **Uploaded by**, and choose a PDF. |
+| "No vulnerability findings were identified" | The PDF has no recognisable findings (no severity ratings, CVEs or finding headings). If it is a scan, check it is legible. |
+| A scanned report is slow | OCR takes about 4 seconds per page; reports over 60 scanned pages are only partly read. |
+| Values show **Unknown** | Nothing reported them. Add asset context in **Asset Inventory**; unknown threat data fills in after the next **Refresh now**. |
+| A finding has a low confidence | Its score rests on defaults. Add the asset's exposure and criticality. |
+| The Engine box says offline | Open **Engine Health** to see which part is down. |
