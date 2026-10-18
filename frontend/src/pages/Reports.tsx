@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
-import { Download, FileSpreadsheet, FileText, Network, Printer, Workflow } from "lucide-react";
+import { Download, Eye, FileDown, FileSpreadsheet, FileText, Loader2, Network, PenLine, Printer, Workflow } from "lucide-react";
 
 import { effectivePriority, isActive } from "../api/findings";
 import type { Finding, Priority } from "../api/findings";
@@ -16,7 +16,6 @@ interface ReportsProps {
 }
 
 const SETTINGS_KEY = "astra-report-settings";
-const ALL_SOURCES = "__all__";
 
 interface ReportSettings {
   client: string;
@@ -69,40 +68,108 @@ function severityLabel(value: string | null) {
   return value === "INFO" ? "Informational" : levelLabel(value);
 }
 
+/** One report a person can open or download: an uploaded file, or combined findings. */
+interface ReportEntry {
+  key: string;
+  kind: "upload" | "manual" | "organisation" | "all";
+  title: string;
+  organisation: string | null;
+  engagement: string | null;
+  recordedBy: string | null;
+  recordedAt: string | null;
+  findings: Finding[];
+}
+
+/** Uploaded reports first (newest first), then manual findings per organisation. */
+function buildEntries(findings: Finding[]): { separate: ReportEntry[]; combined: ReportEntry[] } {
+  const groups = new Map<string, ReportEntry>();
+  for (const finding of findings) {
+    const fromUpload = finding.source_name === "VAPT_REPORT" && finding.source_document;
+    const organisation = finding.report.organisation;
+    const key = fromUpload
+      ? `doc:${finding.source_document}|${organisation ?? ""}`
+      : `manual:${organisation ?? ""}`;
+    let entry = groups.get(key);
+    if (!entry) {
+      entry = {
+        key,
+        kind: fromUpload ? "upload" : "manual",
+        title: fromUpload ? finding.source_document! : `Manual findings${organisation ? ` · ${organisation}` : ""}`,
+        organisation,
+        engagement: finding.report.engagement,
+        recordedBy: null,
+        recordedAt: null,
+        findings: [],
+      };
+      groups.set(key, entry);
+    }
+    entry.findings.push(finding);
+    const at = finding.report.uploaded_at ?? finding.report.entered_at ?? finding.created_at;
+    if (at && (!entry.recordedAt || at > entry.recordedAt)) {
+      entry.recordedAt = at;
+      entry.recordedBy = finding.report.uploaded_by ?? finding.report.entered_by;
+    }
+    entry.engagement ??= finding.report.engagement;
+  }
+
+  const separate = [...groups.values()].sort(
+    (a, b) =>
+      Number(b.kind === "upload") - Number(a.kind === "upload") ||
+      (b.recordedAt ?? "").localeCompare(a.recordedAt ?? ""),
+  );
+
+  const organisations = [...new Set(findings.map((finding) => finding.report.organisation).filter(Boolean))].sort() as string[];
+  const combined: ReportEntry[] = organisations.map((organisation) => ({
+    key: `org:${organisation}`,
+    kind: "organisation",
+    title: `All findings · ${organisation}`,
+    organisation,
+    engagement: null,
+    recordedBy: null,
+    recordedAt: null,
+    findings: findings.filter((finding) => finding.report.organisation === organisation),
+  }));
+  combined.push({
+    key: "all",
+    kind: "all",
+    title: "Everything in ASTRA",
+    organisation: null,
+    engagement: null,
+    recordedBy: null,
+    recordedAt: null,
+    findings,
+  });
+  return { separate, combined };
+}
+
 export default function Reports({ findings, onInvestigate }: ReportsProps) {
   const [settings, setSettings] = useState<ReportSettings>(loadSettings);
-  const [source, setSource] = useState(ALL_SOURCES);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [includeClosed, setIncludeClosed] = useState(false);
   const [mapMode, setMapMode] = useState<"mindmap" | "flow">("mindmap");
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [pendingDownload, setPendingDownload] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
-  const sources = useMemo(
-    () =>
-      [...new Set(findings.map((finding) => finding.source_document).filter(Boolean))] as string[],
-    [findings],
-  );
-
-  const organisations = useMemo(
-    () => [...new Set(findings.map((finding) => finding.report.organisation).filter(Boolean))].sort() as string[],
-    [findings],
-  );
+  const { separate, combined } = useMemo(() => buildEntries(findings), [findings]);
+  const entries = useMemo(() => [...separate, ...combined], [separate, combined]);
+  // The newest uploaded report is open by default.
+  const selected = entries.find((entry) => entry.key === selectedKey) ?? separate[0] ?? combined[combined.length - 1];
 
   const scoped = useMemo(
     () =>
-      findings
-        .filter((finding) => inScope(finding, source))
+      (selected?.findings ?? [])
         .filter((finding) => includeClosed || isActive(finding))
         .sort(
           (a, b) =>
             PRIORITY_ORDER[effectivePriority(a)] - PRIORITY_ORDER[effectivePriority(b)] ||
             b.astra_score - a.astra_score,
         ),
-    [findings, source, includeClosed],
+    [selected, includeClosed],
   );
 
-  // The organisation the report is for: typed in, else the scope's.
-  const scopedOrganisations = [...new Set(scoped.map((finding) => finding.report.organisation).filter(Boolean))] as string[];
-  const client = settings.client || (scopedOrganisations.length === 1 ? scopedOrganisations[0] : "");
+  // The organisation the report is for: typed in, else the report's own.
+  const client = settings.client || selected?.organisation || "";
   const reportSettings = { ...settings, client };
 
   const update = (patch: Partial<ReportSettings>) => {
@@ -111,9 +178,14 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
     saveSettings(next);
   };
 
-  const fileBase = `ASTRA-${(client || "Assessment").replace(/[^\w-]+/g, "-")}-${new Date()
-    .toISOString()
-    .slice(0, 10)}`;
+  const fileBase = [
+    "ASTRA",
+    (client || "Assessment").replace(/[^\w-]+/g, "-"),
+    selected?.kind === "upload" ? selected.title.replace(/\.pdf$/i, "").replace(/[^\w-]+/g, "-") : null,
+    new Date().toISOString().slice(0, 10),
+  ]
+    .filter(Boolean)
+    .join("-");
 
   const standaloneHtml = () => {
     const body = reportRef.current?.outerHTML ?? "";
@@ -121,6 +193,51 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
       settings.title,
     )}</title><style>${REPORT_CSS}</style></head><body class="ar-standalone">${body}</body></html>`;
   };
+
+  const downloadPdf = async () => {
+    const element = reportRef.current;
+    if (!element || downloading) return;
+    setDownloading(selected?.key ?? "report");
+    element.classList.add("ar-exporting");
+    try {
+      // Loaded on demand: the PDF library is only needed here.
+      const html2pdf = (await import("html2pdf.js")).default;
+      // "pagebreak" is supported by html2pdf.js but missing from its types.
+      const options = {
+          margin: [10, 10, 12, 10] as [number, number, number, number],
+          filename: `${fileBase}.pdf`,
+          image: { type: "jpeg" as const, quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const },
+          pagebreak: {
+            mode: ["css", "legacy"],
+            // Sections, not the cover (a break there adds a blank page), and
+            // each detailed finding after the first, so no card is split.
+            before: [".ar-section.ar-page", ".ar-finding + .ar-finding"],
+            avoid: [".ar-finding", ".ar-map", "tr", ".ar-kpis", ".ar-top li", ".ar-cover-stats"],
+          },
+        };
+      await html2pdf()
+        .set(options)
+        .from(element)
+        .save();
+    } finally {
+      element.classList.remove("ar-exporting");
+      setDownloading(null);
+    }
+  };
+
+  // "Download PDF" on a card opens that report first, then saves it once
+  // it has rendered.
+  useEffect(() => {
+    if (!pendingDownload || selected?.key !== pendingDownload) return;
+    const timer = window.setTimeout(() => {
+      setPendingDownload(null);
+      void downloadPdf();
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingDownload, selected?.key]);
 
   const printReport = () => {
     // A separate document, so the printout has no app chrome and paginates.
@@ -162,122 +279,234 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
     download(`${fileBase}.csv`, String.fromCharCode(0xfeff) + csv, "text/csv");
   };
 
+  const open = (key: string) => setSelectedKey(key);
+  const openAndDownload = (key: string) => {
+    setSelectedKey(key);
+    setPendingDownload(key);
+  };
+
   return (
     <PageContainer
       eyebrow="Act · Reporting"
       icon={<FileText size={13} />}
       title="Reports"
-      description="A complete, client-ready assessment report: executive summary, relationship map, prioritised findings with evidence, and the scoring method. Print to PDF or download."
-      actions={
-        <>
-          <button type="button" onClick={downloadCsv} disabled={!scoped.length} className={ui.buttonSecondary}>
-            <FileSpreadsheet size={13} />
-            CSV
-          </button>
-          <button type="button" onClick={downloadHtml} disabled={!scoped.length} className={ui.buttonSecondary}>
-            <Download size={13} />
-            HTML
-          </button>
-          <button type="button" onClick={printReport} disabled={!scoped.length} className={ui.buttonPrimary}>
-            <Printer size={13} />
-            Print / Save PDF
-          </button>
-        </>
-      }
+      description="Every uploaded VAPT report becomes its own client-ready assessment: executive summary, relationship map, prioritised findings with evidence, and the method. Open one to preview it, or download it as a PDF."
     >
-      <section className={`${ui.panel} mb-6 grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1.2fr_auto]`}>
-        <label className="block">
-          <span className={ui.label}>Report title</span>
-          <input className={`${ui.input} mt-2`} value={settings.title} onChange={(e) => update({ title: e.target.value })} />
-        </label>
-        <label className="block">
-          <span className={ui.label}>Prepared for</span>
-          <input
-            className={`${ui.input} mt-2`}
-            placeholder={client ? `${client} (from the uploads)` : "Organisation name"}
-            value={settings.client}
-            onChange={(e) => update({ client: e.target.value })}
-          />
-        </label>
-        <label className="block">
-          <span className={ui.label}>Prepared by</span>
-          <input
-            className={`${ui.input} mt-2`}
-            placeholder="Analyst or team"
-            value={settings.assessor}
-            onChange={(e) => update({ assessor: e.target.value })}
-          />
-        </label>
-        <label className="block">
-          <span className={ui.label}>Scope</span>
-          <select className={`${ui.input} mt-2`} value={source} onChange={(e) => setSource(e.target.value)}>
-            <option value={ALL_SOURCES}>All findings ({findings.length})</option>
-            {organisations.length > 0 && (
-              <optgroup label="Organisation">
-                {organisations.map((name) => (
-                  <option key={name} value={`org:${name}`}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {sources.length > 0 && (
-              <optgroup label="Single report">
-                {sources.map((name) => (
-                  <option key={name} value={`doc:${name}`}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </label>
-        <div className="flex flex-col justify-end gap-2">
-          <label className="flex items-center gap-2 text-xs text-slate-400">
-            <input type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
-            Include closed findings
-          </label>
-          <div className="flex rounded-lg border border-slate-800 bg-inset p-0.5">
-            {(
-              [
-                ["mindmap", "Mind map", Network],
-                ["flow", "Flow", Workflow],
-              ] as const
-            ).map(([mode, label, Icon]) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setMapMode(mode)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition ${
-                  mapMode === mode ? "bg-surface text-cyan-300 shadow-sm" : "text-slate-500 hover:text-slate-200"
-                }`}
-              >
-                <Icon size={12} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {scoped.length === 0 ? (
+      {findings.length === 0 ? (
         <div className={`${ui.panel} p-12 text-center text-sm text-slate-500`}>
-          No findings in this scope. Upload a VAPT report or add a finding first.
+          No reports yet. Upload a VAPT report in Add Findings, and its assessment report appears here.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-inset p-4 sm:p-8">
-          <style>{REPORT_CSS}</style>
-          <ReportDocument
-            ref={reportRef}
-            findings={scoped}
-            settings={reportSettings}
-            mapMode={mapMode}
-            sources={[...new Set(scoped.map((finding) => finding.source_document).filter(Boolean))] as string[]}
-            onInvestigate={onInvestigate}
-          />
-        </div>
+        <>
+          <section className="mb-6">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <div>
+                <div className={ui.label}>Your reports</div>
+                <p className="mt-1 text-xs text-slate-500">One report per uploaded file, newest first.</p>
+              </div>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {separate.map((entry) => (
+                <ReportCard
+                  key={entry.key}
+                  entry={entry}
+                  active={selected?.key === entry.key}
+                  busy={downloading === entry.key || pendingDownload === entry.key}
+                  onOpen={() => open(entry.key)}
+                  onDownload={() => openAndDownload(entry.key)}
+                />
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="mr-1">Combined reports:</span>
+              {combined.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => open(entry.key)}
+                  className={`rounded-full border px-3 py-1.5 transition ${
+                    selected?.key === entry.key
+                      ? "border-cyan-400/30 bg-cyan-400/[0.08] text-cyan-300"
+                      : "border-slate-800 text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {entry.title} ({entry.findings.length})
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {selected && (
+            <section className={`${ui.panel} mb-4`}>
+              <div className="flex flex-col gap-4 border-b border-slate-800 p-5 xl:flex-row xl:items-end xl:justify-between">
+                <div className="min-w-0">
+                  <div className={ui.label}>Open report</div>
+                  <h2 className="mt-1 truncate text-lg font-semibold text-white">{selected.title}</h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {scoped.length} finding{scoped.length === 1 ? "" : "s"} in this report
+                    {!includeClosed && selected.findings.length !== scoped.length
+                      ? ` (${selected.findings.length - scoped.length} closed hidden)`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void downloadPdf()}
+                    disabled={!scoped.length || Boolean(downloading)}
+                    className={ui.buttonPrimary}
+                  >
+                    {downloading ? <Loader2 size={13} className="animate-spin" /> : <FileDown size={13} />}
+                    {downloading ? "Making PDF…" : "Download PDF"}
+                  </button>
+                  <button type="button" onClick={printReport} disabled={!scoped.length} className={ui.buttonSecondary}>
+                    <Printer size={13} />
+                    Print
+                  </button>
+                  <button type="button" onClick={downloadHtml} disabled={!scoped.length} className={ui.buttonSecondary}>
+                    <Download size={13} />
+                    HTML
+                  </button>
+                  <button type="button" onClick={downloadCsv} disabled={!scoped.length} className={ui.buttonSecondary}>
+                    <FileSpreadsheet size={13} />
+                    CSV
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
+                <label className="block">
+                  <span className={ui.label}>Report title</span>
+                  <input className={`${ui.input} mt-2`} value={settings.title} onChange={(e) => update({ title: e.target.value })} />
+                </label>
+                <label className="block">
+                  <span className={ui.label}>Prepared for</span>
+                  <input
+                    className={`${ui.input} mt-2`}
+                    placeholder={selected.organisation ?? "Organisation name"}
+                    value={settings.client}
+                    onChange={(e) => update({ client: e.target.value })}
+                  />
+                </label>
+                <label className="block">
+                  <span className={ui.label}>Prepared by</span>
+                  <input
+                    className={`${ui.input} mt-2`}
+                    placeholder="Analyst or team"
+                    value={settings.assessor}
+                    onChange={(e) => update({ assessor: e.target.value })}
+                  />
+                </label>
+                <div className="flex flex-col justify-end gap-2">
+                  <label className="flex items-center gap-2 text-xs text-slate-400">
+                    <input type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
+                    Include closed findings
+                  </label>
+                  <div className="flex rounded-lg border border-slate-800 bg-inset p-0.5">
+                    {(
+                      [
+                        ["mindmap", "Mind map", Network],
+                        ["flow", "Flow", Workflow],
+                      ] as const
+                    ).map(([mode, label, Icon]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setMapMode(mode)}
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition ${
+                          mapMode === mode ? "bg-surface text-cyan-300 shadow-sm" : "text-slate-500 hover:text-slate-200"
+                        }`}
+                      >
+                        <Icon size={12} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {scoped.length === 0 ? (
+            <div className={`${ui.panel} p-12 text-center text-sm text-slate-500`}>
+              Every finding in this report is closed. Tick "Include closed findings" to show them.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-inset p-4 sm:p-8">
+              <style>{REPORT_CSS}</style>
+              <ReportDocument
+                ref={reportRef}
+                findings={scoped}
+                settings={reportSettings}
+                mapMode={mapMode}
+                sources={[...new Set(scoped.map((finding) => finding.source_document).filter(Boolean))] as string[]}
+                onInvestigate={onInvestigate}
+              />
+            </div>
+          )}
+        </>
       )}
     </PageContainer>
+  );
+}
+
+function ReportCard({
+  entry,
+  active,
+  busy,
+  onOpen,
+  onDownload,
+}: {
+  entry: ReportEntry;
+  active: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onDownload: () => void;
+}) {
+  const counts = { HIGH: 0, MEDIUM: 0, LOW: 0 } as Record<Priority, number>;
+  for (const finding of entry.findings) if (isActive(finding)) counts[effectivePriority(finding)] += 1;
+  const when = entry.recordedAt ? new Date(entry.recordedAt).toLocaleDateString() : null;
+
+  return (
+    <div
+      className={`flex flex-col rounded-xl border bg-surface p-4 transition ${
+        active ? "border-cyan-400/40 ring-1 ring-cyan-400/20" : "border-slate-800 hover:border-slate-700"
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-400/15 bg-cyan-400/[0.06] text-cyan-300">
+          {entry.kind === "upload" ? <FileText size={16} /> : <PenLine size={16} />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold text-slate-200" title={entry.title}>
+            {entry.title}
+          </div>
+          <div className="truncate text-[11px] text-slate-500">
+            {[entry.organisation, entry.engagement].filter(Boolean).join(" · ") || "No organisation recorded"}
+          </div>
+          <div className="truncate text-[11px] text-slate-600">
+            {[entry.recordedBy ? `by ${entry.recordedBy}` : null, when].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-3 text-[11px]">
+        <span className="font-mono text-slate-300">{entry.findings.length} findings</span>
+        <span className="text-red-300">{counts.HIGH} high</span>
+        <span className="text-amber-300">{counts.MEDIUM} medium</span>
+        <span className="text-emerald-300">{counts.LOW} low</span>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onOpen} className={`${ui.buttonSecondary} py-2`}>
+          <Eye size={13} />
+          {active ? "Open" : "View"}
+        </button>
+        <button type="button" onClick={onDownload} disabled={busy} className={`${ui.buttonPrimary} py-2`}>
+          {busy ? <Loader2 size={13} className="animate-spin" /> : <FileDown size={13} />}
+          {busy ? "Making…" : "PDF"}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -556,7 +785,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
       </section>
 
       {/* 4. Detailed findings */}
-      <section className="ar-section">
+      <section className="ar-section ar-page">
         <SectionTitle number="4" title="Detailed findings" />
         {findings.map((finding, index) => (
           <FindingDetail key={finding.finding_id} finding={finding} index={index + 1} />
@@ -755,14 +984,6 @@ function FindingDetail({ finding, index }: { finding: Finding; index: number }) 
   );
 }
 
-/** Scope: everything, one organisation ("org:") or one report ("doc:"). */
-function inScope(finding: Finding, source: string): boolean {
-  if (source === ALL_SOURCES) return true;
-  if (source.startsWith("org:")) return finding.report.organisation === source.slice(4);
-  if (source.startsWith("doc:")) return finding.source_document === source.slice(4);
-  return true;
-}
-
 /** Engagement, testing firm, test date and uploaders of the findings in scope. */
 function metaRows(findings: Finding[]): [string, string][] {
   const distinct = (pick: (finding: Finding) => string | null) =>
@@ -883,6 +1104,9 @@ const REPORT_CSS = `
 .astra-report *{box-sizing:border-box}
 .astra-report b{font-weight:650}
 .ar-standalone{margin:0;background:#e9edf3;padding:24px}
+.astra-report.ar-exporting{box-shadow:none;border-radius:0;max-width:760px;padding:0 6px;font-size:12px}
+.ar-exporting .ar-cover{min-height:1020px}
+.ar-exporting .ar-section{padding-top:8px}
 .ar-brand{display:flex;align-items:center;gap:12px}
 .ar-brand-name{font-family:Manrope,"Manrope Variable",Inter,sans-serif;font-weight:800;letter-spacing:.18em;font-size:15px;color:var(--brand)}
 .ar-brand-sub{font-size:10.5px;color:var(--muted);letter-spacing:.02em}
@@ -922,7 +1146,7 @@ const REPORT_CSS = `
 .ar-top li{margin:0 0 10px}
 .ar-top-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ar-top-why{font-size:12px;color:var(--muted);margin-top:2px}
-.ar-tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:2px 7px;border-radius:4px;color:#fff;vertical-align:middle}
+.ar-tag{display:inline-flex;align-items:center;justify-content:center;height:17px;line-height:1;font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:0 7px;border-radius:4px;color:#fff;vertical-align:middle}
 .ar-tag-high{background:var(--high)}.ar-tag-medium{background:#e19a0b}.ar-tag-low{background:var(--low)}
 .ar-table{width:100%;border-collapse:collapse;font-size:11.5px;margin:10px 0}
 .ar-table th{background:var(--soft);text-align:left;font-weight:700;color:var(--ink2);padding:7px 8px;border-bottom:1px solid var(--line);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}

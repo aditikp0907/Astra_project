@@ -1,4 +1,4 @@
-from app.persistence.database import get_connection
+from app.persistence.database import get_connection, table_columns
 
 
 def initialize_database() -> None:
@@ -246,10 +246,7 @@ FINDINGS_ADDED_COLUMNS = {
 
 def _upgrade_findings_table(connection) -> None:
     """Add any missing columns to an existing findings table."""
-    finding_columns = {
-        row["name"]
-        for row in connection.execute("PRAGMA table_info(findings)")
-    }
+    finding_columns = table_columns(connection, "findings")
 
     if not finding_columns:
         return

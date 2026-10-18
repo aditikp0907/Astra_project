@@ -40,6 +40,21 @@ The first time you open ASTRA, a **guided tour** appears. Click **Next** to walk
 
 > **Just exploring?** On the empty **Command Center**, click **Load the demo environment**. It loads a fictional hospital with real vulnerabilities, assets and past decisions, and fetches live threat data, so every page has something to show. To remove it later, run this in PowerShell while ASTRA is running: `Invoke-RestMethod -Method Delete http://127.0.0.1:8000/api/demo`
 
+### Using an online ASTRA instead
+
+If someone has put ASTRA online for you (see the [Deployment Guide](DEPLOYMENT.md)), skip Steps 1 and 2:
+
+1. Open the link you were given, e.g. `https://astra-yourname.vercel.app`. If it says **Connecting to ASTRA…**, wait up to a minute while the free server wakes up.
+2. **Sign in** with the username and password your admin gave you.
+3. Click your name (top right) → **Change password** to choose your own password.
+4. Your **role** decides what you can do:
+   - **Analyst:** everything in this guide.
+   - **Viewer:** read only.
+   - **Admin:** also manages users, under your name → **Manage users**.
+5. "Uploaded by" and "Entered by" are filled from your account.
+6. Online, ASTRA reads **typed PDFs only**; scanned PDFs need ASTRA on your own computer.
+7. Click your name → **Sign out** when you are done on a shared computer.
+
 ---
 
 ## Part 2 — Bring findings in
@@ -83,7 +98,7 @@ Then choose:
 
 Below the upload form, the **Upload register** lists every report ever uploaded: when, for which organisation and engagement, the file, who uploaded it, how many findings it produced, and whether it succeeded. Use the **organisation filter** at its top right to see one client.
 
-> Names are as typed (ASTRA has no logins). The audit log also records where each upload came from.
+> On your own computer, names are as typed. On an online ASTRA with sign-in, "Uploaded by" is filled from your account and cannot be changed. The audit log also records where each upload came from.
 
 ### Step 8. Add a finding by hand (when there is no report)
 
@@ -222,24 +237,33 @@ Sidebar → **Risk Operations**.
 
 Sidebar → **Reports**.
 
-1. Fill in:
-   - **Report title**, e.g. "External Penetration Test — Risk Assessment".
-   - **Prepared for**: filled in automatically when you choose one organisation.
-   - **Prepared by**: you or your team.
-2. Choose the **Scope**: all findings, **one organisation**, or **one uploaded report**.
-3. Tick **Include closed findings** if remediated and false-positive findings should appear.
-4. Choose **Mind map** or **Flow** for the relationship diagram.
-5. Check the preview on the page. The report contains:
-   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source files.
+1. **Your reports** shows one card per uploaded report, newest first. Each card shows:
+   - the file name, organisation and engagement;
+   - who uploaded it and when;
+   - how many findings it has, split into high, medium and low.
+
+   Manually entered findings get their own card per organisation.
+2. To get a PDF straight away, click **PDF** on a card. ASTRA builds that report and downloads it as a PDF file, named after the organisation, the report and the date.
+3. To look first, click **View**. The report opens below the cards.
+4. Above the preview you can change:
+   - **Report title**;
+   - **Prepared for**, which is filled in from the report's organisation;
+   - **Prepared by**, which is you or your team;
+   - **Include closed findings**;
+   - **Mind map** or **Flow** for the relationship diagram.
+5. The report contains:
+   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source file.
    2. **Executive summary:** a plain-language overview, the priority split, the top five priorities with reasons, where ASTRA disagrees with the report's own severity and why, and a note on findings with little evidence.
    3. **Relationship mind map**.
    4. **Findings overview** table.
-   5. **Detailed findings:** evidence, score breakdown, reasons, recommendation and analyst notes for each finding.
+   5. **Detailed findings:** one page each, with evidence, score breakdown, reasons, recommendation and analyst notes.
    6. **Methodology:** how the score works, the sources, and the limitations.
-6. Export it:
-   - **Print / Save PDF**: in the print window choose **Save as PDF**.
+6. Download it with the buttons above the preview:
+   - **Download PDF**: a PDF file, ready to send.
+   - **Print**: the print window; choose **Save as PDF** there for a sharper, text-searchable PDF.
    - **HTML**: a single file that opens in any browser.
    - **CSV**: all findings as a spreadsheet.
+7. **Combined reports** under the cards put several reports together: all findings for one organisation, or everything in ASTRA.
 
 ---
 

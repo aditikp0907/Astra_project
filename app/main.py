@@ -66,6 +66,8 @@ from app.domain.models.enums import AnalystDecision, AstraPriority, FindingStatu
 from app.assets.inventory import InvalidAssetContext, list_assets, save_asset_context
 from app.demo.service import load_demo, remove_demo
 from app.persistence.database import get_connection
+from app.auth.routes import router as auth_router
+from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
     SecurityMiddleware,
@@ -100,6 +102,8 @@ app = FastAPI(
 
 # Create ASTRA tables on a fresh install; safe to run on every start.
 initialize_database()
+ensure_auth_schema()
+bootstrap_admin()
 
 
 # ==========================================
@@ -117,9 +121,12 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
     expose_headers=["X-Request-ID"],
 )
+
+
+app.include_router(auth_router)
 
 
 # ==========================================
@@ -315,6 +322,9 @@ async def assess_finding(request: AssessmentRequest, http_request: Request):
             "uploaded_by": raw_fields.get("entered_by"),
         }
     )
+    signed_in = getattr(http_request.state, "user", None)
+    if signed_in:
+        entry["uploaded_by"] = signed_in["display_name"]
     for key, value in (
         ("organisation", entry["organisation"]),
         ("engagement", entry["engagement"]),
@@ -1081,6 +1091,11 @@ async def upload_document(
             "notes": notes,
         }
     )
+    # With sign-in on, the uploader is the signed-in account, not a name
+    # typed into the form.
+    signed_in = getattr(request.state, "user", None)
+    if signed_in:
+        metadata["uploaded_by"] = signed_in["display_name"]
     sha256 = hashlib.sha256(content).hexdigest()
     seen_before = previous_uploads(sha256)
     uploaded_at = record_upload(
@@ -1437,7 +1452,11 @@ def health():
 
     ocr = ocr_status()
     components["document_ocr"] = {
-        "status": "healthy" if ocr["available"] else "unavailable",
+        "status": (
+            "healthy"
+            if ocr["available"]
+            else "disabled" if ocr.get("disabled") else "unavailable"
+        ),
         "engine": ocr["engine"],
     }
     components["ai_extraction"] = {

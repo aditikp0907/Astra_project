@@ -13,13 +13,15 @@ import {
   Siren,
   Target,
   Upload,
+  Users as UsersIcon,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { HealthReport } from "../api/findings";
 import { AstraMark } from "./AstraMark";
-import { PAGES, STAGES } from "../lib/routes";
+import { STAGES, visiblePages } from "../lib/routes";
+import { getUser } from "../lib/auth";
 import type { Page } from "../lib/routes";
 import { CountBubble } from "./Badges";
 
@@ -36,6 +38,7 @@ export const PAGE_ICONS: Record<Page, LucideIcon> = {
   "risk-operations": Target,
   reports: FileText,
   "engine-health": Settings,
+  users: UsersIcon,
 };
 
 export type NavBadges = Partial<Record<Page, { value: number; tone: "neutral" | "alert" | "warn"; title: string }>>;
@@ -115,7 +118,7 @@ function NavContent({
   return (
     <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4" aria-label="Main">
       {STAGES.map(({ stage, label, step }) => {
-        const pages = PAGES.filter((info) => info.stage === stage);
+        const pages = visiblePages(getUser()?.role).filter((info) => info.stage === stage);
         return (
           <div key={stage} className="mb-5 last:mb-0">
             {!collapsed ? (

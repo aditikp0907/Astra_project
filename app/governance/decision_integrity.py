@@ -164,18 +164,20 @@ def _decision_snapshot(connection, decision) -> dict:
 
 
 def _already_flagged(connection, decision_id: int) -> bool:
-    return (
-        connection.execute(
-            """
-            SELECT 1 FROM prioritization_history
-            WHERE event_type = 'decision_invalidated'
-              AND json_extract(metadata, '$.decision_id') = ?
-            LIMIT 1
-            """,
-            (decision_id,),
-        ).fetchone()
-        is not None
-    )
+    # Read in Python rather than with json_extract(), which is SQLite-only.
+    rows = connection.execute(
+        """
+        SELECT metadata FROM prioritization_history
+        WHERE event_type = 'decision_invalidated'
+        """
+    ).fetchall()
+    for row in rows:
+        try:
+            if json.loads(row["metadata"] or "{}").get("decision_id") == decision_id:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
 
 
 def decision_status(finding, today: date | None = None) -> dict | None:

@@ -19,8 +19,9 @@ Controls (OWASP Top 10 references in brackets):
   request ID; clients receive only the ID.
 - Security and audit logging [A09] to logs/astra.log.
 
-Do not expose ASTRA beyond localhost without an authenticating reverse
-proxy; the API has no user accounts.
+Sign-in [A01/A07]: with ASTRA_AUTH=on (required when ASTRA is reachable
+beyond localhost) every API request except signing in needs a valid
+session token; viewers are read-only. See app/auth/service.py.
 """
 
 import logging
@@ -33,6 +34,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from fastapi import HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -52,7 +54,14 @@ UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 RATE_LIMITS = {
     "upload": (10, 60),
     "write": (120, 60),
+    # Slows down password guessing [A07].
+    "auth": (10, 60),
 }
+
+# Reachable without signing in when sign-in is on (ASTRA_AUTH=on).
+PUBLIC_PATHS = {"/api/auth/login", "/api/auth/config", "/api/health"}
+# The only changes a read-only viewer may make: to their own session.
+VIEWER_WRITE_PATHS = {"/api/auth/logout", "/api/auth/password"}
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -141,6 +150,8 @@ _rate_limiter = _RateLimiter()
 def _rate_group(request: Request) -> str | None:
     if request.method not in UNSAFE_METHODS:
         return None
+    if request.url.path == "/api/auth/login":
+        return "auth"
     if request.url.path.startswith(("/api/documents/upload", "/api/audit/")):
         return "upload"
     return "write"
@@ -258,6 +269,37 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 request_id,
             )
 
+        return await self._authenticate(request, request_id)
+
+    async def _authenticate(self, request: Request, request_id: str):
+        """Sign-in gate [A01/A07]; a no-op unless ASTRA_AUTH=on."""
+        from app.auth import service as auth
+
+        path = request.url.path
+        if not auth.auth_enabled() or not path.startswith("/api/") or path in PUBLIC_PATHS:
+            return None
+
+        token = auth.bearer_token(request.headers.get("authorization"))
+        user = await run_in_threadpool(auth.user_for_token, token)
+        if user is None:
+            return _error(401, "not_signed_in", "Sign in to continue.", request_id)
+
+        if (
+            user["role"] == "viewer"
+            and request.method in UNSAFE_METHODS
+            and path not in VIEWER_WRITE_PATHS
+        ):
+            security_log.warning(
+                "viewer write blocked user=%s path=%s", user["username"], path
+            )
+            return _error(
+                403,
+                "read_only",
+                "Your account can view ASTRA but not change it.",
+                request_id,
+            )
+
+        request.state.user = user
         return None
 
 

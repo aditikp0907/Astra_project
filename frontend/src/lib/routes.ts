@@ -14,7 +14,8 @@ export type Page =
   | "decision-lab"
   | "risk-operations"
   | "reports"
-  | "engine-health";
+  | "engine-health"
+  | "users";
 
 export type Stage = "overview" | "ingest" | "understand" | "decide" | "act" | "system";
 
@@ -25,6 +26,8 @@ export interface PageInfo {
   /** One line for the command palette. */
   hint: string;
   keywords?: string;
+  /** Shown only to admins of a deployment with sign-in. */
+  adminOnly?: boolean;
 }
 
 export const STAGES: { stage: Stage; label: string; step?: number }[] = [
@@ -49,7 +52,13 @@ export const PAGES: PageInfo[] = [
   { page: "risk-operations", title: "Risk Operations", stage: "act", hint: "Remediation actions, SLAs, attack paths", keywords: "remediation sla actions owner" },
   { page: "reports", title: "Reports", stage: "act", hint: "Export the remediation plan", keywords: "export print pdf report" },
   { page: "engine-health", title: "Engine Health", stage: "system", hint: "Backend, database and refresh status", keywords: "health status system" },
+  { page: "users", title: "Users", stage: "system", hint: "Who can sign in, and what they can do", keywords: "accounts login sign in roles admin password", adminOnly: true },
 ];
+
+/** The pages a user may see: admin-only pages need an admin account. */
+export function visiblePages(role: string | null | undefined): PageInfo[] {
+  return PAGES.filter((info) => !info.adminOnly || role === "admin");
+}
 
 export const PAGE_INFO = Object.fromEntries(PAGES.map((info) => [info.page, info])) as Record<
   Page,

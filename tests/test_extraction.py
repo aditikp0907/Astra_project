@@ -428,3 +428,28 @@ Recommendation - Upgrade to 2.4.51.
     finding = extract_findings(text)["findings"][0]
     assert finding["description"].endswith("CVE-2021-42013 (path traversal).")
     assert finding["remediation"] == "Upgrade to 2.4.51."
+
+
+def test_a_declared_finding_is_kept_even_without_ratings():
+    text = """\
+Finding 1: Default admin password
+Severity: High
+Host: 10.0.0.5
+
+Finding 2: Verbose error messages
+The application shows stack traces when an invalid ID is sent to /api/orders.
+Recommendation: show a generic error page.
+"""
+    titles = [f["title"] for f in extract_findings(text)["findings"]]
+    assert titles == ["Default admin password", "Verbose error messages"]
+
+
+def test_numbered_sections_still_need_finding_evidence():
+    text = """\
+1. Introduction
+This report describes the assessment carried out for the client in October.
+2. Weak TLS Configuration
+Severity: Low
+Host: 10.0.0.9
+"""
+    assert [f["title"] for f in extract_findings(text)["findings"]] == ["Weak TLS Configuration"]

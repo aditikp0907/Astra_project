@@ -18,6 +18,7 @@ import {
 import { effectivePriority, toFinding } from "../api/findings";
 import type { CanonicalFinding, Finding, Priority } from "../api/findings";
 import { getOrganisations } from "../api/uploads";
+import { getUser } from "../lib/auth";
 import { KevBadge, PriorityBadge } from "../components/Badges";
 import UploadHistory from "../components/UploadHistory";
 import FactorBar from "../components/FactorBar";
@@ -64,6 +65,7 @@ interface Capabilities {
   ai: boolean;
   model: string | null;
   ocr: string | null;
+  ocrDisabled: boolean;
 }
 
 interface Row {
@@ -128,7 +130,9 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const [historyKey, setHistoryKey] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const detailsComplete = Boolean(details.organisation.trim() && details.uploaded_by.trim());
+  // Signed in: the account is the uploader, so no name is typed.
+  const signedIn = getUser();
+  const detailsComplete = Boolean(details.organisation.trim() && (signedIn || details.uploaded_by.trim()));
   const setDetail = (field: keyof ReportDetails, value: string) =>
     setDetails((current) => ({ ...current, [field]: value }));
 
@@ -153,6 +157,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
           ai: ai?.status === "healthy",
           model: ai?.model ?? null,
           ocr: ocr?.status === "healthy" ? (ocr.engine ?? "OCR") : null,
+          ocrDisabled: ocr?.status === "disabled",
         });
       })
       .catch(() => setCapabilities(null));
@@ -268,7 +273,11 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   {capabilities.ai ? `AI extraction · ${capabilities.model}` : "Rule-based extraction"}
                 </Capability>
                 <Capability on={Boolean(capabilities.ocr)} icon={<ScanText size={11} />}>
-                  {capabilities.ocr ? `Scanned PDFs · ${capabilities.ocr}` : "No OCR engine"}
+                  {capabilities.ocr
+                    ? `Scanned PDFs · ${capabilities.ocr}`
+                    : capabilities.ocrDisabled
+                      ? "Typed PDFs only on this server"
+                      : "No OCR engine"}
                 </Capability>
               </div>
             )}
@@ -334,8 +343,9 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                     <DetailField
                       label="Uploaded by"
                       required
-                      value={details.uploaded_by}
+                      value={signedIn ? signedIn.display_name : details.uploaded_by}
                       placeholder="Your name"
+                      readOnly={Boolean(signedIn)}
                       onChange={(value) => setDetail("uploaded_by", value)}
                     />
                     <DetailField
@@ -405,7 +415,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                     title={detailsComplete ? undefined : "Enter the organisation and your name first"}
                   >
                     <Shield size={14} />
-                    {detailsComplete ? "Assess report" : "Enter organisation and your name to continue"}
+                    {detailsComplete ? "Assess report" : signedIn ? "Enter the organisation to continue" : "Enter organisation and your name to continue"}
                   </button>
                   {file && (
                     <button type="button" onClick={reset} className={ui.buttonSecondary}>
@@ -453,6 +463,7 @@ function DetailField({
   required,
   type = "text",
   list,
+  readOnly,
 }: {
   label: string;
   value: string;
@@ -461,6 +472,7 @@ function DetailField({
   required?: boolean;
   type?: "text" | "date";
   list?: string;
+  readOnly?: boolean;
 }) {
   return (
     <label className="block">
@@ -473,6 +485,8 @@ function DetailField({
         value={value}
         list={list}
         required={required}
+        readOnly={readOnly}
+        title={readOnly ? "Taken from your account" : undefined}
         maxLength={160}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}

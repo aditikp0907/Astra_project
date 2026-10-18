@@ -17,6 +17,7 @@ OCR engines, in order of preference:
 Pages are rendered with pypdfium2, so Poppler is not required.
 """
 
+import importlib.util
 import logging
 import os
 import re
@@ -107,17 +108,18 @@ def extract_pdf_document(file_path: str) -> dict[str, Any]:
     engine_name = None
 
     if scanned:
-        engine = _ocr_engine()
+        engine = _ocr_engine() if ocr_enabled() else None
 
         if engine is None:
             if len(scanned) == len(page_texts):
                 raise OCRUnavailableError(
-                    "This PDF is scanned (image-only) and no OCR engine is "
-                    "installed. Install rapidocr_onnxruntime or Tesseract."
+                    "This PDF is scanned (image-only), and OCR is not "
+                    "available on this server. Upload a PDF with selectable "
+                    "text, or run ASTRA where OCR is enabled."
                 )
             warnings.append(
                 f"{len(scanned)} page(s) contain no text layer and were "
-                "skipped because no OCR engine is installed."
+                "skipped because OCR is not available on this server."
             )
         else:
             engine_name, run_ocr = engine
@@ -168,13 +170,33 @@ def clean_text(text: str) -> str:
     return text.strip()
 
 
+def ocr_enabled() -> bool:
+    """ASTRA_OCR=off skips OCR, e.g. on a free server with 512 MB of memory."""
+    return os.getenv("ASTRA_OCR", "on").strip().lower() not in {"off", "0", "false", "no"}
+
+
 def ocr_status() -> dict[str, Any]:
-    """Which OCR engine scanned reports will use, for the health page."""
-    engine = _ocr_engine()
-    return {
-        "available": engine is not None,
-        "engine": engine[0] if engine else None,
-    }
+    """
+    Which OCR engine scanned reports will use, for the health page.
+
+    Checks what is installed without loading any model: the models take
+    hundreds of MB and are loaded only when a scanned page needs them.
+    """
+    if not ocr_enabled():
+        return {"available": False, "engine": None, "disabled": True}
+    if _ocr_engine.cache_info().currsize:  # already loaded
+        engine = _ocr_engine()
+        return {"available": engine is not None, "engine": engine[0] if engine else None}
+
+    if importlib.util.find_spec("rapidocr") is not None:
+        engine = "RapidOCR (English)"
+    elif importlib.util.find_spec("rapidocr_onnxruntime") is not None:
+        engine = "RapidOCR"
+    elif _find_tesseract():
+        engine = "Tesseract"
+    else:
+        engine = None
+    return {"available": engine is not None, "engine": engine}
 
 
 # ============================================================

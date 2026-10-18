@@ -4,6 +4,7 @@ import type { CanonicalFinding, Finding } from "../api/findings"
 import { Search, ShieldCheck } from "lucide-react"
 import { ui } from "../components/ui"
 import { API_ORIGIN } from "../lib/api";
+import { getUser } from "../lib/auth";
 
 interface FindingIntakeProps {
   onInvestigate: (finding: Finding) => void
@@ -48,7 +49,9 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
   const [availability, setAvailability] = useState("")
   const [organisation, setOrganisation] = useState(() => rememberedDetails().organisation)
   const [engagement, setEngagement] = useState("")
-  const [enteredBy, setEnteredBy] = useState(() => rememberedDetails().uploaded_by)
+  // Signed in: the account is who entered the finding.
+  const signedIn = getUser()
+  const [enteredBy, setEnteredBy] = useState(() => signedIn?.display_name ?? rememberedDetails().uploaded_by)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
 
@@ -209,6 +212,8 @@ export default function FindingIntake({ onInvestigate }: FindingIntakeProps) {
               </span>
               <input
                 value={enteredBy}
+                readOnly={Boolean(signedIn)}
+                title={signedIn ? "Taken from your account" : undefined}
                 onChange={(e) => setEnteredBy(e.target.value)}
                 placeholder="Your name"
                 maxLength={120}
