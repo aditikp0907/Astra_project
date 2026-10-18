@@ -36,15 +36,14 @@ class FindingRepository:
             # first, and the ON DELETE CASCADE foreign keys would then wipe
             # the finding's remediation actions, SLA, attack paths and
             # correlations on every re-score.
-            connection.execute(
-                f"""
-                INSERT INTO findings ({", ".join(columns)})
-                VALUES ({", ".join(":" + column for column in columns)})
-                ON CONFLICT(finding_id) DO UPDATE SET
-                    {updates}
-                """,
-                values,
+            # Column names are the fixed keys of _finding_row(); every value
+            # is a bound parameter.
+            query = (
+                f"INSERT INTO findings ({', '.join(columns)}) "  # nosec B608
+                f"VALUES ({', '.join(':' + column for column in columns)}) "
+                f"ON CONFLICT(finding_id) DO UPDATE SET {updates}"
             )
+            connection.execute(query, values)
 
             connection.execute(
                 "DELETE FROM intelligence_provenance WHERE finding_id = ?",
@@ -295,6 +294,15 @@ class FindingRepository:
 
         return findings
 
+    def index_by_fingerprint(self) -> dict:
+        """Stored report findings by finding_fingerprint()."""
+        index = {}
+        for finding in self.list_all():
+            fingerprint = finding_fingerprint(finding)
+            if fingerprint is not None:
+                index.setdefault(fingerprint, finding)
+        return index
+
     def list_prioritized(self) -> list[CanonicalFinding]:
         findings = self.list_all()
 
@@ -326,6 +334,7 @@ class FindingRepository:
             return None
 
         row = result["finding"]
+        raw_fields = json.loads(row["raw_fields"] or "{}")
 
         provenance = [
             IntelligenceProvenance(
@@ -351,6 +360,7 @@ class FindingRepository:
                 cwe_id=row["cwe_id"],
                 cvss_score=row["cvss_score"],
                 cvss_vector=row["cvss_vector"],
+                reported_severity=raw_fields.get("severity"),
             ),
 
             asset=AssetContext(
@@ -368,6 +378,7 @@ class FindingRepository:
             threat=ThreatContext(
                 epss_score=row["epss_score"],
                 kev_listed=_int_to_bool(row["kev_listed"]),
+                exploit_demonstrated=raw_fields.get("exploitation_demonstrated"),
                 exploited_in_wild=_int_to_bool(row["exploited_in_wild"]),
                 cti_available=_int_to_bool(row["cti_available"]),
                 attack_technique=row["attack_technique"],
@@ -410,7 +421,7 @@ class FindingRepository:
 
             source_name=row["source_name"],
             source_document=row["source_document"],
-            raw_fields=json.loads(row["raw_fields"]),
+            raw_fields=raw_fields,
             intelligence_provenance=provenance,
             extraction_confidence=row["extraction_confidence"],
             requires_review=bool(row["requires_review"]),
@@ -907,11 +918,24 @@ def _finding_row(finding: CanonicalFinding) -> dict:
         "extraction_confidence": finding.extraction_confidence,
         "requires_review": int(finding.requires_review),
 
-        "raw_fields": json.dumps(finding.raw_fields),
+        "raw_fields": json.dumps(_raw_fields(finding)),
 
         "created_at": finding.created_at.isoformat(),
         "updated_at": finding.updated_at.isoformat(),
     }
+
+def _raw_fields(finding: CanonicalFinding) -> dict:
+    """
+    Source fields, plus the report-derived scoring inputs that have no
+    column of their own (reported severity, exploitation by the assessor).
+    """
+    raw = dict(finding.raw_fields or {})
+    if finding.vulnerability.reported_severity:
+        raw["severity"] = finding.vulnerability.reported_severity
+    if finding.threat.exploit_demonstrated is not None:
+        raw["exploitation_demonstrated"] = finding.threat.exploit_demonstrated
+    return raw
+
 
 def _bool_to_int(value: bool | None) -> int | None:
     if value is None:
@@ -926,3 +950,49 @@ def _int_to_bool(value: int | None) -> bool | None:
 
 
 
+
+
+# ============================================================
+# Report re-uploads
+# ============================================================
+
+def finding_fingerprint(finding: CanonicalFinding) -> tuple | None:
+    """
+    Identity of a report finding across uploads: the organisation, its
+    title, the CVEs the report listed, and the asset and port it was
+    found on. None for
+    findings that did not come from a report.
+    """
+    if finding.source_name != "VAPT_REPORT":
+        return None
+
+    raw = finding.raw_fields or {}
+    title = re.sub(r"[^a-z0-9]", "", (finding.title or "").lower())
+    cves = tuple(sorted(
+        str(cve).upper()
+        for cve in (raw.get("cves") or [finding.vulnerability.cve_id])
+        if cve
+    ))
+    asset = (
+        finding.asset.asset_ip
+        or finding.asset.hostname
+        or ""
+    ).lower()
+
+    if not title and not cves:
+        return None
+
+    # Two organisations can share private addresses (10.0.0.5), so the
+    # organisation is part of a finding's identity.
+    organisation = (raw.get("organisation") or "").strip().lower()
+
+    return (organisation, title, cves, asset, finding.asset.port)
+
+
+def carry_over_history(existing: CanonicalFinding, new: CanonicalFinding) -> None:
+    """Make `new` an update of `existing`: same ID, review and lifecycle."""
+    new.finding_id = existing.finding_id
+    new.analyst_review = existing.analyst_review
+    new.status = existing.status
+    new.status_updated_at = existing.status_updated_at
+    new.created_at = existing.created_at

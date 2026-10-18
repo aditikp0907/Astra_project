@@ -1,258 +1,987 @@
+"""
+Rule-based VAPT finding extraction.
+
+Used when AI extraction is not configured (and as its fallback). It must
+work across report styles - consultancy reports with numbered finding
+sections, scanner exports with one row per issue, and short single-issue
+advisories - without inventing anything:
+
+1. Clean the text: drop the table of contents and running headers/footers.
+2. Split it into finding blocks at finding headings ("Finding 3: ...",
+   "VAPT-004 ...", "4.2 SQL Injection" followed by finding fields, or
+   "Title:" labels). Reports without headings fall back to one finding
+   per CVE table row, then to a single finding for the whole document.
+3. Read each block's fields from labels ("Severity: High", "CVSS Base
+   Score: 9.8", "Affected host: ...") rather than from stray words, so
+   "high availability" never becomes a HIGH severity.
+4. Keep a block only if it carries finding evidence (a severity rating,
+   CVE, CWE or CVSS, or a recognised vulnerability with a description or
+   recommendation). Methodology and scope sections are discarded.
+5. Merge duplicates (the summary table and the detail section of the same
+   finding) and keep the richer copy.
+
+Every value comes from the report text. Findings are always marked for
+analyst review.
+"""
+
+import ipaddress
 import re
 from typing import Any
 
+from app.extraction.cvss import base_score, find_vector
+
 
 CVE_PATTERN = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.IGNORECASE)
-CWE_PATTERN = re.compile(r"\bCWE-\d+\b", re.IGNORECASE)
-IP_PATTERN = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-CVSS_PATTERN = re.compile(
-    r"\bCVSS(?:\s*(?:v\d+(?:\.\d+)?|Score))?\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)\b",
+CWE_PATTERN = re.compile(r"\bCWE[-\s]?(\d{1,4})\b", re.IGNORECASE)
+IP_PATTERN = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w]|\.\d)")
+URL_PATTERN = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
+
+SEVERITY_WORDS = {
+    "critical": "CRITICAL",
+    "crit": "CRITICAL",
+    "high": "HIGH",
+    "medium": "MEDIUM",
+    "moderate": "MEDIUM",
+    "med": "MEDIUM",
+    "low": "LOW",
+    "informational": "INFO",
+    "information": "INFO",
+    "info": "INFO",
+    "none": "INFO",
+}
+_SEVERITY_ALT = (
+    r"critical|high|medium|moderate|low|informational|information|info|none"
+)
+
+# "Severity: High", "Risk Rating - Critical", "Overall Risk: Medium"
+SEVERITY_LABEL = re.compile(
+    rf"\b(?:severity|risk(?:\s+(?:rating|level|score))?|criticality|"
+    rf"overall\s+risk|threat\s+level|rating|priority)\s*(?:level)?\s*"
+    rf"[:\-=|]?\s*\(?({_SEVERITY_ALT})\b",
+    re.IGNORECASE,
+)
+# "SQL Injection (High)", "[CRITICAL] Remote code execution"
+SEVERITY_TAG = re.compile(
+    rf"[\[(]\s*({_SEVERITY_ALT})\s*[\])]", re.IGNORECASE
+)
+
+# "CVSS v3.1 Base Score: 9.8", "CVSS: 7.5", "CVSS Score 6.1 (Medium)",
+# never the "3.1" in "CVSS:3.1/AV:N/...".
+CVSS_SCORE = re.compile(
+    r"\bCVSS(?:\s*v?\s*[234](?:\.\d)?)?(?:\s+base)?(?:\s+score)?\s*[:=\-]?\s*"
+    r"(10(?:\.0)?|\d\.\d|\d)(?![\d./])",
+    re.IGNORECASE,
+)
+BASE_SCORE = re.compile(
+    r"\bbase\s+score\s*[:=\-]?\s*(10(?:\.0)?|\d\.\d)(?![\d./])",
+    re.IGNORECASE,
+)
+
+VULNERABILITY_TERMS = [
+    ("sql injection", "SQL Injection"),
+    ("sqli", "SQL Injection"),
+    ("cross-site scripting", "Cross-Site Scripting (XSS)"),
+    ("cross site scripting", "Cross-Site Scripting (XSS)"),
+    ("xss", "Cross-Site Scripting (XSS)"),
+    ("cross-site request forgery", "Cross-Site Request Forgery (CSRF)"),
+    ("csrf", "Cross-Site Request Forgery (CSRF)"),
+    ("server-side request forgery", "Server-Side Request Forgery (SSRF)"),
+    ("ssrf", "Server-Side Request Forgery (SSRF)"),
+    ("xml external entity", "XML External Entity (XXE)"),
+    ("xxe", "XML External Entity (XXE)"),
+    ("remote code execution", "Remote Code Execution"),
+    ("command injection", "Command Injection"),
+    ("os command injection", "OS Command Injection"),
+    ("code injection", "Code Injection"),
+    ("ldap injection", "LDAP Injection"),
+    ("template injection", "Server-Side Template Injection"),
+    ("insecure deserialization", "Insecure Deserialization"),
+    ("path traversal", "Path Traversal"),
+    ("directory traversal", "Directory Traversal"),
+    ("local file inclusion", "Local File Inclusion"),
+    ("remote file inclusion", "Remote File Inclusion"),
+    ("file upload", "Unrestricted File Upload"),
+    ("open redirect", "Open Redirect"),
+    ("authentication bypass", "Authentication Bypass"),
+    ("broken authentication", "Broken Authentication"),
+    ("broken access control", "Broken Access Control"),
+    ("authorization bypass", "Authorization Bypass"),
+    ("privilege escalation", "Privilege Escalation"),
+    ("insecure direct object reference", "Insecure Direct Object Reference (IDOR)"),
+    ("idor", "Insecure Direct Object Reference (IDOR)"),
+    ("session fixation", "Session Fixation"),
+    ("clickjacking", "Clickjacking"),
+    ("security misconfiguration", "Security Misconfiguration"),
+    ("sensitive data exposure", "Sensitive Data Exposure"),
+    ("information disclosure", "Information Disclosure"),
+    ("directory listing", "Directory Listing Enabled"),
+    ("missing security headers", "Missing Security Headers"),
+    ("weak ssl", "Weak SSL/TLS Configuration"),
+    ("weak tls", "Weak SSL/TLS Configuration"),
+    ("weak cipher", "Weak SSL/TLS Configuration"),
+    ("outdated software", "Outdated Software"),
+    ("unsupported software", "Unsupported Software"),
+    ("end of life", "Unsupported Software"),
+    ("weak password", "Weak Password Policy"),
+    ("default credentials", "Default Credentials"),
+    ("hardcoded credentials", "Hard-coded Credentials"),
+    ("hard-coded credentials", "Hard-coded Credentials"),
+    ("brute force", "Brute-Force Attack Possible"),
+    ("denial of service", "Denial of Service"),
+    ("buffer overflow", "Buffer Overflow"),
+    ("open port", "Unnecessary Open Port"),
+    ("anonymous ftp", "Anonymous FTP Access"),
+    ("smb signing", "SMB Signing Not Required"),
+    ("rce", "Remote Code Execution"),
+]
+
+# Section titles that are never findings, even when numbered.
+BOILERPLATE_TITLES = re.compile(
+    r"^(?:table of contents|contents|introduction|executive summary|summary|"
+    r"management summary|scope(?: of work)?|methodology|approach|"
+    r"testing methodology|tools used|tools|conclusion|conclusions|"
+    r"appendix|appendices|annexure|disclaimer|confidentiality|"
+    r"document (?:control|history|information)|revision history|"
+    r"version history|distribution list|glossary|references|"
+    r"risk rating(?: methodology| matrix| definitions?)?|severity (?:ratings?|definitions?)|"
+    r"(?:summary|overview|list) of (?:findings|vulnerabilities|observations)|"
+    r"findings(?: summary| overview)?|vulnerability summary|detailed findings|"
+    r"technical findings|recommendations?|limitations|assumptions|"
+    r"engagement (?:details|overview)|project (?:details|overview)|"
+    r"about (?:us|the report)|contact(?: details| information)?|sign[- ]?off|"
+    r"cvss|owasp top 10.*|target(?:s| details)?|timeline|team)$",
+    re.IGNORECASE,
+)
+
+# Identifiers that look like finding IDs but are not.
+NON_FINDING_ID_PREFIXES = {
+    "CVE", "CWE", "CAPEC", "CVSS", "ISO", "RFC", "TLS", "SSL", "PCI", "NIST",
+    "SP", "OWASP", "SOC", "TCP", "UDP", "HTTP", "PAGE", "FIG", "TABLE", "IPV",
+    "SHA", "MD", "AES", "RSA", "WIN", "KB", "MS", "SANS", "CIS",
+}
+
+FINDING_KEYWORD_HEADING = re.compile(
+    r"^(?:finding|vulnerability|vuln|issue|observation|weakness)\s*"
+    r"(?:#|no\.?|number|id)?\s*[:\-]?\s*([A-Z]{0,6}[-_]?\d{1,4}(?:[.\-_]\d{1,3})?)"
+    r"\s*[:.\-)|]*\s*(.{3,160})?$",
+    re.IGNORECASE,
+)
+ID_HEADING = re.compile(
+    r"^\[?([A-Z]{1,8}[-_]\d{1,4}(?:[-_.]\d{1,3})?)\]?\s*[:.\-)|]?\s+(.{4,160})$"
+)
+NUMBERED_HEADING = re.compile(
+    r"^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+([A-Za-z][^\n]{3,120})$"
+)
+TITLE_LABEL = re.compile(
+    r"^(?:finding|vulnerability|issue|observation)?\s*"
+    r"(?:title|name)\s*[:\-]\s*(.{3,160})$",
+    re.IGNORECASE,
+)
+
+# Field labels that end a multi-line section such as a description.
+FIELD_LABELS = (
+    r"description|summary|details|observation|overview|impact|business impact|"
+    r"technical impact|risk|severity|risk rating|cvss(?:[^\n:]{0,20})?|cwe|cve|"
+    r"affected (?:hosts?|assets?|systems?|urls?|endpoints?|components?|"
+    r"software|products?|versions?|parameters?)|hosts?|assets?|targets?|"
+    r"urls?|endpoints?|ip address(?:es)?|ports?|protocol|services?|"
+    r"recommendations?|remediation|mitigation|solution|fix|"
+    r"proof of concept|poc|evidence|steps to reproduce|reproduction steps|"
+    r"references?|status|likelihood|ease of exploitation|category|owasp"
+)
+# "Label:" or "Label - value"; never "CVE-2021-..." at the start of a line.
+LABEL_SEPARATOR = r"\s*(?::|-\s|–\s)"
+LABEL_LINE = re.compile(rf"^(?:{FIELD_LABELS}){LABEL_SEPARATOR}", re.IGNORECASE)
+
+# Phrases that state the tester actually exploited the issue.
+EXPLOITED_PHRASES = re.compile(
+    r"\b(?:successfully exploited|was exploited|were exploited|"
+    r"exploitation was (?:successful|confirmed)|confirmed (?:to be )?exploitable|"
+    r"(?:we|tester|the tester|the team|consultant|ASTRA) (?:was|were) able to "
+    r"(?:exploit|execute|extract|dump|retrieve|access|bypass|obtain|read|gain|upload|"
+    r"escalate|log ?in|log on|authenticate|compromise|take over|modify|download|"
+    r"impersonate|hijack|inject|run)|"
+    r"proof[- ]of[- ]concept (?:exploit )?(?:was )?(?:successful|executed|confirmed)|"
+    r"shell was obtained|obtained a (?:reverse )?shell|gained (?:remote )?(?:shell|access))\b",
+    re.IGNORECASE,
+)
+NEGATION = re.compile(
+    r"\b(?:not|no|never|unable|could not|couldn't|was not|were not|"
+    r"without|failed to)\b[^.\n]{0,40}$",
+    re.IGNORECASE,
+)
+
+TOC_LINE = re.compile(r"^.{3,120}?(?:\.{4,}|\s(?:\.\s){3,}|…{2,})\s*\d{1,4}$")
+PAGE_FOOTER = re.compile(
+    r"^(?:page\s*\d+(?:\s*(?:of|/)\s*\d+)?|\d+\s*(?:of|/)\s*\d+|- ?\d+ ?-)$",
     re.IGNORECASE,
 )
 
 
-SEVERITIES = {
-    "critical": "CRITICAL",
-    "high": "HIGH",
-    "medium": "MEDIUM",
-    "moderate": "MEDIUM",
-    "low": "LOW",
-    "informational": "INFO",
-    "info": "INFO",
-}
-
-
-VULNERABILITY_TERMS = [
-    "sql injection",
-    "cross-site scripting",
-    "xss",
-    "command injection",
-    "code injection",
-    "path traversal",
-    "directory traversal",
-    "authentication bypass",
-    "broken authentication",
-    "authorization bypass",
-    "insecure direct object reference",
-    "idor",
-    "security misconfiguration",
-    "sensitive data exposure",
-    "outdated software",
-    "weak password",
-    "default credentials",
-    "open port",
-    "remote code execution",
-    "rce",
-]
-
-
-def _unique(values: list[str]) -> list[str]:
-    return list(dict.fromkeys(values))
-
-
-def _extract_severity(text: str) -> str | None:
-    matches = []
-
-    for keyword, normalized in SEVERITIES.items():
-        for match in re.finditer(
-            rf"\b{re.escape(keyword)}\b",
-            text,
-            re.IGNORECASE,
-        ):
-            matches.append((match.start(), normalized))
-
-    if not matches:
-        return None
-
-    # Use the first severity only when it occurs in a finding-like
-    # sentence containing vulnerability-related terminology.
-    for position, severity in matches:
-        window = text[max(0, position - 150):position + 150].lower()
-
-        if any(term in window for term in VULNERABILITY_TERMS):
-            return severity
-
-    return None
-
-
-def _extract_vulnerability(text: str) -> str | None:
-    lower_text = text.lower()
-
-    for term in VULNERABILITY_TERMS:
-        if term in lower_text:
-            return term.upper()
-
-    return None
-
+# ============================================================
+# Entry point
+# ============================================================
 
 def extract_findings(text: str) -> dict[str, Any]:
     if not text or not text.strip():
         return {
             "findings_found": 0,
             "findings": [],
+            "document_classification": "no_identifiable_vulnerability_finding",
+            "extraction_method": "rules",
+            "warnings": [],
         }
 
-    cves = _unique(
-        match.upper()
-        for match in CVE_PATTERN.findall(text)
-    )
+    cleaned = _clean_document(text)
+    scope_exposure = _scope_exposure(cleaned)
 
-    cwes = _unique(
-        match.upper()
-        for match in CWE_PATTERN.findall(text)
-    )
+    blocks, strategy = _segment(cleaned)
+    findings = []
 
-    ips = _unique(IP_PATTERN.findall(text))
+    for title, body in blocks:
+        finding = _parse_block(
+            title, body, scope_exposure, row=strategy == "table_rows"
+        )
+        if finding is not None:
+            findings.append(finding)
 
-    cvss_scores = []
+    findings = _merge_duplicates(findings, per_asset=strategy == "table_rows")
 
-    for match in CVSS_PATTERN.finditer(text):
-        try:
-            score = float(match.group(1))
-
-            if 0.0 <= score <= 10.0:
-                cvss_scores.append(score)
-
-        except ValueError:
-            continue
-
-    vulnerability = _extract_vulnerability(text)
-    severity = _extract_severity(text)
-
-    exposure = None
-    lower_text = text.lower()
-
-    if any(term in lower_text for term in [
-        "externally exposed",
-        "internet exposed",
-        "internet-facing",
-        "internet facing",
-        "publicly accessible",
-    ]):
-        exposure = "EXTERNAL"
-    elif any(term in lower_text for term in [
-        "internally exposed",
-        "internal network",
-        "internal only",
-    ]):
-        exposure = "INTERNAL"
-
-    cia_impact = {}
-
-    for dimension in ["confidentiality", "integrity", "availability"]:
-        match = re.search(
-            rf"{dimension}\s+impact\s*[:=]\s*(critical|high|medium|moderate|low|none)",
-            text,
-            re.IGNORECASE,
+    warnings: list[str] = []
+    if strategy == "document" and findings:
+        warnings.append(
+            "No finding headings were recognised; the report was read as a "
+            "single finding. Check that it does not describe several issues."
         )
 
+    for index, finding in enumerate(findings, start=1):
+        finding["report_index"] = index
+
+    return {
+        "findings_found": len(findings),
+        "findings": findings,
+        "document_classification": (
+            "potential_vulnerability_finding"
+            if findings
+            else "no_identifiable_vulnerability_finding"
+        ),
+        "extraction_method": "rules",
+        "segmentation": strategy,
+        "warnings": warnings,
+    }
+
+
+# ============================================================
+# Document cleaning
+# ============================================================
+
+def _clean_document(text: str) -> str:
+    lines = [line.strip() for line in text.splitlines()]
+
+    # Running headers and footers repeat on many pages ("Confidential -
+    # Acme Corp VAPT Report"). A short line seen 3+ times is boilerplate,
+    # unless it is a field value such as "Severity: High".
+    counts: dict[str, int] = {}
+    for line in lines:
+        if line and len(line) <= 90:
+            counts[line] = counts.get(line, 0) + 1
+
+    kept = []
+    for line in lines:
+        if not line:
+            kept.append("")
+            continue
+        if TOC_LINE.match(line) or PAGE_FOOTER.match(line):
+            continue
+        if (
+            counts.get(line, 0) >= 3
+            and not LABEL_LINE.match(line)
+            and not CVE_PATTERN.search(line)
+            and ":" not in line
+            and len(line.split()) > 1
+        ):
+            continue
+        kept.append(line)
+
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+
+def _scope_exposure(text: str) -> str | None:
+    """EXTERNAL/INTERNAL when the report states it is an external/internal test."""
+    head = text[:6000].lower()
+    test = (
+        r"(?:network\s+|infrastructure\s+|black[- ]box\s+)?"
+        r"(?:penetration\s+test(?:ing)?|pen[- ]?test|vapt|"
+        r"vulnerability\s+assessment|security\s+assessment)"
+    )
+    external = re.search(rf"\bexternal\s+{test}", head)
+    internal = re.search(rf"\binternal\s+{test}", head)
+    if external and not internal:
+        return "EXTERNAL"
+    if internal and not external:
+        return "INTERNAL"
+    return None
+
+
+# ============================================================
+# Segmentation
+# ============================================================
+
+def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
+    lines = text.splitlines()
+    starts: list[tuple[int, str]] = []
+
+    for index, line in enumerate(lines):
+        title = _heading_title(line, lines, index)
+        if title:
+            starts.append((index, title))
+
+    if any(title is not _SECTION_END for _index, title in starts):
+        blocks = []
+        for position, (start, title) in enumerate(starts):
+            if title is _SECTION_END:
+                continue
+            end = starts[position + 1][0] if position + 1 < len(starts) else len(lines)
+            body = "\n".join(lines[start + 1:end]).strip()
+            blocks.append(_summary_row(title, body))
+        return blocks, "headings"
+
+    rows = _cve_rows(lines)
+    if len(rows) >= 2:
+        return rows, "table_rows"
+
+    return [(None, text)], "document"
+
+
+# A non-finding section heading ("5. Conclusion"): it ends the finding
+# before it, so the conclusion is not read as part of the last finding.
+_SECTION_END = "\x00section"
+
+
+def _summary_row(title: str, body: str) -> tuple[str, str]:
+    """
+    "SQL Injection in Login Critical" from a summary table: move the
+    trailing rating into the body so the row merges with its detail
+    section and still carries its severity if there is none.
+    """
+    if len(body) < 60:
+        match = re.match(
+            r"^(.{3,}?)\s+(critical|high|medium|moderate|low|informational|info)$",
+            title,
+            re.IGNORECASE,
+        )
+        if match and len(match.group(1).split()) >= 2:
+            return match.group(1), f"Severity: {match.group(2)}\n{body}".strip()
+    return title, body
+
+
+def _heading_title(line: str, lines: list[str], index: int) -> str | None:
+    if not line or len(line) > 170:
+        return None
+
+    match = FINDING_KEYWORD_HEADING.match(line)
+    if match:
+        title = (match.group(2) or "").strip(" :-.|")
+        if not title:
+            title = _next_title(lines, index)
+        return title or f"Finding {match.group(1)}"
+
+    match = ID_HEADING.match(line)
+    if match:
+        prefix = re.split(r"[-_]", match.group(1))[0].upper()
+        if prefix not in NON_FINDING_ID_PREFIXES and _looks_like_title(match.group(2)):
+            if _block_has_fields(lines, index):
+                return match.group(2).strip(" :-.|")
+
+    match = TITLE_LABEL.match(line)
+    if match and _looks_like_title(match.group(1)):
+        return match.group(1).strip(" :-.|")
+
+    match = NUMBERED_HEADING.match(line)
+    if match:
+        title = match.group(2).strip(" :-.|")
+        if BOILERPLATE_TITLES.match(_strip_tags(title)):
+            return _SECTION_END
+        if _looks_like_title(title) and _block_has_fields(lines, index):
+            return title
+
+    return None
+
+
+def _next_title(lines: list[str], index: int) -> str | None:
+    for line in lines[index + 1:index + 3]:
+        line = line.strip()
+        if line and not LABEL_LINE.match(line) and _looks_like_title(line):
+            return line
+    return None
+
+
+def _looks_like_title(title: str) -> bool:
+    title = title.strip()
+    if len(title) < 3 or len(title) > 160:
+        return False
+    # A sentence ("The application was tested using...") is not a heading.
+    if title.endswith(".") and len(title.split()) > 8:
+        return False
+    if len(title.split()) > 16:
+        return False
+    return bool(re.search(r"[A-Za-z]{3}", title))
+
+
+def _block_has_fields(lines: list[str], index: int, window: int = 25) -> bool:
+    """Does a finding's typical evidence follow this line closely?"""
+    following = []
+    for line in lines[index + 1:index + 1 + window]:
+        if NUMBERED_HEADING.match(line) and following and _strong_evidence("\n".join(following)):
+            break
+        following.append(line)
+    return _strong_evidence("\n".join(following))
+
+
+def _strong_evidence(text: str) -> bool:
+    return bool(
+        SEVERITY_LABEL.search(text)
+        or CVSS_SCORE.search(text)
+        or find_vector(text)
+        or CVE_PATTERN.search(text)
+        or CWE_PATTERN.search(text)
+    )
+
+
+def _cve_rows(lines: list[str]) -> list[tuple[str | None, str]]:
+    """
+    Scanner-style tables: one finding per line that has a CVE and a rating
+    or a host. The row's text before the CVE is the plugin/issue name.
+    """
+    rows = []
+    for line in lines:
+        match = CVE_PATTERN.search(line)
+        if not match:
+            continue
+        if (
+            re.search(rf"\b(?:{_SEVERITY_ALT})\b", line, re.IGNORECASE)
+            or IP_PATTERN.search(line)
+            or _ROW_SCORE.search(line)
+        ):
+            name = line[:match.start()].strip(" |,;:-\t")
+            title = name if _looks_like_title(name) and len(name) <= 100 else None
+            rows.append((title, line))
+    return rows
+
+
+# A bare CVSS value in a table row, not part of an IP address or version.
+_ROW_SCORE = re.compile(r"(?<![\d.])(10\.0|\d\.\d)(?![\d.])")
+
+
+# ============================================================
+# Block parsing
+# ============================================================
+
+def _parse_block(
+    title: str | None,
+    body: str,
+    scope_exposure: str | None,
+    *,
+    row: bool = False,
+) -> dict[str, Any] | None:
+    # A table row repeats its title inside the row text.
+    full = body if row or not title else f"{title}\n{body}"
+
+    cves, ruled_out = _affirmed_cves(full)
+    cwes = _unique(f"CWE-{int(number)}" for number in CWE_PATTERN.findall(full))
+
+    severity = _severity(title, body, row=row)
+    cvss_vector = find_vector(full)
+    cvss_score, cvss_source = _cvss(full, cvss_vector)
+
+    if cvss_score is None and row:
+        row_text = IP_PATTERN.sub(" ", CVE_PATTERN.sub(" ", body))
+        match = _ROW_SCORE.search(row_text)
         if match:
-            value = match.group(1).upper()
-            if value == "MODERATE":
-                value = "MEDIUM"
-            cia_impact[dimension] = value
+            cvss_score, cvss_source = float(match.group(1)), "report"
 
-    # A document containing no identifiable vulnerability evidence
-    # is not automatically treated as a finding.
-    has_finding_evidence = bool(
-        cves
-        or cwes
-        or cvss_scores
-        or vulnerability
-        or ips
+    vulnerability = _vulnerability_term(title or "") or _vulnerability_term(body[:600])
+
+    description = _section(body, r"description|summary|details|observation|overview")
+    remediation = _section(
+        body, r"recommendations?|remediation|mitigation|solution|fix|suggested fix"
+    )
+    impact_text = _section(body, r"(?:business |technical )?impact")
+    proof = _section(
+        body, r"proof of concept|poc|evidence|steps to reproduce|reproduction steps"
     )
 
-    if not has_finding_evidence:
-        return {
-            "findings_found": 0,
-            "findings": [],
-            "document_classification": "no_identifiable_vulnerability_finding",
-        }
+    # Keep only blocks that are findings, not report boilerplate.
+    has_rating = severity is not None or cvss_score is not None
+    has_identifier = bool(cves or cwes or cvss_vector)
+    has_described_issue = bool(vulnerability and (description or remediation))
 
-    ports = sorted(set(
-        int(match)
-        for match in re.findall(r"\b(?:port|tcp|udp)\s*[:=]?\s*(\d{1,5})\b", text, re.IGNORECASE)
-        if 1 <= int(match) <= 65535
-    ))
+    if not (has_rating or has_identifier or has_described_issue):
+        return None
 
-    urls = sorted(set(
-        re.findall(r"https?://[^\s)\]>]+", text, re.IGNORECASE)
-    ))
+    if title and BOILERPLATE_TITLES.match(_strip_tags(title)) and not has_identifier:
+        return None
 
-    authentication_required = None
+    clean_title = _clean_title(title) if title else None
+    if not clean_title:
+        clean_title = vulnerability or (
+            f"Vulnerability {cves[0]}" if cves else "Unidentified finding"
+        )
 
-    if re.search(
-        r"\b(no authentication|unauthenticated|without authentication|authentication not required)\b",
-        text,
-        re.IGNORECASE,
-    ):
-        authentication_required = False
-    elif re.search(
-        r"\b(authentication required|authenticated|requires authentication)\b",
-        text,
-        re.IGNORECASE,
-    ):
-        authentication_required = True
+    ips = _ips(full)
+    urls = _unique(url.rstrip(".,;:") for url in URL_PATTERN.findall(full))
+    hostnames = _hostnames(body, urls)
+    ports = _ports(full, urls)
 
-    product = None
-    version = None
-
-    product_match = re.search(
-        r"(?:product|application|software|service)\s*[:=]\s*([^\n,;]+)",
-        text,
-        re.IGNORECASE,
+    exposure = _exposure(full) or scope_exposure
+    exposure_source = (
+        "finding" if _exposure(full) else ("report scope" if scope_exposure else None)
     )
 
-    if product_match:
-        product = product_match.group(1).strip()
+    product, version = _product_version(body)
 
-    version_match = re.search(
-        r"(?:version|ver\.)\s*[:=]?\s*([0-9]+(?:\.[0-9]+){1,3})",
-        text,
-        re.IGNORECASE,
-    )
-
-    if version_match:
-        version = version_match.group(1)
-
-    remediation = None
-
-    remediation_match = re.search(
-        r"(?:remediation|recommendation|mitigation|solution)\s*[:=]\s*([^\n]+)",
-        text,
-        re.IGNORECASE,
-    )
-
-    if remediation_match:
-        remediation = remediation_match.group(1).strip()
-
-    references = sorted(set(
-        re.findall(r"https?://[^\s)\]>]+", text, re.IGNORECASE)
-    ))
+    exploitation_demonstrated = _exploited(full)
 
     finding = {
-        "title": vulnerability,
-        "vulnerability": vulnerability,
+        "title": clean_title,
+        "vulnerability": vulnerability or clean_title,
+        "description": description or impact_text or _first_paragraph(body),
         "cves": cves,
         "cwes": cwes,
-        "cvss_scores": _unique([str(score) for score in cvss_scores]),
+        "cvss_scores": [f"{cvss_score:g}"] if cvss_score is not None else [],
+        "cvss_vector": cvss_vector,
+        "cvss_source": cvss_source,
         "severity": severity,
         "asset_ips": ips,
+        "hostnames": hostnames,
         "exposure": exposure,
-        "cia_impact": cia_impact or None,
+        "exposure_source": exposure_source,
+        "cia_impact": _cia(full) or None,
         "ports": ports,
+        "protocol": _protocol(full),
         "urls": urls,
         "product": product,
         "version": version,
-        "authentication_required": authentication_required,
+        "authentication_required": _authentication(full),
+        "exploitation_demonstrated": exploitation_demonstrated,
+        "impact": impact_text,
         "remediation": remediation,
-        "references": references,
-        "evidence": text[:2000].strip(),
-        "requires_review": not bool(cves),
+        "proof_of_concept": proof,
+        "references": urls,
+        "evidence": full[:2000].strip(),
+        "extraction_method": "rules",
+        "extraction_confidence": _confidence(
+            clean_title != "Unidentified finding",
+            severity,
+            cvss_score,
+            cves,
+            ips or hostnames or urls,
+            remediation,
+        ),
+        "requires_review": True,
     }
 
-    return {
-        "findings_found": 1,
-        "findings": [finding],
-        "document_classification": "potential_vulnerability_finding",
-    }
+    if ruled_out:
+        # Kept visible for the analyst, never scored.
+        finding["ruled_out_cves"] = ruled_out
+
+    return finding
+
+
+# "not vulnerable to CVE-...", "CVE-... was patched", "false positive"
+_CVE_NEGATION_BEFORE = re.compile(
+    r"\b(?:not|no longer|isn't|is not|are not|was not|were not)\s+"
+    r"(?:\w+\s+){0,2}(?:vulnerable|affected|exploitable|susceptible|impacted)"
+    r"(?:\s+\w+){0,3}\s*(?:to|by)?[^.\n]{0,40}$"
+    r"|\b(?:false positive|ruled out|patched against|mitigated against)[^.\n]{0,40}$",
+    re.IGNORECASE,
+)
+_CVE_NEGATION_AFTER = re.compile(
+    r"^[^.\n]{0,40}?\b(?:(?:has|have|had) been|was|were|is|are)\s+"
+    r"(?:already\s+)?(?:patched|remediated|fixed|mitigated|resolved|not exploitable|"
+    r"a false positive|ruled out)\b",
+    re.IGNORECASE,
+)
+
+
+def _affirmed_cves(text: str) -> tuple[list[str], list[str]]:
+    """
+    CVEs the finding says the asset is affected by, and CVEs it explicitly
+    rules out ("the host is not vulnerable to CVE-2021-44228"). A CVE ruled
+    out everywhere it is mentioned is not attached to the finding, so a
+    reference to a famous KEV entry cannot raise the priority.
+    """
+    affirmed: list[str] = []
+    ruled_out: list[str] = []
+
+    for match in CVE_PATTERN.finditer(text):
+        cve = match.group(0).upper()
+        before = text[max(0, match.start() - 120):match.start()]
+        sentence_start = max(before.rfind(". "), before.rfind("\n"))
+        before = before[sentence_start + 1:]
+        after = text[match.end():match.end() + 80]
+
+        if _CVE_NEGATION_BEFORE.search(before) or _CVE_NEGATION_AFTER.search(after):
+            ruled_out.append(cve)
+        else:
+            affirmed.append(cve)
+
+    affirmed = _unique(affirmed)
+    ruled_out = [cve for cve in _unique(ruled_out) if cve not in affirmed]
+    return affirmed, ruled_out
+
+
+def _severity(title: str | None, body: str, *, row: bool = False) -> str | None:
+    for text in (body[:1500], title or ""):
+        match = SEVERITY_LABEL.search(text)
+        if match:
+            return SEVERITY_WORDS[match.group(1).lower()]
+
+    if title:
+        match = SEVERITY_TAG.search(title)
+        if match:
+            return SEVERITY_WORDS[match.group(1).lower()]
+        # "SQL Injection - High" / "High: SQL Injection"
+        match = re.search(
+            rf"(?:^|[-–|:]\s*)({_SEVERITY_ALT})\s*$|^({_SEVERITY_ALT})\s*[-–|:]",
+            title,
+            re.IGNORECASE,
+        )
+        if match:
+            word = match.group(1) or match.group(2)
+            return SEVERITY_WORDS[word.lower()]
+
+    # A table row: "CVE-2021-44228 | Critical | 10.0 | 10.0.0.5"
+    if row:
+        match = re.search(rf"\b({_SEVERITY_ALT})\b", body, re.IGNORECASE)
+        if match and match.group(1).lower() != "none":
+            return SEVERITY_WORDS[match.group(1).lower()]
+
+    return None
+
+
+def _cvss(text: str, vector: str | None) -> tuple[float | None, str | None]:
+    for pattern in (CVSS_SCORE, BASE_SCORE):
+        for match in pattern.finditer(text):
+            try:
+                score = float(match.group(1))
+            except ValueError:
+                continue
+            if 0.0 <= score <= 10.0:
+                return score, "report"
+
+    computed = base_score(vector)
+    if computed is not None:
+        return computed, "computed from report vector"
+
+    return None, None
+
+
+def _section(body: str, labels: str, limit: int = 900) -> str | None:
+    """Text under a label ("Recommendation: ..."), up to the next label."""
+    match = re.search(
+        rf"(?im)^(?:{labels})(?:{LABEL_SEPARATOR}\s*|\s*\n)(.*)$",
+        body,
+    )
+    if not match:
+        return None
+
+    collected = [match.group(1).strip()]
+    rest = body[match.end():].splitlines()
+
+    for line in rest:
+        stripped = line.strip()
+        if (
+            LABEL_LINE.match(stripped)
+            or FINDING_KEYWORD_HEADING.match(stripped)
+            or (NUMBERED_HEADING.match(stripped) and len(stripped) < 90)
+        ):
+            break
+        if not stripped and sum(len(part) for part in collected) > 200:
+            break
+        collected.append(stripped)
+        if sum(len(part) for part in collected) > limit:
+            break
+
+    text = re.sub(r"\s+", " ", " ".join(collected)).strip(" :-")
+    return text[:limit] or None
+
+
+def _first_paragraph(body: str) -> str | None:
+    """The first run of prose lines that are not "Label: value" fields."""
+    prose: list[str] = []
+    for line in body.splitlines():
+        line = line.strip()
+        if line and not LABEL_LINE.match(line) and len(line) > 30:
+            prose.append(line)
+        elif prose:
+            break
+    text = " ".join(prose)
+    return text[:900] if len(text) > 40 else None
+
+
+def _clean_title(title: str) -> str:
+    title = SEVERITY_TAG.sub("", title)
+    title = re.sub(
+        rf"\s*[-–|:]\s*(?:{_SEVERITY_ALT})\s*$", "", title, flags=re.IGNORECASE
+    )
+    title = re.sub(r"\s{2,}", " ", title)
+    return title.strip(" :-.|")
+
+
+def _strip_tags(title: str) -> str:
+    """A heading without severity tags or trailing punctuation."""
+    return re.sub(r"\s+", " ", _clean_title(title)).strip(" :-.|")
+
+
+def _vulnerability_term(text: str) -> str | None:
+    lower = text.lower()
+    for term, label in VULNERABILITY_TERMS:
+        if re.search(rf"(?<![a-z]){re.escape(term)}(?![a-z])", lower):
+            return label
+    return None
+
+
+def _ips(text: str) -> list[str]:
+    found = []
+    for match in IP_PATTERN.finditer(text):
+        value = match.group(0)
+        before = text[max(0, match.start() - 12):match.start()].lower()
+        # "version 2.4.49.1", "v1.2.3.4" and OIDs are not addresses.
+        if re.search(r"(?:version|ver\.?|v|build|release)\s*$", before):
+            continue
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError:
+            continue
+        if address.is_unspecified or address.is_multicast:
+            continue
+        found.append(value)
+    return _unique(found)
+
+
+HOST_LABEL = re.compile(
+    r"(?im)^(?:affected\s+(?:hosts?|assets?|systems?|servers?|urls?|endpoints?|"
+    r"applications?|targets?)|hosts?(?:name)?|targets?|assets?|servers?|"
+    r"domains?|applications?|endpoints?|location)\s*[:\-]\s*(.+)$"
+)
+HOSTNAME = re.compile(
+    r"\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})\b",
+    re.IGNORECASE,
+)
+NOT_HOSTNAME_SUFFIXES = (
+    ".php", ".asp", ".aspx", ".jsp", ".html", ".htm", ".js", ".css", ".json",
+    ".xml", ".txt", ".pdf", ".png", ".jpg", ".exe", ".dll", ".py", ".java",
+    ".config", ".log", ".zip", ".sh", ".cgi", ".do", ".action",
+)
+
+
+def _hostnames(body: str, urls: list[str]) -> list[str]:
+    names = []
+    for url in urls:
+        host = re.sub(r"^https?://", "", url, flags=re.IGNORECASE).split("/")[0]
+        host = host.split(":")[0].split("@")[-1]
+        if host and not IP_PATTERN.fullmatch(host):
+            names.append(host.lower())
+
+    for match in HOST_LABEL.finditer(body):
+        for candidate in HOSTNAME.findall(match.group(1)):
+            candidate = candidate.lower()
+            if candidate.endswith(NOT_HOSTNAME_SUFFIXES) or IP_PATTERN.fullmatch(candidate):
+                continue
+            if re.fullmatch(r"[\d.]+", candidate):
+                continue
+            names.append(candidate)
+
+    return _unique(names)
+
+
+def _ports(text: str, urls: list[str]) -> list[int]:
+    values = set()
+    for pattern in (
+        r"\bports?\s*(?:number)?\s*[:=#]?\s*(\d{1,5})\b",
+        r"\b(\d{1,5})\s*/\s*(?:tcp|udp)\b",
+        r"\b(?:tcp|udp)\s*[/:]\s*(\d{1,5})\b",
+    ):
+        for match in re.finditer(pattern, text, re.IGNORECASE):
+            values.add(int(match.group(1)))
+
+    for url in urls:
+        match = re.match(r"https?://[^/]+:(\d{1,5})", url, re.IGNORECASE)
+        if match:
+            values.add(int(match.group(1)))
+
+    return sorted(port for port in values if 1 <= port <= 65535)
+
+
+def _protocol(text: str) -> str | None:
+    match = re.search(r"\b(?:protocol|service)\s*[:\-]\s*([A-Za-z][\w/.-]{1,15})", text, re.IGNORECASE)
+    if match:
+        return match.group(1).upper()
+    if re.search(r"\b\d{1,5}\s*/\s*tcp\b", text, re.IGNORECASE):
+        return "TCP"
+    if re.search(r"\b\d{1,5}\s*/\s*udp\b", text, re.IGNORECASE):
+        return "UDP"
+    return None
+
+
+def _exposure(text: str) -> str | None:
+    lower = text.lower()
+    external = any(
+        term in lower
+        for term in (
+            "externally exposed", "internet exposed", "internet-exposed",
+            "internet-facing", "internet facing", "publicly accessible",
+            "publicly exposed", "exposed to the internet",
+            "accessible from the internet", "public-facing", "public facing",
+        )
+    )
+    internal = any(
+        term in lower
+        for term in (
+            "internally exposed", "internal network only", "internal only",
+            "internal-only", "not internet-facing", "not internet facing",
+            "not exposed to the internet", "only accessible internally",
+            "accessible only from the internal network",
+        )
+    )
+    if internal:
+        return "INTERNAL"
+    if external:
+        return "EXTERNAL"
+    return None
+
+
+def _cia(text: str) -> dict[str, str]:
+    impact = {}
+    for dimension in ("confidentiality", "integrity", "availability"):
+        match = re.search(
+            rf"{dimension}(?:\s+impact)?\s*[:=\-]\s*(critical|high|medium|moderate|low|none)\b",
+            text,
+            re.IGNORECASE,
+        )
+        if match:
+            value = match.group(1).upper()
+            impact[dimension] = "MEDIUM" if value == "MODERATE" else value
+    return impact
+
+
+def _authentication(text: str) -> bool | None:
+    if re.search(
+        r"\b(?:no authentication|unauthenticated|without (?:any )?authentication|"
+        r"authentication (?:is )?not required|pre-?auth(?:entication)?)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return False
+    if re.search(
+        r"\b(?:authentication (?:is )?required|requires (?:valid )?authentication|"
+        r"authenticated (?:user|attacker|session)|post-?auth(?:entication)?)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return True
+    return None
+
+
+def _product_version(body: str) -> tuple[str | None, str | None]:
+    product = None
+    version = None
+
+    match = re.search(
+        r"(?im)^(?:affected\s+)?(?:product|software|component|application\s+version|"
+        r"technology|platform)\s*[:\-]\s*([^\n,;]{2,80})$",
+        body,
+    )
+    if match:
+        product = match.group(1).strip()
+        inline = re.search(r"\s+v?(\d+(?:\.\d+){1,3}[a-z]?)\b", product)
+        if inline:
+            version = inline.group(1)
+            product = product[:inline.start()].strip() or product
+
+    match = re.search(
+        r"(?im)^(?:affected\s+)?(?:version|installed version|current version)\s*[:\-]\s*v?(\d+(?:\.\d+){1,3}[a-z]?)\b",
+        body,
+    )
+    if match:
+        version = match.group(1)
+
+    return product, version
+
+
+def _exploited(text: str) -> bool:
+    for match in EXPLOITED_PHRASES.finditer(text):
+        before = text[max(0, match.start() - 60):match.start()]
+        sentence_start = max(before.rfind("."), before.rfind("\n"))
+        if not NEGATION.search(before[sentence_start + 1:]):
+            return True
+    return False
+
+
+def _confidence(has_title, severity, cvss, cves, location, remediation) -> float:
+    score = 0.45
+    score += 0.1 if has_title else 0
+    score += 0.1 if severity else 0
+    score += 0.1 if cvss is not None else 0
+    score += 0.1 if cves else 0
+    score += 0.1 if location else 0
+    score += 0.05 if remediation else 0
+    return round(min(score, 0.9), 2)
+
+
+# ============================================================
+# Duplicates
+# ============================================================
+
+def _merge_duplicates(
+    findings: list[dict[str, Any]],
+    *,
+    per_asset: bool = False,
+) -> list[dict[str, Any]]:
+    """
+    One entry per finding. Reports list each finding twice - in the
+    summary table and in its detail section - so findings with the same
+    title are merged, keeping the more complete copy and any value only
+    the other copy had. Scanner rows are per asset: the same CVE on two
+    hosts is two findings.
+    """
+    merged: dict[tuple, dict[str, Any]] = {}
+    order: list[tuple] = []
+
+    for finding in findings:
+        key: tuple = (re.sub(r"[^a-z0-9]", "", finding["title"].lower()),)
+        if per_asset:
+            key += (
+                tuple(sorted(finding["cves"])),
+                tuple(finding["asset_ips"] or finding["hostnames"]),
+            )
+        if key not in merged:
+            merged[key] = finding
+            order.append(key)
+            continue
+
+        existing = merged[key]
+        richer, poorer = (
+            (finding, existing)
+            if _richness(finding) > _richness(existing)
+            else (existing, finding)
+        )
+        for field, value in poorer.items():
+            if richer.get(field) in (None, [], "", {}) and value not in (None, [], "", {}):
+                richer[field] = value
+        for field in ("cves", "cwes", "asset_ips", "hostnames", "ports", "urls"):
+            richer[field] = _unique([*richer.get(field, []), *poorer.get(field, [])])
+        merged[key] = richer
+
+    return [merged[key] for key in order]
+
+
+def _richness(finding: dict[str, Any]) -> int:
+    return sum(
+        1 for value in finding.values() if value not in (None, [], "", {}, False)
+    ) * 1000 + len(finding.get("evidence") or "")
+
+
+def _unique(values) -> list:
+    return list(dict.fromkeys(values))

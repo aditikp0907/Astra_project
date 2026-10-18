@@ -1,7 +1,8 @@
 ﻿import React, { useMemo, useState } from "react";
-import { AlertTriangle, BarChart3, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BarChart3, Network, ShieldAlert, Workflow } from "lucide-react";
 import type { Finding } from "../api/findings";
 import PageContainer from "../components/PageContainer";
+import RelationshipMap from "../components/RelationshipMap";
 
 interface RiskMatrixProps {
   findings: Finding[];
@@ -29,6 +30,7 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
 }) => {
   const [actionError, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mapMode, setMapMode] = useState<"mindmap" | "flow">("mindmap");
 
   // Data errors are derived during render; setting state inside useMemo
   // can trigger render loops.
@@ -252,6 +254,60 @@ const RiskMatrix: React.FC<RiskMatrixProps> = ({
                 Select a point to open its investigation.
               </span>
             </div>
+            {findings.length > validPoints.length && (
+              <p className="mt-3 text-[11px] text-slate-500">
+                {findings.length - validPoints.length} finding
+                {findings.length - validPoints.length === 1 ? " has" : "s have"} no CVSS score (typical for
+                web-application findings) and {findings.length - validPoints.length === 1 ? "is" : "are"} not
+                plotted here; they appear in the relationship map below.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-slate-800 bg-surface">
+          <div className="flex flex-col gap-3 border-b border-slate-800 px-6 py-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/80">
+                <Network size={13} />
+                Relationships
+              </div>
+              <h2 className="mt-2 text-lg font-medium text-white">How the findings connect</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
+                Assets, their findings, shared weaknesses and threat evidence. Findings that share a CWE or CVE
+                usually share a root cause, so one fix can close several. Hover to trace, click a finding to open it.
+              </p>
+            </div>
+            <div className="flex rounded-lg border border-slate-800 bg-inset p-0.5">
+              {(
+                [
+                  ["mindmap", "Mind map", Network],
+                  ["flow", "Flow", Workflow],
+                ] as const
+              ).map(([mode, label, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setMapMode(mode)}
+                  className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition ${
+                    mapMode === mode ? "bg-surface text-cyan-300 shadow-sm" : "text-slate-500 hover:text-slate-200"
+                  }`}
+                >
+                  <Icon size={12} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="p-4 sm:p-6">
+            <RelationshipMap
+              findings={findings}
+              mode={mapMode}
+              onOpen={(id) => {
+                const finding = findings.find((item) => item.finding_id === id);
+                if (finding) onInvestigate(finding);
+              }}
+            />
           </div>
         </section>
       </div>

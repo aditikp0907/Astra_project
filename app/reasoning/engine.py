@@ -14,8 +14,12 @@ The model combines four factors, each normalised to 0..1:
 Design rules (documented in docs/SCORING_MODEL.md):
 
 - Exploitation evidence is a hierarchy, not a sum: KEV listing or observed
-  exploitation means likelihood 1.0; otherwise EPSS decides. Evidence of the
-  same thing is never counted twice.
+  exploitation means likelihood 1.0; otherwise the stronger of EPSS and
+  exploitation demonstrated by the assessor decides. Evidence of the same
+  thing is never counted twice.
+- Findings without a CVSS score (most web-application findings) use the
+  severity the VAPT report assigned, at reduced confidence, instead of
+  the neutral default.
 - Business impact takes the highest of criticality, sensitivity and CIA
   impact, because they describe overlapping consequences.
 - Unknown is not "safe". A missing value uses a documented neutral default,
@@ -38,7 +42,7 @@ from app.domain.models.canonical_finding import (
 from app.domain.models.enums import AstraPriority
 
 
-MODEL_VERSION = "2.0"
+MODEL_VERSION = "2.1"
 
 WEIGHTS = {
     "technical_severity": 0.30,
@@ -63,6 +67,22 @@ EPSS_BANDS = [
 ]
 
 INTERNAL_EXPOSURE = 0.5         # internal assets remain reachable laterally
+
+# The assessor exploited the issue on this asset (a working proof of
+# concept). Strong, environment-specific evidence that the issue is
+# exploitable, but not that attackers are exploiting it: equal to the
+# "high" EPSS band and below KEV, and it does not trigger the KEV floor.
+DEMONSTRATED_LIKELIHOOD = 0.75
+
+# Report severity -> severity factor, used only without a CVSS score.
+# Each value sits inside the CVSS v3 range the rating stands for.
+REPORTED_SEVERITY = {
+    "CRITICAL": (0.95, "Critical"),
+    "HIGH": (0.8, "High"),
+    "MEDIUM": (0.55, "Medium"),
+    "LOW": (0.25, "Low"),
+    "INFO": (0.0, "Informational"),
+}
 
 LEVELS = {
     "none": 0.1,
@@ -161,6 +181,16 @@ def _technical_severity(finding, reasons):
     )
 
     if cvss is None:
+        reported = str(finding.vulnerability.reported_severity or "").strip().upper()
+        if reported == "INFORMATIONAL":
+            reported = "INFO"
+        if reported in REPORTED_SEVERITY:
+            value, label = REPORTED_SEVERITY[reported]
+            reasons.append(
+                f"{label} severity as rated in the VAPT report (no CVSS score)"
+            )
+            return value, "reported", f"Report rating: {label}"
+
         reasons.append("Technical severity unknown (no CVSS score)")
         return DEFAULT_SEVERITY, "default", "No CVSS score; midpoint default used"
 
@@ -188,12 +218,35 @@ def _exploitation_likelihood(finding, reasons):
         return 1.0, "observed", "Exploitation observed in the wild", True
 
     epss = _valid_number(threat.epss_score, 0.0, 1.0, "EPSS score", reasons)
+    demonstrated = threat.exploit_demonstrated is True
 
     if epss is not None:
         for minimum, value, reason in EPSS_BANDS:
             if epss >= minimum:
-                reasons.append(reason)
-                return value, "observed", f"EPSS {epss:.4f}", False
+                break
+        if demonstrated and DEMONSTRATED_LIKELIHOOD > value:
+            reasons.append(
+                "Exploitation was demonstrated on this asset during the assessment"
+            )
+            return (
+                DEMONSTRATED_LIKELIHOOD,
+                "observed",
+                f"Exploited by the assessor (EPSS {epss:.4f})",
+                False,
+            )
+        reasons.append(reason)
+        return value, "observed", f"EPSS {epss:.4f}", False
+
+    if demonstrated:
+        reasons.append(
+            "Exploitation was demonstrated on this asset during the assessment"
+        )
+        return (
+            DEMONSTRATED_LIKELIHOOD,
+            "observed",
+            "Exploited by the assessor during the test",
+            False,
+        )
 
     reasons.append("Exploitation likelihood unknown (no EPSS or KEV evidence)")
     return (
@@ -269,6 +322,12 @@ def _confidence(factors, finding) -> int:
         factor.weight for factor in factors if factor.source == "observed"
     )
 
+    # A report's severity rating is evidence, but coarser than a CVSS
+    # score and set by one assessor: it counts as half-observed.
+    observed_weight += sum(
+        factor.weight / 2 for factor in factors if factor.source == "reported"
+    )
+
     # An EPSS score without a KEV check is partial exploitation evidence:
     # it was measured, but known exploitation was not ruled out.
     likelihood = next(
@@ -278,6 +337,7 @@ def _confidence(factors, finding) -> int:
         likelihood.source == "observed"
         and finding.threat.kev_listed is None
         and finding.threat.exploited_in_wild is not True
+        and finding.threat.epss_score is not None
     ):
         observed_weight -= likelihood.weight / 2
 

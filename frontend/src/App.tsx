@@ -368,10 +368,12 @@ function Shell() {
     case "add-finding":
       content = (
         <FindingIntake
-          onInvestigate={() => {
+          onDataChanged={reloadFindings}
+          onInvestigate={(findingId?: string) => {
             reloadFindings();
-            navigate("findings");
+            navigate("findings", findingId ? { findingId } : undefined);
           }}
+          onOpenReports={() => navigate("reports")}
         />
       );
       break;
@@ -379,7 +381,12 @@ function Shell() {
       content = <ThreatIntelligence findings={activeFindings} onDataChanged={reloadFindings} />;
       break;
     case "reports":
-      content = <Reports findings={activeFindings} />;
+      content = (
+        <Reports
+          findings={findings}
+          onInvestigate={(findingId) => navigate("findings", { findingId })}
+        />
+      );
       break;
     case "engine-health":
       content = <EngineHealth />;

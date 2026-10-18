@@ -19,6 +19,9 @@ class VulnerabilityContext(BaseModel):
     cwe_id: str | None = None
     cvss_score: float | None = None
     cvss_vector: str | None = None
+    # The severity the VAPT report assigned (CRITICAL/HIGH/MEDIUM/LOW/INFO).
+    # Used only when there is no CVSS score; never replaces one.
+    reported_severity: str | None = None
 
 
 class AssetContext(BaseModel):
@@ -37,6 +40,8 @@ class AssetContext(BaseModel):
 class ThreatContext(BaseModel):
     epss_score: float | None = None
     kev_listed: bool | None = None
+    # The assessor exploited the issue on this asset during the test.
+    exploit_demonstrated: bool | None = None
     cti_available: bool | None = None
     exploited_in_wild: bool | None = None
     threat_actor: str | None = None

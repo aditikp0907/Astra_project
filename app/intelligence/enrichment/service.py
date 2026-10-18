@@ -7,8 +7,8 @@ from app.domain.models.canonical_finding import CanonicalFinding
 from app.domain.models.provenance import IntelligenceProvenance
 
 from app.enrichment.cve_service import get_cve
-from app.enrichment.epss_service import get_epss
-from app.enrichment.kev_service import get_kev
+from app.enrichment.epss_service import get_epss, get_epss_batch
+from app.enrichment.kev_service import fetch_kev_catalog, get_kev
 from app.knowledge.cpe_matcher import match_product
 
 
@@ -35,17 +35,102 @@ def _add_provenance(
     )
 
 
+# Enough to cover a finding such as "outdated Apache" without flooding
+# the feeds when a report pastes a whole advisory list into one finding.
+MAX_CANDIDATE_CVES = 15
+# Candidate CVEs shown to the analyst for a product/version match.
+MAX_CPE_CANDIDATES = 5
+
+
+async def select_primary_cve(
+    finding: CanonicalFinding,
+) -> list[AstraError]:
+    """
+    A finding that lists several CVEs ("Apache 2.4.49: CVE-2021-41773,
+    CVE-2021-42013") is as urgent as the worst of them. Choose the CVE
+    with the strongest exploitation evidence - CISA KEV first, then the
+    highest EPSS - as the one the finding is scored on, and keep the
+    others with their evidence for the analyst. A feed outage keeps the
+    report's first CVE.
+    """
+    cves = [
+        cve.upper()
+        for cve in dict.fromkeys(
+            [finding.vulnerability.cve_id, *(finding.raw_fields.get("cves") or [])]
+        )
+        if cve
+    ][:MAX_CANDIDATE_CVES]
+
+    if len(cves) < 2:
+        return []
+
+    errors: list[AstraError] = []
+    kev_listed: dict[str, bool | None] = {cve: None for cve in cves}
+
+    try:
+        catalog = await fetch_kev_catalog()
+        kev_listed = {cve: cve in catalog["by_cve"] for cve in cves}
+    except AstraError as error:
+        errors.append(error)
+
+    epss, epss_errors = await get_epss_batch(cves)
+    errors.extend(epss_errors)
+
+    def strength(cve: str):
+        return (
+            kev_listed.get(cve) is True,
+            (epss.get(cve) or {}).get("epss_score") or -1.0,
+            -cves.index(cve),
+        )
+
+    primary = max(cves, key=strength)
+
+    finding.vulnerability.cve_id = primary
+    finding.raw_fields["related_cves"] = [
+        {
+            "cve_id": cve,
+            "kev_listed": kev_listed.get(cve),
+            "epss_score": (epss.get(cve) or {}).get("epss_score"),
+            "primary": cve == primary,
+        }
+        for cve in cves
+    ]
+
+    if primary != cves[0]:
+        _add_provenance(
+            finding,
+            source="ASTRA_CVE_SELECTION",
+            fields=["cve_id"],
+            source_record_id=primary,
+            metadata={
+                "reason": (
+                    "Listed in CISA KEV"
+                    if kev_listed.get(primary)
+                    else "Highest EPSS of the CVEs in the finding"
+                ),
+                "candidates": cves,
+            },
+        )
+
+    return errors
+
+
 async def enrich_canonical_finding(
     finding: CanonicalFinding,
 ) -> tuple[CanonicalFinding, list[AstraError]]:
 
     errors: list[AstraError] = []
 
+    errors.extend(await select_primary_cve(finding))
+
     cve_id = finding.vulnerability.cve_id
 
     # ==========================================
-    # NO CVE -> TRY PRODUCT/VERSION CPE MATCHING
+    # NO CVE -> PRODUCT/VERSION CPE CANDIDATES
     # ==========================================
+    # A product and version usually match many CVEs, and the report did not
+    # say which apply. Attaching one would score the finding on a guess, so
+    # the matches are offered to the analyst as candidates, not used.
     if not cve_id:
 
         raw_fields = finding.raw_fields or {}
@@ -60,33 +145,31 @@ async def enrich_canonical_finding(
             )
 
             if matches:
-                best_match = matches[0]
-                matched_cve = best_match.get("cve_id")
-
-                if matched_cve:
-                    finding.vulnerability.cve_id = matched_cve
-                    cve_id = matched_cve
-
-                    _add_provenance(
-                        finding,
-                        source="NVD_CPE",
-                        fields=["cve_id"],
-                        source_record_id=matched_cve,
-                        metadata={
-                            "product": product,
-                            "version": version,
-                            "match_reason": best_match.get("match_reason"),
-                            "candidate_count": len(matches),
-                        },
-                    )
+                ranked = sorted(
+                    matches,
+                    key=lambda match: -(match.get("cvss_score") or 0),
+                )
+                finding.raw_fields["candidate_cves"] = [
+                    {
+                        "cve_id": match.get("cve_id"),
+                        "cvss_score": match.get("cvss_score"),
+                        "match_reason": match.get("match_reason"),
+                    }
+                    for match in ranked[:MAX_CPE_CANDIDATES]
+                ]
+                finding.raw_fields["candidate_cve_count"] = len(matches)
 
         if not cve_id:
+            candidates = finding.raw_fields.get("candidate_cve_count")
             errors.append(
                 AstraError(
                     code=AstraErrorCode.MISSING_DATA,
                     message=(
-                        "CVE ID is unavailable and no sufficiently "
-                        "specific product/version CPE match was found."
+                        f"The report gives no CVE. {candidates} CVEs match the "
+                        "product and version; confirm the one that applies."
+                        if candidates
+                        else "The report gives no CVE; the finding is scored "
+                        "on the report's own evidence."
                     ),
                     source="enrichment",
                     details={
@@ -115,6 +198,8 @@ async def enrich_canonical_finding(
 
         if cve_data.get("cvss_score") is not None:
             finding.vulnerability.cvss_score = cve_data["cvss_score"]
+            # NVD's score replaces the one read from the report.
+            finding.raw_fields["cvss_source"] = "NVD"
             cve_fields.append("cvss_score")
 
         if cve_data.get("cvss_vector"):

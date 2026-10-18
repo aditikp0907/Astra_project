@@ -39,8 +39,91 @@ export interface Finding {
   status: FindingStatus
   status_updated_at: string | null
   source_name: string | null
+  source_document: string | null
+  hostname: string | null
+  port: number | null
+  /** What the VAPT report itself said, kept beside ASTRA's assessment. */
+  report: ReportEvidence
   created_at: string | null
   updated_at: string | null
+}
+
+export interface RelatedCve {
+  cve_id: string
+  kev_listed: boolean | null
+  epss_score: number | null
+  primary: boolean
+}
+
+export interface ReportEvidence {
+  severity: string | null
+  exploitation_demonstrated: boolean
+  remediation: string | null
+  proof_of_concept: string | null
+  impact: string | null
+  cvss_source: string | null
+  extraction_method: string | null
+  related_cves: RelatedCve[]
+  ruled_out_cves: string[]
+  hostnames: string[]
+  urls: string[]
+  ports: number[]
+  // Who brought the report in, for which organisation and engagement.
+  organisation: string | null
+  engagement: string | null
+  uploaded_by: string | null
+  uploaded_at: string | null
+  assessor: string | null
+  test_date: string | null
+  first_uploaded_by: string | null
+  first_uploaded_at: string | null
+  // Findings entered by hand instead of uploaded.
+  entered_by: string | null
+  entered_at: string | null
+}
+
+function asStrings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : []
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value : null
+}
+
+export function toReportEvidence(
+  raw: Record<string, unknown> | null | undefined,
+): ReportEvidence {
+  const fields = raw ?? {}
+  return {
+    severity: asString(fields.severity),
+    exploitation_demonstrated: fields.exploitation_demonstrated === true,
+    remediation: asString(fields.remediation),
+    proof_of_concept: asString(fields.proof_of_concept),
+    impact: asString(fields.impact),
+    cvss_source: asString(fields.cvss_source),
+    extraction_method: asString(fields.extraction_method),
+    related_cves: Array.isArray(fields.related_cves)
+      ? (fields.related_cves as RelatedCve[])
+      : [],
+    ruled_out_cves: asStrings(fields.ruled_out_cves),
+    hostnames: asStrings(fields.hostnames),
+    urls: asStrings(fields.urls),
+    ports: Array.isArray(fields.ports)
+      ? fields.ports.filter((item): item is number => typeof item === "number")
+      : [],
+    organisation: asString(fields.organisation),
+    engagement: asString(fields.engagement),
+    uploaded_by: asString(fields.uploaded_by),
+    uploaded_at: asString(fields.uploaded_at),
+    assessor: asString(fields.assessor),
+    test_date: asString(fields.test_date),
+    first_uploaded_by: asString(fields.first_uploaded_by),
+    first_uploaded_at: asString(fields.first_uploaded_at),
+    entered_by: asString(fields.entered_by),
+    entered_at: asString(fields.entered_at),
+  }
 }
 
 /** Open or in remediation: the findings that still carry risk. */
@@ -58,7 +141,7 @@ export interface AssessmentFactor {
   value: number
   weight: number
   contribution: number
-  source: "observed" | "default"
+  source: "observed" | "reported" | "default"
   detail: string
 }
 
@@ -75,6 +158,8 @@ export interface CanonicalFinding {
   asset?: {
     asset_name: string | null
     asset_ip: string | null
+    hostname?: string | null
+    port?: number | null
     criticality: string | null
     internet_facing: boolean | null
     data_sensitivity: string | null
@@ -105,6 +190,8 @@ export interface CanonicalFinding {
   status?: FindingStatus | null
   status_updated_at?: string | null
   source_name?: string | null
+  source_document?: string | null
+  raw_fields?: Record<string, unknown> | null
   created_at?: string | null
   updated_at?: string | null
 }
@@ -139,7 +226,7 @@ export function toFinding(item: CanonicalFinding): Finding {
     cti_available: threat?.cti_available ?? null,
     attack_technique: threat?.attack_technique ?? null,
 
-    asset_name: asset?.asset_name ?? "Unnamed asset",
+    asset_name: asset?.asset_name ?? asset?.hostname ?? asset?.asset_ip ?? "Unnamed asset",
     asset_ip: asset?.asset_ip ?? null,
     internet_facing: asset?.internet_facing ?? null,
     asset_criticality: asset?.criticality ?? null,
@@ -164,6 +251,10 @@ export function toFinding(item: CanonicalFinding): Finding {
     status: item.status ?? "open",
     status_updated_at: item.status_updated_at ?? null,
     source_name: item.source_name ?? null,
+    source_document: item.source_document ?? null,
+    hostname: asset?.hostname ?? null,
+    port: asset?.port ?? null,
+    report: toReportEvidence(item.raw_fields),
     created_at: item.created_at ?? null,
     updated_at: item.updated_at ?? null,
   }

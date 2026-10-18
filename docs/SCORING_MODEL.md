@@ -1,4 +1,4 @@
-# ASTRA Scoring Model 2.0
+# ASTRA Scoring Model 2.1
 
 This document specifies how ASTRA calculates a priority for a vulnerability
 finding, why each design choice was made, and how the model was evaluated.
@@ -20,8 +20,8 @@ Each finding is described by four factors, each normalised to the range 0–1.
 
 | Factor | Weight | Evidence used | Default when unknown |
 |---|---:|---|---:|
-| Technical severity *S* | 0.30 | CVSS base score / 10 | 0.50 |
-| Exploitation likelihood *L* | 0.35 | CISA KEV, exploitation in the wild, EPSS | 0.30 |
+| Technical severity *S* | 0.30 | CVSS base score / 10; otherwise the report's severity rating | 0.50 |
+| Exploitation likelihood *L* | 0.35 | CISA KEV, exploitation in the wild, EPSS, exploitation demonstrated in the test | 0.30 |
 | Exposure *E* | 0.15 | Internet-facing (1.0) or internal (0.5) | 0.75 |
 | Business impact *B* | 0.20 | Highest of criticality, data sensitivity, CIA impact | 0.60 |
 
@@ -45,11 +45,37 @@ decides; pieces of evidence about the same thing are never added together.
 | 0.01–0.09 | 0.40 |
 | < 0.01 | 0.20 |
 
-3. No EPSS or KEV evidence → default 0.30.
+   If the assessor exploited the finding during the test (a working proof
+   of concept stated in the report), *L* is at least 0.75, the "high" EPSS
+   band. This is evidence that the issue is exploitable on this asset, not
+   that attackers are exploiting it, so it stays below KEV and does not
+   trigger the KEV guardrail (section 2.4).
+3. No EPSS, KEV or demonstration evidence → default 0.30.
 
 Bands keep the explanation readable ("high exploitation likelihood"). The
 evaluation found no measurable loss compared with using EPSS directly
 (section 5).
+
+### 2.1a Severity without a CVSS score
+
+Most web-application findings (SQL injection, XSS, IDOR, misconfigurations)
+have no CVE and often no CVSS score, only the report's rating. Model 2.0
+gave all of them the neutral 0.5 default, so a *Critical* SQL injection and
+a *Low* missing header scored the same. Model 2.1 uses the rating, at a
+value inside the CVSS v3 range the rating stands for:
+
+| Report severity | *S* | CVSS v3 range |
+|---|---:|---|
+| Critical | 0.95 | 9.0–10.0 |
+| High | 0.80 | 7.0–8.9 |
+| Medium | 0.55 | 4.0–6.9 |
+| Low | 0.25 | 0.1–3.9 |
+| Informational | 0.00 | 0.0 |
+
+A CVSS score, when present, always takes precedence, and a CVSS v3 vector
+without a score is converted with the FIRST formula
+(`app/extraction/cvss.py`). A report rating counts as half-observed for
+confidence, because it is coarser than a score and set by one assessor.
 
 ### 2.2 Business impact
 
@@ -96,7 +122,8 @@ evidence rather than defaults:
 confidence = 100 × Σ weight of factors with observed evidence
 ```
 
-An EPSS score without a KEV check counts as half-observed for the likelihood
+A report severity rating used in place of CVSS also counts as
+half-observed. An EPSS score without a KEV check counts as half-observed for the likelihood
 factor, because known exploitation was not ruled out. Findings below 50%
 confidence are automatically marked for analyst review.
 
@@ -128,6 +155,11 @@ problems that motivated the redesign:
 | Metadata raised risk | Mapping an ATT&CK technique | +5 points | No change |
 | Same evidence counted twice | KEV and EPSS each added up to 25 points | Double counted | Hierarchy |
 | No input validation | CVSS 15, EPSS 3.0 | Scored as given | Ignored with reason |
+
+**Model 2.1** (report-derived evidence) adds the two report inputs in
+sections 2.1 and 2.1a. Neither exists in public CVE data, so the CVE-level
+evaluation in section 5 is unchanged; they affect only findings without a
+CVSS score or with exploitation demonstrated in the test.
 
 Stored findings can be re-scored with the current model through
 `POST /api/findings/reassess`; each change is recorded in the

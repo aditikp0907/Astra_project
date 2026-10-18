@@ -1,4 +1,5 @@
 ﻿import asyncio
+import hashlib
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -8,7 +9,7 @@ from dotenv import load_dotenv
 # Load ANTHROPIC_API_KEY etc. before modules that read the environment.
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -20,7 +21,11 @@ from app.enrichment.epss_service import get_epss
 from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
 from app.reasoning.engine import MODEL_VERSION, calculate_priority
-from app.persistence.repository import FindingRepository
+from app.persistence.repository import (
+    FindingRepository,
+    carry_over_history,
+    finding_fingerprint,
+)
 from app.persistence.schema import initialize_database
 from app.persistence.history import ensure_history_schema, record_history_event
 from app.intelligence.refresh import refresh_all, refresh_status, run_schedule
@@ -38,7 +43,19 @@ from app.governance.risk_register_audit import (
 )
 from app.knowledge.mitre_service import MitreService
 from app.correlation.service import run_correlation
-from app.documents.pdf_service import extract_pdf_text
+from app.documents.upload_registry import (
+    clean_metadata,
+    complete_upload,
+    list_uploads,
+    organisations,
+    previous_uploads,
+    record_upload,
+)
+from app.documents.pdf_service import (
+    OCRUnavailableError,
+    extract_pdf_document,
+    ocr_status,
+)
 from app.extraction.ai_extractor import (
     AI_MODEL,
     AIExtractionError,
@@ -53,6 +70,7 @@ from app.security import (
     ALLOWED_ORIGINS,
     SecurityMiddleware,
     audit,
+    client_id,
     configure_logging,
     error_log,
     safe_display_name,
@@ -272,7 +290,7 @@ def root():
 # ==========================================
 
 @app.post("/api/assess")
-async def assess_finding(request: AssessmentRequest):
+async def assess_finding(request: AssessmentRequest, http_request: Request):
     """
     Run the complete ASTRA pipeline:
 
@@ -287,6 +305,35 @@ async def assess_finding(request: AssessmentRequest):
     # same stored finding.
     finding_id = request.finding_id or f"ASTRA-API-{uuid4().hex[:12].upper()}"
 
+    # Organisation and the person who entered the finding, cleaned the same
+    # way as report uploads. The entry time is set here, not by the client.
+    raw_fields = dict(request.raw_fields)
+    entry = clean_metadata(
+        {
+            "organisation": raw_fields.get("organisation"),
+            "engagement": raw_fields.get("engagement"),
+            "uploaded_by": raw_fields.get("entered_by"),
+        }
+    )
+    for key, value in (
+        ("organisation", entry["organisation"]),
+        ("engagement", entry["engagement"]),
+        ("entered_by", entry["uploaded_by"]),
+    ):
+        if value:
+            raw_fields[key] = value
+        else:
+            raw_fields.pop(key, None)
+    if entry["uploaded_by"]:
+        raw_fields["entered_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        audit(
+            http_request,
+            "manual_finding",
+            finding_id=finding_id,
+            organisation=entry["organisation"],
+            entered_by=entry["uploaded_by"],
+        )
+
     try:
         finding = CanonicalFinding(
             finding_id=finding_id,
@@ -298,7 +345,7 @@ async def assess_finding(request: AssessmentRequest):
             impact=request.impact,
             source_name=request.source_name,
             source_document=request.source_document,
-            raw_fields=request.raw_fields,
+            raw_fields=raw_fields,
             extraction_confidence=request.extraction_confidence,
             requires_review=request.requires_review,
         )
@@ -951,6 +998,12 @@ async def upload_document(
     request: Request,
     file: UploadFile = File(...),
     extraction: str = "auto",
+    organisation: str | None = Form(None),
+    engagement: str | None = Form(None),
+    uploaded_by: str | None = Form(None),
+    assessor: str | None = Form(None),
+    test_date: str | None = Form(None),
+    notes: str | None = Form(None),
 ):
     """
     extraction:
@@ -1017,22 +1070,61 @@ async def upload_document(
     destination = upload_dir / f"{document_id}.pdf"
     destination.write_bytes(content)
 
+    # Who brought the report in, for which organisation and engagement.
+    metadata = clean_metadata(
+        {
+            "organisation": organisation,
+            "engagement": engagement,
+            "uploaded_by": uploaded_by,
+            "assessor": assessor,
+            "test_date": test_date,
+            "notes": notes,
+        }
+    )
+    sha256 = hashlib.sha256(content).hexdigest()
+    seen_before = previous_uploads(sha256)
+    uploaded_at = record_upload(
+        document_id=document_id,
+        filename=display_name,
+        sha256=sha256,
+        size_bytes=len(content),
+        metadata=metadata,
+        client=client_id(request),
+    )
+
     audit(
         request,
         "document_upload",
         document_id=document_id,
         filename=display_name,
         bytes=len(content),
+        sha256=sha256,
+        organisation=metadata["organisation"],
+        engagement=metadata["engagement"],
+        uploaded_by=metadata["uploaded_by"],
         extraction=extraction,
     )
 
     try:
         # PDF parsing and OCR are CPU-bound; keep the event loop free.
-        extracted_text = await run_in_threadpool(
-            extract_pdf_text, str(destination)
+        document = await run_in_threadpool(
+            extract_pdf_document, str(destination)
         )
+        extracted_text = document["text"]
+    except OCRUnavailableError as error:
+        destination.unlink(missing_ok=True)
+        complete_upload(document_id, status="failed")
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except ValueError as error:
+        destination.unlink(missing_ok=True)
+        complete_upload(document_id, status="failed")
+        raise HTTPException(
+            status_code=422,
+            detail=f"The PDF could not be read: {error}",
+        ) from error
     except Exception as error:
         destination.unlink(missing_ok=True)
+        complete_upload(document_id, status="failed")
         error_log.exception("pdf processing failed document=%s", document_id)
         raise HTTPException(
             status_code=422,
@@ -1048,8 +1140,13 @@ async def upload_document(
 
     extraction_method = "rules"
     extraction_model = None
-    extraction_warnings: list[str] = []
+    extraction_warnings: list[str] = list(document.get("warnings", []))
     parsed = None
+
+    if not extracted_text.strip():
+        extraction_warnings.append(
+            "No text could be read from this PDF, even with OCR."
+        )
 
     if extraction == "ai" or (
         extraction == "auto" and ai_extraction_available()
@@ -1078,13 +1175,48 @@ async def upload_document(
 
         if parsed is None:
             parsed = extract_findings(extracted_text)
+            extraction_warnings.extend(parsed.get("warnings", []))
 
         canonical_findings = finding_to_canonical(
             parsed,
             source_document=display_name,
         )
 
+        upload_context = {
+            "document_id": document_id,
+            "uploaded_at": uploaded_at,
+            **{key: value for key, value in metadata.items() if key != "notes"},
+        }
+        for finding in canonical_findings:
+            finding.raw_fields.update(upload_context)
+
+        # Uploading the same report again must not double-count its
+        # findings: a finding already stored (same title, CVEs and asset)
+        # is updated in place and keeps its analyst review and status.
+        repository = FindingRepository()
+        existing = repository.index_by_fingerprint()
+        updated_ids: set[str] = set()
+        for finding in canonical_findings:
+            match = existing.get(finding_fingerprint(finding))
+            if match is not None and match.finding_id not in updated_ids:
+                carry_over_history(match, finding)
+                # Details this upload left blank keep their earlier value.
+                for key in ("organisation", "engagement", "assessor", "test_date"):
+                    if not finding.raw_fields.get(key) and match.raw_fields.get(key):
+                        finding.raw_fields[key] = match.raw_fields[key]
+                # Keep who first reported it; this upload is the latest.
+                finding.raw_fields["first_uploaded_at"] = (
+                    match.raw_fields.get("first_uploaded_at")
+                    or match.raw_fields.get("uploaded_at")
+                )
+                finding.raw_fields["first_uploaded_by"] = (
+                    match.raw_fields.get("first_uploaded_by")
+                    or match.raw_fields.get("uploaded_by")
+                )
+                updated_ids.add(finding.finding_id)
+
     except Exception as error:
+        complete_upload(document_id, status="failed")
         error_log.exception("finding extraction failed document=%s", document_id)
         raise HTTPException(
             status_code=500,
@@ -1108,6 +1240,7 @@ async def upload_document(
                         serialize_error(error)
                         for error in errors
                     ],
+                    "updated_existing": finding.finding_id in updated_ids,
                 }
             )
 
@@ -1132,11 +1265,44 @@ async def upload_document(
     # RESPONSE
     # ==========================================
 
+    complete_upload(
+        document_id,
+        status="completed",
+        page_count=document.get("page_count"),
+        ocr_pages=len(document.get("ocr_pages", [])),
+        extraction_method=extraction_method,
+        findings_found=len(assessed_findings),
+        findings_new=len(assessed_findings) - len(updated_ids),
+        findings_updated=len(updated_ids),
+    )
+
+    if seen_before:
+        first = seen_before[0]
+        times = len(seen_before)
+        extraction_warnings.insert(
+            0,
+            f"This exact file was uploaded before ({times} time"
+            f"{'s' if times > 1 else ''}), first on {first['uploaded_at'][:10]}"
+            + (f" by {first['uploaded_by']}" if first.get("uploaded_by") else "")
+            + ".",
+        )
+
     return {
         "filename": display_name,
         "document_id": document_id,
+        "upload": {
+            **metadata,
+            "uploaded_at": uploaded_at,
+            "sha256": sha256,
+            "previous_uploads": len(seen_before),
+        },
         "text_length": len(extracted_text),
+        "page_count": document.get("page_count"),
+        "ocr_pages": document.get("ocr_pages", []),
+        "ocr_engine": document.get("ocr_engine"),
+        "segmentation": parsed.get("segmentation"),
         "findings_found": len(assessed_findings),
+        "updated_existing": len(updated_ids),
         "document_classification": parsed.get(
             "document_classification"
         ),
@@ -1145,6 +1311,17 @@ async def upload_document(
         "extraction_warnings": extraction_warnings,
         "findings": assessed_findings,
     }
+
+
+@app.get("/api/uploads")
+def get_uploads(organisation: str | None = None, limit: int = 200):
+    """The upload register: who uploaded which report, for which organisation."""
+    return {"uploads": list_uploads(organisation, limit)}
+
+
+@app.get("/api/organisations")
+def get_organisations():
+    return {"organisations": organisations()}
 
 
 @app.get("/api/ai/status")
@@ -1257,6 +1434,16 @@ def health():
         "last_result": refresh["last_result"],
     }
     components["scoring_model"] = {"status": "healthy", "version": MODEL_VERSION}
+
+    ocr = ocr_status()
+    components["document_ocr"] = {
+        "status": "healthy" if ocr["available"] else "unavailable",
+        "engine": ocr["engine"],
+    }
+    components["ai_extraction"] = {
+        "status": "healthy" if ai_extraction_available() else "disabled",
+        "model": AI_MODEL if ai_extraction_available() else None,
+    }
 
     healthy = components["database"]["status"] == "healthy"
     return {

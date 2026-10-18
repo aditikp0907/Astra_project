@@ -213,7 +213,13 @@ print("PASS refusal, truncation and invalid output raise AIExtractionError")
 
 client = TestClient(main.app)
 
-main.extract_pdf_text = lambda path: REPORT
+main.extract_pdf_document = lambda path: {
+    "text": REPORT,
+    "page_count": 1,
+    "ocr_pages": [],
+    "ocr_engine": None,
+    "warnings": [],
+}
 
 
 def upload(extraction):
@@ -286,7 +292,7 @@ response = upload("ai")
 assert response.status_code == 502
 
 body = upload("rules").json()
-assert body["extraction_method"] == "rules" and body["extraction_warnings"] == []
+assert body["extraction_method"] == "rules" and [w for w in body["extraction_warnings"] if not w.startswith("This exact file")] == []
 
 main.ai_extraction_available = lambda: False
 assert upload("ai").status_code == 503
