@@ -55,7 +55,7 @@ _SEVERITY_ALT = (
 
 # "Severity: High", "Risk Rating - Critical", "Overall Risk: Medium"
 SEVERITY_LABEL = re.compile(
-    rf"\b(?:severity|risk(?:\s+(?:rating|level|score))?|criticality|"
+    rf"\b(?:severity|risk(?:\s+(?:rating|level|score|factor))?|criticality|"
     rf"overall\s+risk|threat\s+level|rating|priority)\s*(?:level)?\s*"
     rf"[:\-=|]?\s*\(?({_SEVERITY_ALT})\b",
     re.IGNORECASE,
@@ -172,6 +172,7 @@ ID_HEADING = re.compile(
 NUMBERED_HEADING = re.compile(
     r"^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+([A-Za-z][^\n]{3,120})$"
 )
+PLUGIN_HEADING = re.compile(r"^(\d{4,6})\s+-\s+(.{4,160})$")
 TITLE_LABEL = re.compile(
     r"^(?:finding|vulnerability|issue|observation)?\s*"
     r"(?:title|name)\s*[:\-]\s*(.{3,160})$",
@@ -187,11 +188,18 @@ FIELD_LABELS = (
     r"urls?|endpoints?|ip address(?:es)?|ports?|protocol|services?|"
     r"recommendations?|remediation|mitigation|solution|fix|"
     r"proof of concept|poc|evidence|steps to reproduce|reproduction steps|"
-    r"references?|status|likelihood|ease of exploitation|category|owasp"
+    r"references?|status|likelihood|ease of exploitation|category|owasp|"
+    r"synopsis|risk factor|plugin output|plugin information|see also|"
+    r"issue (?:detail|background|remediation)|remediation (?:detail|background)|"
+    r"vulnerability classifications?|confidence|threat|results|"
+    r"vulnerability detection (?:result|method)|insight|affected software/os|"
+    r"solution type|other info|instances"
 )
 # "Label:" or "Label - value"; never "CVE-2021-..." at the start of a line.
 LABEL_SEPARATOR = r"\s*(?::|-\s|–\s)"
 LABEL_LINE = re.compile(rf"^(?:{FIELD_LABELS}){LABEL_SEPARATOR}", re.IGNORECASE)
+# A label alone on its line, its text below ("Solution" / "Risk Factor").
+BARE_LABEL_LINE = re.compile(rf"^(?:{FIELD_LABELS})\s*:?$", re.IGNORECASE)
 
 # Phrases that state the tester actually exploited the issue.
 EXPLOITED_PHRASES = re.compile(
@@ -296,6 +304,8 @@ def _clean_document(text: str) -> str:
         if (
             counts.get(line, 0) >= 3
             and not LABEL_LINE.match(line)
+            # "Risk Factor", "Plugin Output": a label repeated per finding.
+            and not BARE_LABEL_LINE.match(line)
             and not CVE_PATTERN.search(line)
             and ":" not in line
             and len(line.split()) > 1
@@ -337,13 +347,19 @@ def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
             starts.append((index, title))
 
     if any(title is not _SECTION_END for _index, title in starts):
+        hosts = _host_sections(lines)
         blocks = []
         for position, (start, title) in enumerate(starts):
             if title is _SECTION_END:
                 continue
             end = starts[position + 1][0] if position + 1 < len(starts) else len(lines)
+            # The next host's header ends this finding.
+            end = min([end, *(index for index in hosts if start < index < end)])
             title, body_start = _continued_title(title, lines, start + 1, end)
             body = "\n".join(lines[body_start:end]).strip()
+            host = next((hosts[index] for index in sorted(hosts, reverse=True) if index < start), None)
+            if host and host not in body:
+                body = f"Host: {host}\n{body}"
             blocks.append(_summary_row(title, body))
         return blocks, "headings"
 
@@ -352,6 +368,27 @@ def _segment(text: str) -> tuple[list[tuple[str | None, str]], str]:
         return rows, "table_rows"
 
     return [(None, text)], "document"
+
+
+_HOST_ONLY = re.compile(r"^\s*(\d{1,3}(?:\.\d{1,3}){3}|[a-z0-9][\w-]*(?:\.[\w-]+)+)\s*$", re.IGNORECASE)
+_SEVERITY_COUNTS = re.compile(r"^\s*critical\s+high\s+medium\s+low\s+info", re.IGNORECASE)
+
+
+def _host_sections(lines: list[str]) -> dict[int, str]:
+    """
+    Lines that head a host's section in scanner PDFs: an address alone on
+    its line, followed closely by the severity count bar or a plugin
+    heading ("153584 - ..."). {line index: host}
+    """
+    hosts: dict[int, str] = {}
+    for index, line in enumerate(lines):
+        match = _HOST_ONLY.match(line)
+        if not match:
+            continue
+        following = lines[index + 1:index + 5]
+        if any(_SEVERITY_COUNTS.match(item) or PLUGIN_HEADING.match(item.strip()) for item in following):
+            hosts[index] = match.group(1)
+    return hosts
 
 
 def _continued_title(title: str, lines: list[str], next_index: int, end: int) -> tuple[str, int]:
@@ -421,6 +458,10 @@ def _heading_title(line: str, lines: list[str], index: int) -> str | None:
         if prefix not in NON_FINDING_ID_PREFIXES and _looks_like_title(match.group(2)):
             if _block_has_fields(lines, index):
                 return match.group(2).strip(" :-.|")
+
+    match = PLUGIN_HEADING.match(line)
+    if match and _looks_like_title(match.group(2)) and _block_has_fields(lines, index, window=40):
+        return match.group(2).strip(" :-.|")
 
     match = TITLE_LABEL.match(line)
     if match and _looks_like_title(match.group(1)):
@@ -531,13 +572,21 @@ def _parse_block(
 
     vulnerability = _vulnerability_term(title or "") or _vulnerability_term(body[:600])
 
-    description = _section(body, r"description|summary|details|observation|overview")
+    description = _section(
+        body,
+        r"description|summary|details|observation|overview|synopsis|"
+        r"issue detail|issue background|insight",
+    )
     remediation = _section(
-        body, r"recommendations?|remediation|mitigation|solution|fix|suggested fix"
+        body,
+        r"recommendations?|remediation|mitigation|solution|fix|suggested fix|"
+        r"issue remediation|remediation detail|remediation background",
     )
     impact_text = _section(body, r"(?:business |technical )?impact")
     proof = _section(
-        body, r"proof of concept|poc|evidence|steps to reproduce|reproduction steps"
+        body,
+        r"proof of concept|poc|evidence|steps to reproduce|reproduction steps|"
+        r"plugin output|vulnerability detection result|results",
     )
 
     # Keep only blocks that are findings, not report boilerplate.
@@ -719,10 +768,17 @@ def _cvss(text: str, vector: str | None) -> tuple[float | None, str | None]:
 
 def _section(body: str, labels: str, limit: int = 900) -> str | None:
     """Text under a label ("Recommendation: ..."), up to the next label."""
-    match = re.search(
+    match = None
+    for candidate in re.finditer(
         rf"(?im)^(?:{labels})(?:{LABEL_SEPARATOR}\s*|\s*\n)(.*)$",
         body,
-    )
+    ):
+        first = candidate.group(1).strip()
+        # "Summary" followed by "Severity: High" is a table heading.
+        if first and (LABEL_LINE.match(first) or BARE_LABEL_LINE.match(first)):
+            continue
+        match = candidate
+        break
     if not match:
         return None
 
@@ -733,6 +789,7 @@ def _section(body: str, labels: str, limit: int = 900) -> str | None:
         stripped = line.strip()
         if (
             LABEL_LINE.match(stripped)
+            or BARE_LABEL_LINE.match(stripped)
             or FINDING_KEYWORD_HEADING.match(stripped)
             or (NUMBERED_HEADING.match(stripped) and len(stripped) < 90)
         ):

@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<!DOCTYPE issues [
+<!ELEMENT issues (issue*)>
+<!ATTLIST issues burpVersion CDATA "">
+<!ATTLIST issues exportTime CDATA "">
+]>
+<issues burpVersion="2025.1" exportTime="Mon Oct 13 10:00:00 IST 2026">
+  <issue>
+    <serialNumber>1001</serialNumber>
+    <type>1049088</type>
+    <name>SQL injection</name>
+    <host ip="203.0.113.10">https://shop.example.com</host>
+    <path><![CDATA[/products]]></path>
+    <location><![CDATA[/products [category parameter]]]></location>
+    <severity>High</severity>
+    <confidence>Certain</confidence>
+    <issueBackground><![CDATA[<p>SQL injection vulnerabilities arise when user-controllable data is incorporated into database SQL queries in an unsafe manner.</p>]]></issueBackground>
+    <remediationBackground><![CDATA[<p>The most effective way to prevent SQL injection attacks is to use parameterized queries.</p>]]></remediationBackground>
+    <vulnerabilityClassifications><![CDATA[<ul><li><a href="https://cwe.mitre.org/data/definitions/89.html">CWE-89: Improper Neutralization of Special Elements used in an SQL Command</a></li></ul>]]></vulnerabilityClassifications>
+    <issueDetail><![CDATA[The <b>category</b> parameter appears to be vulnerable to SQL injection attacks. The payload <b>'</b> was submitted and a database error message was returned. We were able to extract data from the users table.]]></issueDetail>
+    <references><![CDATA[<ul><li><a href="https://portswigger.net/web-security/sql-injection">SQL injection</a></li></ul>]]></references>
+  </issue>
+  <issue>
+    <serialNumber>1002</serialNumber>
+    <type>5245344</type>
+    <name>Frameable response (potential Clickjacking)</name>
+    <host ip="203.0.113.10">https://shop.example.com</host>
+    <path><![CDATA[/account]]></path>
+    <location><![CDATA[/account]]></location>
+    <severity>Information</severity>
+    <confidence>Firm</confidence>
+    <issueBackground><![CDATA[<p>If a page fails to set an appropriate X-Frame-Options or Content-Security-Policy header, it might be possible for a page controlled by an attacker to load it within an iframe.</p>]]></issueBackground>
+    <vulnerabilityClassifications><![CDATA[<ul><li>CWE-1021</li></ul>]]></vulnerabilityClassifications>
+  </issue>
+</issues>

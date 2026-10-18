@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" args="nmap -sV --script vulners -oX nmap_sample.xml 10.20.0.0/24" start="1760340000" version="7.95" xmloutputversion="1.05">
+<host starttime="1760340000" endtime="1760340100"><status state="up" reason="arp-response"/>
+<address addr="10.20.0.15" addrtype="ipv4"/>
+<hostnames><hostname name="web01.corp.example" type="PTR"/></hostnames>
+<ports>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack"/><service name="ssh" product="OpenSSH" version="7.4" extrainfo="protocol 2.0" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack"/><service name="http" product="Apache httpd" version="2.4.49" extrainfo="(Unix)" method="probed" conf="10"/>
+<script id="vulners" output="cpe:/a:apache:http_server:2.4.49: CVE-2021-41773 7.5 https://vulners.com/cve/CVE-2021-41773 *EXPLOIT* CVE-2021-42013 9.8 https://vulners.com/cve/CVE-2021-42013 *EXPLOIT*"/>
+</port>
+<port protocol="tcp" portid="3306"><state state="closed" reason="reset"/><service name="mysql" method="table" conf="3"/></port>
+<port protocol="tcp" portid="9100"><state state="open" reason="syn-ack"/><service name="jetdirect" method="table" conf="3"/></port>
+</ports>
+</host>
+<host><status state="up"/>
+<address addr="10.20.0.52" addrtype="ipv4"/>
+<ports>
+<port protocol="tcp" portid="6379"><state state="open" reason="syn-ack"/><service name="redis" product="Redis key-value store" version="4.0.9" method="probed" conf="10"/>
+<script id="redis-info" output="Version: 4.0.9 Role: master"/></port>
+</ports>
+</host>
+<runstats><finished time="1760340100" summary="Nmap done"/><hosts up="2" down="252" total="254"/></runstats>
+</nmaprun>

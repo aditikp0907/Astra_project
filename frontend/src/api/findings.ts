@@ -66,6 +66,9 @@ export interface ReportEvidence {
   impact: string | null
   cvss_source: string | null
   extraction_method: string | null
+  /** The scanner whose export the finding was imported from (Nessus, Burp...). */
+  source_tool: string | null
+  tool_id: string | null
   related_cves: RelatedCve[]
   ruled_out_cves: string[]
   hostnames: string[]
@@ -139,6 +142,8 @@ export function toReportEvidence(
     impact: asString(fields.impact),
     cvss_source: asString(fields.cvss_source),
     extraction_method: asString(fields.extraction_method),
+    source_tool: asString(fields.source_tool),
+    tool_id: asString(fields.tool_id),
     related_cves: Array.isArray(fields.related_cves)
       ? (fields.related_cves as RelatedCve[])
       : [],

@@ -186,6 +186,20 @@ Everything else ASTRA can find itself:
 
 Anything nobody can establish is shown as **Unknown**, with lower confidence, so an analyst knows to check it. Values the report does state (CVE, CVSS, CWE) are always used as given. Scanner exports with one issue per table row also work.
 
+**Scanner files work too, and are the most accurate.** Instead of a PDF you can upload the file your tool saves:
+
+| Tool | File to upload |
+|---|---|
+| Nessus / Tenable | `.nessus` export, or the CSV export |
+| OpenVAS / Greenbone | Report → download as XML |
+| Burp Suite | Issues → *Report selected issues* → XML |
+| OWASP ZAP | Report → XML or JSON |
+| Nuclei | output of `-json`, `-jsonl` or `-je` |
+| Nmap | output of `-sV -oX scan.xml` (each service with a version becomes a finding; NVD supplies its CVEs) |
+| Qualys and others | CSV export (columns such as Title/Name, Severity/Risk, IP/Host, CVE) |
+
+ASTRA recognises the tool from the file's contents. Informational items (no risk rating) are left out. PDFs printed by these tools (for example a Nessus "Vulnerabilities by Host" PDF or a Burp HTML/PDF report) are also understood. Try the samples in `data/samples/tool_exports/`.
+
 ### Put ASTRA online for others (free)
 
 ASTRA can run on the internet for free, so people use it from a browser with nothing to install:

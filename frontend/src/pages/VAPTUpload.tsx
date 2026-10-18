@@ -53,7 +53,8 @@ interface UploadResponse {
     previous_uploads: number;
   };
   document_classification?: string;
-  extraction_method?: "ai" | "rules";
+  extraction_method?: "ai" | "rules" | "import";
+  source_tool?: string | null;
   extraction_model?: string | null;
   extraction_warnings?: string[];
   timings?: Trace;
@@ -84,6 +85,10 @@ const STAGES = [
   { label: "Enriching with NVD, FIRST EPSS and CISA KEV", icon: Zap, after: 5500 },
   { label: "Scoring and prioritising", icon: Shield, after: 9000 },
 ];
+
+// PDF reports, plus the native exports of the common VAPT tools.
+const ACCEPTED = [".pdf", ".nessus", ".xml", ".json", ".jsonl", ".csv"];
+const TOOL_FORMATS = "Nessus (.nessus, CSV) · OpenVAS / Greenbone XML · Burp Suite XML · OWASP ZAP XML/JSON · Nuclei JSON · Nmap XML · Qualys CSV";
 
 const PRIORITY_ORDER: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
@@ -177,9 +182,9 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const choose = (selected: File | null) => {
     setResult(null);
     setError(null);
-    if (selected && !selected.name.toLowerCase().endsWith(".pdf")) {
+    if (selected && !ACCEPTED.some((extension) => selected.name.toLowerCase().endsWith(extension))) {
       setFile(null);
-      setError("ASTRA reads PDF reports. Export the report to PDF and try again.");
+      setError(`ASTRA reads PDF reports and tool exports: ${TOOL_FORMATS}.`);
       return;
     }
     setFile(selected);
@@ -266,8 +271,8 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
               <div className={ui.eyebrow}>Document intake</div>
               <h2 className={ui.sectionTitle}>Upload a VAPT report</h2>
               <p className={ui.sectionDescription}>
-                Consultancy reports, scanner exports and short advisories. Each finding is extracted separately and
-                every value is taken from the report or an official feed.
+                Consultancy PDF reports, or the native export of your scanner ({TOOL_FORMATS}). Each finding is read
+                separately and every value is taken from the report or an official feed.
               </p>
             </div>
             {capabilities && (
@@ -387,7 +392,7 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                   <input
                     ref={inputRef}
                     type="file"
-                    accept=".pdf,application/pdf"
+                    accept={ACCEPTED.join(",")}
                     onChange={(event) => choose(event.target.files?.[0] ?? null)}
                     className="sr-only"
                   />
@@ -395,10 +400,10 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
                     <FileUp size={24} className="text-cyan-300" />
                   </div>
                   <div className="mt-5 text-sm font-medium text-slate-200">
-                    {file ? file.name : "Drop a PDF report here, or click to choose"}
+                    {file ? file.name : "Drop a PDF report or scanner export here, or click to choose"}
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500">
-                    {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to assess` : "PDF up to 25 MB · typed or scanned"}
+                    {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to assess` : "PDF (typed or scanned), .nessus, XML, JSON or CSV · up to 25 MB"}
                   </div>
                 </label>
 
@@ -525,10 +530,12 @@ function Results({
   const facts = [
     result.page_count ? `${result.page_count} page${result.page_count === 1 ? "" : "s"}` : null,
     ocrPages.length ? `${ocrPages.length} OCR'd with ${result.ocr_engine ?? "OCR"}` : null,
-    `${result.text_length.toLocaleString()} characters`,
-    result.extraction_method === "ai"
-      ? `AI extraction (${result.extraction_model ?? "Claude"}), grounded in the report text`
-      : `Rule-based extraction${segmentationLabel(result.segmentation)}`,
+    result.extraction_method === "import" ? null : `${result.text_length.toLocaleString()} characters`,
+    result.extraction_method === "import"
+      ? `Imported from ${result.source_tool ?? "a tool export"}: values exactly as the tool recorded them`
+      : result.extraction_method === "ai"
+        ? `AI extraction (${result.extraction_model ?? "Claude"}), grounded in the report text`
+        : `Rule-based extraction${segmentationLabel(result.segmentation)}`,
   ].filter(Boolean);
 
   return (

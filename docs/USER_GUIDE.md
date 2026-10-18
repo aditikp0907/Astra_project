@@ -71,7 +71,7 @@ Sidebar → **Add Findings** → **VAPT report** tab.
    - **Test date**: when the test took place.
 
    Your name, organisation and testing firm are remembered for next time.
-2. **Add the PDF:** drag it into the dashed box, or click the box to choose it. Typed and scanned PDFs both work.
+2. **Add the file:** drag it into the dashed box, or click the box to choose it. Typed and scanned PDFs both work, and so do the files scanners save: Nessus `.nessus`, OpenVAS/Greenbone XML, Burp Suite XML, OWASP ZAP XML/JSON, Nuclei JSON, Nmap XML and Qualys-style CSV. A scanner file is the most accurate choice, because every value comes straight from the tool. Samples to try are in `data/samples/tool_exports/`.
 3. Click **Assess report**. ASTRA shows each stage as it goes: reading the text (and OCR for scanned pages), separating the findings, fetching threat data, scoring. Scanned reports take about 4 seconds per page.
 
 ### Step 6. Read the result

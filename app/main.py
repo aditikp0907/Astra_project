@@ -55,6 +55,12 @@ from app.documents.upload_registry import (
     previous_uploads,
     record_upload,
 )
+from app.importers.scanners import (
+    SUPPORTED_EXTENSIONS as TOOL_EXPORT_EXTENSIONS,
+    ImportFormatError,
+    detect_format,
+    import_scan,
+)
 from app.documents.pdf_service import (
     OCRUnavailableError,
     extract_pdf_document,
@@ -1023,12 +1029,13 @@ async def upload_document(
     assessor: str | None = Form(None),
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
+    include_informational: bool = Form(False),
 ):
     """Upload wrapper: times every step (debug mode shows them)."""
     with trace("Report upload", file=safe_display_name(file.filename or "")) as timings:
         result = await _upload_document(
             request, file, extraction, organisation, engagement,
-            uploaded_by, assessor, test_date, notes,
+            uploaded_by, assessor, test_date, notes, include_informational,
         )
     result["timings"] = timings.to_dict()
     return result
@@ -1044,9 +1051,13 @@ async def _upload_document(
     assessor: str | None = Form(None),
     test_date: str | None = Form(None),
     notes: str | None = Form(None),
+    include_informational: bool = False,
 ):
     """
-    extraction:
+    Accepts a PDF report or a VAPT tool's native export (Nessus, OpenVAS,
+    Burp, ZAP, Nuclei, Nmap, CSV); see app/importers/scanners.py.
+
+    extraction (PDF only):
         auto  - AI extraction when configured, otherwise rule-based
         ai    - AI extraction only (fails if unavailable)
         rules - rule-based parser only
@@ -1074,10 +1085,14 @@ async def _upload_document(
             detail="Filename is required.",
         )
 
-    if not file.filename.lower().endswith(".pdf"):
+    lower_name = file.filename.lower()
+    if not lower_name.endswith((".pdf", *TOOL_EXPORT_EXTENSIONS)):
         raise HTTPException(
             status_code=400,
-            detail="Only PDF files are supported currently.",
+            detail=(
+                "Upload a PDF report or a tool export (.nessus, .xml, .json, "
+                ".jsonl or .csv)."
+            ),
         )
 
     # The client filename is for display only. It is never used as a path,
@@ -1097,17 +1112,29 @@ async def _upload_document(
                 ),
             )
 
-    if not content.startswith(b"%PDF-"):
+    # The content decides what the file is, not its name.
+    is_pdf = bytes(content[:5]) == b"%PDF-"
+    tool_format = None if is_pdf else detect_format(bytes(content))
+    if not is_pdf and tool_format is None:
         raise HTTPException(
             status_code=400,
-            detail="The file is not a valid PDF document.",
+            detail=(
+                "The file is neither a PDF nor a recognised tool export. ASTRA "
+                "reads Nessus (.nessus or CSV), OpenVAS/Greenbone XML, Burp "
+                "Suite XML, OWASP ZAP XML/JSON, Nuclei JSON/JSONL, Nmap XML "
+                "and Qualys-style CSV."
+            ),
         )
 
     upload_dir = Path(__file__).resolve().parents[1] / "data" / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     document_id = uuid4().hex
-    destination = upload_dir / f"{document_id}.pdf"
+    # Stored under a generated name; the extension only records the kind.
+    suffix = ".pdf" if is_pdf else {"csv": ".csv", "nuclei": ".json"}.get(tool_format, ".xml")
+    if tool_format == "zap" and bytes(content).lstrip()[:1] in (b"{", b"["):
+        suffix = ".json"
+    destination = upload_dir / f"{document_id}{suffix}"
     destination.write_bytes(content)
 
     # Who brought the report in, for which organisation and engagement.
@@ -1147,56 +1174,72 @@ async def _upload_document(
         organisation=metadata["organisation"],
         engagement=metadata["engagement"],
         uploaded_by=metadata["uploaded_by"],
-        extraction=extraction,
+        extraction=extraction if is_pdf else f"import:{tool_format}",
     )
 
-    try:
-        # PDF parsing and OCR are CPU-bound; keep the event loop free.
-        with step("Read PDF text (and OCR)"):
-            document = await run_in_threadpool(
-                extract_pdf_document, str(destination)
-            )
-        extracted_text = document["text"]
-    except OCRUnavailableError as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        raise HTTPException(status_code=422, detail=str(error)) from error
-    except ValueError as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        raise HTTPException(
-            status_code=422,
-            detail=f"The PDF could not be read: {error}",
-        ) from error
-    except Exception as error:
-        destination.unlink(missing_ok=True)
-        complete_upload(document_id, status="failed")
-        error_log.exception("pdf processing failed document=%s", document_id)
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "The PDF could not be read. It may be damaged, encrypted or "
-                "an unsupported format."
-            ),
-        ) from error
+    parsed = None
+    if not is_pdf:
+        # A tool export is already structured: no OCR, no text reading.
+        try:
+            with step(f"Read {tool_format} export"):
+                parsed = import_scan(
+                    bytes(content), include_informational=include_informational
+                )
+        except ImportFormatError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        document = {"text": "", "page_count": None, "ocr_pages": [], "warnings": []}
+        extracted_text = ""
+    else:
+        try:
+            # PDF parsing and OCR are CPU-bound; keep the event loop free.
+            with step("Read PDF text (and OCR)"):
+                document = await run_in_threadpool(
+                    extract_pdf_document, str(destination)
+                )
+            extracted_text = document["text"]
+        except OCRUnavailableError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        except ValueError as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            raise HTTPException(
+                status_code=422,
+                detail=f"The PDF could not be read: {error}",
+            ) from error
+        except Exception as error:
+            destination.unlink(missing_ok=True)
+            complete_upload(document_id, status="failed")
+            error_log.exception("pdf processing failed document=%s", document_id)
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "The PDF could not be read. It may be damaged, encrypted or "
+                    "an unsupported format."
+                ),
+            ) from error
 
     # ==========================================
     # FINDING EXTRACTION
     # ==========================================
 
-    extraction_method = "rules"
-    extraction_model = None
+    extraction_method = "rules" if is_pdf else "import"
+    extraction_model = parsed.get("tool_name") if parsed else None
     extraction_warnings: list[str] = list(document.get("warnings", []))
-    parsed = None
+    if parsed:
+        extraction_warnings.extend(parsed.get("warnings", []))
 
-    if not extracted_text.strip():
+    if is_pdf and not extracted_text.strip():
         extraction_warnings.append(
             "No text could be read from this PDF, even with OCR."
         )
 
-    if extraction == "ai" or (
+    if is_pdf and (extraction == "ai" or (
         extraction == "auto" and ai_extraction_available()
-    ):
+    )):
         try:
             with step("Find findings (AI)"):
                 parsed = await extract_findings_with_ai(extracted_text)
@@ -1346,7 +1389,8 @@ async def _upload_document(
             "sha256": sha256,
             "previous_uploads": len(seen_before),
         },
-        "text_length": len(extracted_text),
+        "text_length": len(extracted_text) if is_pdf else len(content),
+        "source_tool": parsed.get("tool_name"),
         "page_count": document.get("page_count"),
         "ocr_pages": document.get("ocr_pages", []),
         "ocr_engine": document.get("ocr_engine"),

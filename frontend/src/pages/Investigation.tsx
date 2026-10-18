@@ -840,7 +840,14 @@ function ReportEvidencePanel({ finding }: { finding: Finding }) {
     rows.push(["First reported by", [report.first_uploaded_by, day(report.first_uploaded_at)].filter(Boolean).join(" · ")]);
   if (report.severity) rows.push(["Report severity", report.severity === "INFO" ? "Informational" : report.severity]);
   if (fromReport)
-    rows.push(["Exploited during the test", report.exploitation_demonstrated ? "Yes, stated in the report" : "Not stated"]);
+    rows.push([
+      "Exploited during the test",
+      report.exploitation_demonstrated
+        ? report.source_tool
+          ? `Yes, according to ${report.source_tool}`
+          : "Yes, stated in the report"
+        : "Not stated",
+    ]);
   if (report.cvss_source === "computed from report vector") rows.push(["CVSS", "Computed from the report's CVSS vector"]);
   if (related.length)
     rows.push([
@@ -848,6 +855,8 @@ function ReportEvidencePanel({ finding }: { finding: Finding }) {
       related.map((item) => `${item.cve_id}${item.kev_listed ? " (KEV)" : ""}`).join(", "),
     ]);
   if (report.ruled_out_cves.length) rows.push(["CVEs the report rules out", report.ruled_out_cves.join(", ")]);
+  if (report.source_tool)
+    rows.push(["Imported from", [report.source_tool, report.tool_id].filter(Boolean).join(" · ")]);
   if (finding.source_document) rows.push(["Source document", finding.source_document]);
 
   return (
