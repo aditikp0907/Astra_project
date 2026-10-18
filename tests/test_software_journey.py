@@ -208,3 +208,23 @@ def test_upload_without_product_is_unchanged(client):
     )
     assert response.status_code == 200
     assert response.json()["software"] is None
+
+
+def test_inferred_cve_does_not_split_a_finding_across_versions(client, monkeypatch):
+    """A CVE ASTRA added (from a version) must not make the next upload a new finding."""
+    original = main.assess_canonical_finding
+
+    async def infer_cve(finding):
+        if "Apache 2.4.49" in (finding.title or ""):
+            finding.vulnerability.cve_id = "CVE-2021-41773"  # as version matching does
+        return await original(finding)
+
+    monkeypatch.setattr(main, "assess_canonical_finding", infer_cve)
+    FINDINGS["apache"] = "Finding {n}: Outdated Web Server (Apache 2.4.49)\nRisk: Medium\nHost: 10.0.0.21\n"
+    try:
+        upload(client, ["apache", "xss"], "1.0")
+        software = upload(client, ["apache", "xss"], "1.1")["software"]
+    finally:
+        FINDINGS.pop("apache")
+    assert titles(software["still_open"]) == ["Outdated Web Server (Apache 2.4.49)", "Reflected XSS in Search"]
+    assert software["new"] == [] and software["likely_fixed"] == []
