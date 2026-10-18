@@ -28,6 +28,7 @@ import { STATUS_LABELS } from "../lib/labels";
 import { useToast } from "../components/Toast";
 import PageContainer from "../components/PageContainer";
 import TracePanel from "../components/TracePanel";
+import RemediationPanel from "../components/RemediationPanel";
 import { ui } from "../components/ui";
 import { FACTOR_LABELS, UNKNOWN, availabilityLabel, cvssLabel, epssLabel, exposureLabel, kevLabel, levelLabel } from "../lib/format";
 
@@ -623,6 +624,11 @@ export default function Investigation({
           />
 
           <ReportEvidencePanel finding={finding} />
+
+          <RemediationPanel
+            findingId={finding.finding_id}
+            refreshKey={`${finding.analyst_priority ?? ""}${finding.status}${finding.astra_score}`}
+          />
 
           <TracePanel findingId={finding.finding_id} />
 

@@ -8,8 +8,9 @@ from app.domain.models.canonical_finding import CanonicalFinding
 from app.domain.models.provenance import IntelligenceProvenance
 
 from app.enrichment.cve_service import get_cve
-from app.enrichment.epss_service import get_epss, get_epss_batch
+from app.enrichment.epss_service import get_epss, get_epss_batch, remember as remember_epss
 from app.enrichment.kev_service import fetch_kev_catalog, get_kev
+from app.enrichment.nvd_limiter import NvdBusy
 from app.enrichment.version_cves import cves_for_version, detect_products
 from app.knowledge.cpe_matcher import match_product
 from app.knowledge.weakness import classify
@@ -139,6 +140,16 @@ async def match_version_cves(finding: CanonicalFinding) -> list[AstraError]:
     try:
         with step("NVD: CVEs for version", product=f"{target['name']} {target['version']}"):
             matches = await cves_for_version(target["cpe"])
+    except NvdBusy as busy:
+        return [
+            AstraError(
+                code=AstraErrorCode.RATE_LIMITED,
+                message=f"NVD is busy; the CVEs of {target['name']} {target['version']} are added in the background.",
+                source="NVD",
+                details={"cpe": target["cpe"], "deferred": True, "wait_seconds": round(busy.args[0], 1)},
+                retryable=True,
+            )
+        ]
     except Exception as error:  # NVD unreachable or rate-limited
         return [
             AstraError(
@@ -327,6 +338,10 @@ async def enrich_canonical_finding(
 
         cve_fields: list[str] = []
 
+        # The first fixed version per product: the remediation plan names it.
+        if cve_data.get("fixed_versions"):
+            finding.raw_fields["fixed_versions"] = cve_data["fixed_versions"]
+
         if cve_data.get("cwe_ids"):
             finding.vulnerability.cwe_id = cve_data["cwe_ids"][0]
             cve_fields.append("cwe_id")
@@ -389,6 +404,11 @@ async def enrich_canonical_finding(
 
         if "kev_listed" in kev_data:
             finding.threat.kev_listed = kev_data["kev_listed"]
+            if kev_data.get("kev_listed"):
+                # CISA's required action and federal due date for this CVE.
+                finding.raw_fields["kev_required_action"] = kev_data.get("required_action")
+                finding.raw_fields["kev_due_date"] = kev_data.get("due_date")
+                finding.raw_fields["kev_ransomware"] = kev_data.get("known_ransomware_use")
 
             _add_provenance(
                 finding,
@@ -402,3 +422,24 @@ async def enrich_canonical_finding(
         errors.append(error)
 
     return finding, errors
+
+
+async def prefetch_intelligence(cve_ids: list[str]) -> list[AstraError]:
+    """
+    Before a report's findings are assessed: download the CISA KEV catalog
+    once and fetch EPSS for every CVE in one batched request, so each
+    finding reads them from cache instead of asking the feeds again.
+    """
+    errors: list[AstraError] = []
+    unique = sorted({cve.strip().upper() for cve in cve_ids if cve})
+    try:
+        with step("CISA: KEV catalog"):
+            await fetch_kev_catalog()
+    except AstraError as error:
+        errors.append(error)
+    if unique:
+        with step("FIRST: EPSS batch", cves=len(unique)):
+            results, batch_errors = await get_epss_batch(unique)
+        remember_epss(results)
+        errors.extend(batch_errors)
+    return errors

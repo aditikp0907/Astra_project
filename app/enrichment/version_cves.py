@@ -16,11 +16,15 @@ Guards against false positives:
   security fixes without changing the version number.
 """
 
+import asyncio
 import logging
 import re
 import time
 
 import httpx
+
+from app.enrichment import nvd_limiter
+from app.enrichment.cve_service import nvd_headers
 
 log = logging.getLogger("astra.enrichment")
 
@@ -110,11 +114,26 @@ async def cves_for_version(cpe: str) -> list[dict]:
     cached = _cache.get(cpe)
     if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
         return cached[1]
+    # The same product version on many hosts: one NVD request for all.
+    key = (id(asyncio.get_running_loop()), cpe)
+    task = _inflight.get(key)
+    if task is None:
+        task = asyncio.ensure_future(_fetch_version_cves(cpe))
+        _inflight[key] = task
+        task.add_done_callback(lambda _t: _inflight.pop(key, None))
+    return await asyncio.shield(task)
 
+
+_inflight: dict[tuple[int, str], asyncio.Future] = {}
+
+
+async def _fetch_version_cves(cpe: str) -> list[dict]:
+    await nvd_limiter.acquire()  # raises NvdBusy past an upload's deadline
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             NVD_API_URL,
             params={"virtualMatchString": cpe, "resultsPerPage": 2000},
+            headers=nvd_headers(),
         )
         response.raise_for_status()
         payload = response.json()

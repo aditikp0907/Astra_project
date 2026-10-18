@@ -9,6 +9,9 @@ import RelationshipMap, { PRINT_PALETTE } from "../components/RelationshipMap";
 import { ui } from "../components/ui";
 import { epssLabel, exposureLabel, FACTOR_LABELS, kevLabel, levelLabel, UNKNOWN } from "../lib/format";
 import { STATUS_LABELS } from "../lib/labels";
+import { useAsyncData } from "../hooks/useAsyncData";
+import { getRemediation } from "../api/remediation";
+import type { RemediationPlan, RemediationResponse } from "../api/remediation";
 
 interface ReportsProps {
   findings: Finding[];
@@ -168,6 +171,14 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
     [selected, includeClosed],
   );
 
+  // Specific remediation plans and the crisis plan for the findings in scope.
+  const scopedIds = scoped.map((finding) => finding.finding_id).join(",");
+  const remediation = useAsyncData<RemediationResponse | null>(
+    (signal) => (scopedIds ? getRemediation(scopedIds.split(","), signal) : Promise.resolve(null)),
+    [scopedIds],
+    "Unable to build the remediation plan.",
+  );
+
   // The organisation the report is for: typed in, else the report's own.
   const client = settings.client || selected?.organisation || "";
   const reportSettings = { ...settings, client };
@@ -209,17 +220,22 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
           image: { type: "jpeg" as const, quality: 0.95 },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
           jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const },
-          pagebreak: {
-            mode: ["css", "legacy"],
-            // Sections, not the cover (a break there adds a blank page), and
-            // each detailed finding after the first, so no card is split.
-            before: [".ar-section.ar-page", ".ar-finding + .ar-finding"],
-            avoid: [".ar-finding", ".ar-map", "tr", ".ar-kpis", ".ar-top li", ".ar-cover-stats"],
-          },
+          // Breaks are placed by paginate(); html2pdf only slices pages.
+          pagebreak: { mode: ["legacy"] },
         };
-      await html2pdf()
-        .set(options)
-        .from(element)
+      // html2pdf renders a copy of the report in its own container. The
+      // page breaks are measured on that copy, the exact layout that is
+      // captured, so a moved block never leaves a sliver on the page before.
+      const worker = html2pdf().set(options).from(element) as unknown as PdfWorker;
+      await worker
+        .toContainer()
+        .get("container")
+        .then((container: HTMLElement) => {
+          const copy = container.querySelector<HTMLElement>(".astra-report") ?? container;
+          paginate(copy);
+        })
+        .toCanvas()
+        .toPdf()
         .save();
     } finally {
       element.classList.remove("ar-exporting");
@@ -442,6 +458,7 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
                 mapMode={mapMode}
                 sources={[...new Set(scoped.map((finding) => finding.source_document).filter(Boolean))] as string[]}
                 onInvestigate={onInvestigate}
+                remediation={remediation.data}
               />
             </div>
           )}
@@ -521,9 +538,10 @@ interface DocumentProps {
   mapMode: "mindmap" | "flow";
   sources: string[];
   onInvestigate?: (findingId: string) => void;
+  remediation?: RemediationResponse | null;
 }
 
-function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestigate }: DocumentProps) {
+function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestigate, remediation }: DocumentProps) {
   const generated = new Date();
   const dateText = generated.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
@@ -747,14 +765,22 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
       <section className="ar-section ar-page">
         <SectionTitle number="3" title="Findings overview" />
         <table className="ar-table ar-overview">
+          <colgroup>
+            <col style={{ width: "4%" }} />
+            <col style={{ width: "37%" }} />
+            <col style={{ width: "14%" }} />
+            <col style={{ width: "7%" }} />
+            <col style={{ width: "9%" }} />
+            <col style={{ width: "6%" }} />
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "11%" }} />
+          </colgroup>
           <thead>
             <tr>
               <th>#</th>
-              <th>Finding</th>
-              <th>Asset</th>
+              <th>Finding · asset · CVE</th>
               <th>Report</th>
               <th>CVSS</th>
-              <th>CVE</th>
               <th>EPSS</th>
               <th>KEV</th>
               <th>ASTRA</th>
@@ -767,15 +793,18 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
                 <td>{index + 1}</td>
                 <td>
                   <a href={`#f-${finding.finding_id}`}>{titleOf(finding)}</a>
+                  <div className="ar-cell-sub">
+                    {finding.asset_name}
+                    {finding.cve_id && <span className="ar-mono"> · {finding.cve_id}</span>}
+                  </div>
                 </td>
-                <td>{finding.asset_name}</td>
                 <td>{severityLabel(finding.report.severity)}</td>
                 <td>{finding.cvss_score?.toFixed(1) ?? "-"}</td>
-                <td className="ar-mono">{finding.cve_id ?? "-"}</td>
                 <td>{finding.epss_score != null ? epssLabel(finding.epss_score) : "-"}</td>
                 <td>{finding.kev_listed === true ? <b className="ar-high">Yes</b> : finding.kev_listed === false ? "No" : "-"}</td>
                 <td>
-                  <PriorityTag priority={effectivePriority(finding)} /> <span className="ar-muted">{finding.astra_score}</span>
+                  <PriorityTag priority={effectivePriority(finding)} />
+                  <div className="ar-cell-sub">score {finding.astra_score}</div>
                 </td>
                 <td>{STATUS_LABELS[finding.status]}</td>
               </tr>
@@ -788,13 +817,21 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
       <section className="ar-section ar-page">
         <SectionTitle number="4" title="Detailed findings" />
         {findings.map((finding, index) => (
-          <FindingDetail key={finding.finding_id} finding={finding} index={index + 1} />
+          <FindingDetail
+            key={finding.finding_id}
+            finding={finding}
+            index={index + 1}
+            plan={remediation?.plans[finding.finding_id]}
+          />
         ))}
       </section>
 
-      {/* 5. Method */}
+      {/* 5. Risk treatment and crisis plan */}
+      {remediation && <RiskPlan programme={remediation.programme} />}
+
+      {/* 6. Method */}
       <section className="ar-section ar-page">
-        <SectionTitle number="5" title="Methodology" />
+        <SectionTitle number={remediation ? "6" : "5"} title="Methodology" />
         <p className="ar-small">
           ASTRA is a deterministic, explainable scoring model. Every score is the weighted sum of four factors, each
           normalised to 0–1. CVSS is used as an input and never modified. Values a source did not provide are shown
@@ -859,7 +896,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
 // Parts
 // ============================================================
 
-function FindingDetail({ finding, index }: { finding: Finding; index: number }) {
+function FindingDetail({ finding, index, plan }: { finding: Finding; index: number; plan?: RemediationPlan }) {
   const priority = effectivePriority(finding);
   const related = finding.report.related_cves.filter((item) => !item.primary);
   const location = [
@@ -968,13 +1005,19 @@ function FindingDetail({ finding, index }: { finding: Finding; index: number }) 
         ))}
       </ul>
 
-      <h4 className="ar-h4">Recommendation</h4>
-      <p className="ar-body">
-        {finding.report.remediation ??
-          (finding.kev_listed
-            ? "Apply the vendor's fix or CISA's required action for this KEV entry as a priority."
-            : "No recommendation was stated in the report. Apply the vendor's fix or a compensating control.")}
-      </p>
+      {plan ? (
+        <PlanBlock plan={plan} />
+      ) : (
+        <>
+          <h4 className="ar-h4">Recommendation</h4>
+          <p className="ar-body">
+            {finding.report.remediation ??
+              (finding.kev_listed
+                ? "Apply the vendor's fix or CISA's required action for this KEV entry as a priority."
+                : "No recommendation was stated in the report. Apply the vendor's fix or a compensating control.")}
+          </p>
+        </>
+      )}
 
       {finding.analyst_notes && (
         <>
@@ -983,6 +1026,211 @@ function FindingDetail({ finding, index }: { finding: Finding; index: number }) 
         </>
       )}
     </article>
+  );
+}
+
+/** Text with `code` spans, for commands and configuration lines in plans. */
+function Rich({ text }: { text: string }) {
+  const parts = text.split(/(`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith("`") && part.endsWith("`") && part.length > 2 ? (
+          <code key={index} className="ar-code">
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <span key={index}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function day(value: string): string {
+  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** The specific remediation plan inside a detailed finding. */
+function PlanBlock({ plan }: { plan: RemediationPlan }) {
+  const steps: [string, string[]][] = [
+    ["Fix", plan.fix],
+    ["Until it is fixed", plan.until_fixed],
+    ["Check the fix worked", plan.verify],
+    ["Watch for", plan.watch_for.filter((item) => item !== "—")],
+  ];
+  return (
+    <>
+      <h4 className="ar-h4">Remediation plan</h4>
+      <div className={`ar-plan-due ar-due-${plan.urgency.toLowerCase()}`}>
+        <span>
+          <b>Fix by {day(plan.deadline)}</b> · {plan.deadline_reason}
+        </span>
+        <span className="ar-muted">Owner: {plan.owner}</span>
+      </div>
+      {steps.map(([title, items], stepIndex) =>
+        items.length ? (
+          <div key={title} className="ar-plan-step">
+            <div className="ar-plan-step-title">
+              {stepIndex + 1}. {title}
+            </div>
+            <ol className="ar-plan-list">
+              {items.map((item, index) => (
+                <li key={index}>
+                  <Rich text={item} />
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null,
+      )}
+      {plan.basis.length > 0 && <p className="ar-plan-basis">Based on: {plan.basis.join(" · ")}</p>}
+    </>
+  );
+}
+
+/** Section 5: time-boxed waves of fixes and the crisis plan. */
+function RiskPlan({ programme }: { programme: RemediationResponse["programme"] }) {
+  const { summary, waves, crisis } = programme;
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number="5" title="Risk treatment and crisis plan" />
+      <p className="ar-lead">
+        Every open finding has an owner, a deadline and a test that proves it is fixed.{" "}
+        {summary.immediate > 0 && (
+          <>
+            <b className="ar-high">{summary.immediate} must be fixed within 48 hours</b> (known exploited or exploited in
+            the test),{" "}
+          </>
+        )}
+        {summary.this_week} within 7 days, {summary.this_month} within 30 days and {summary.this_quarter} within 90 days.
+        Deadlines run from {day(programme.generated_on)}.
+      </p>
+
+      {waves.map((wave) => (
+        <div key={wave.urgency} className="ar-wave">
+          <h3 className="ar-h3">
+            <span className={`ar-wave-dot ar-dot-${wave.urgency.toLowerCase()}`} />
+            {wave.label} — {wave.window} ({wave.items.length})
+          </h3>
+          <table className="ar-table ar-plan-table">
+            <colgroup>
+              <col style={{ width: "23%" }} />
+              <col style={{ width: "37%" }} />
+              <col style={{ width: "28%" }} />
+              <col style={{ width: "12%" }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Finding · where</th>
+                <th>Action</th>
+                <th>Done when</th>
+                <th>Deadline</th>
+              </tr>
+            </thead>
+            <tbody>
+              {wave.items.map((item) => (
+                <tr key={item.finding_id}>
+                  <td>
+                    <b>{item.title}</b>
+                    <div className="ar-cell-sub">{item.where}</div>
+                  </td>
+                  <td>
+                    <Rich text={item.action} />
+                    <div className="ar-cell-sub">Owner: {item.owner}</div>
+                  </td>
+                  <td>
+                    <Rich text={item.verify} />
+                  </td>
+                  <td>{day(item.deadline)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+
+      <h3 className="ar-h3">If an attacker gets in first: crisis plan</h3>
+      <p className="ar-small">
+        The findings below are the ones attackers are most likely to use. If any of the signs listed appears before the
+        fix is in place, treat it as an incident and follow these steps.
+      </p>
+      <table className="ar-table">
+        <thead>
+          <tr>
+            <th style={{ width: "20%" }}>When</th>
+            <th>What to do</th>
+          </tr>
+        </thead>
+        <tbody>
+          {crisis.timeline.map((row) => (
+            <tr key={row.when}>
+              <td>
+                <b>{row.when}</b>
+              </td>
+              <td>{row.do}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <table className="ar-table">
+        <thead>
+          <tr>
+            <th style={{ width: "20%" }}>Role</th>
+            <th>Responsibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          {crisis.roles.map((row) => (
+            <tr key={row.role}>
+              <td>
+                <b>{row.role}</b>
+              </td>
+              <td>{row.does}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {crisis.scenarios.map((scenario, index) => (
+        <div key={scenario.finding_id} className="ar-scenario">
+          <div className="ar-scenario-title">
+            Scenario {index + 1}: {scenario.title}
+          </div>
+          <div className="ar-cell-sub">
+            {scenario.where} · {scenario.why}
+          </div>
+          <div className="ar-scenario-grid">
+            {(
+              [
+                ["Signs to watch for", scenario.detect],
+                ["Contain", scenario.contain],
+                ["Preserve evidence", scenario.evidence],
+              ] as [string, string[]][]
+            ).map(([title, items]) => (
+              <div key={title}>
+                <div className="ar-plan-step-title">{title}</div>
+                <ul className="ar-plan-list">
+                  {items.map((item, itemIndex) => (
+                    <li key={itemIndex}>
+                      <Rich text={item} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <h3 className="ar-h3">Rules</h3>
+      <ul className="ar-reasons">
+        {crisis.decision_rules.map((rule, index) => (
+          <li key={index}>{rule}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -1178,6 +1426,108 @@ function escapeHtml(value: string) {
 }
 
 // ============================================================
+// PDF page breaks
+// ============================================================
+
+/** The part of html2pdf's worker chain used here (missing from its types). */
+interface PdfWorker {
+  toContainer(): PdfWorker;
+  get(key: "container"): PdfWorker;
+  then(callback: (container: HTMLElement) => void): PdfWorker;
+  toCanvas(): PdfWorker;
+  toPdf(): PdfWorker;
+  save(): Promise<void>;
+}
+
+// A4 printable area with the export margins [10, 10, 12, 10] mm.
+const PAGE_WIDTH_MM = 190;
+const PAGE_HEIGHT_MM = 275;
+// Blocks that must not be split across pages, and headings kept with what follows.
+const KEEP_TOGETHER = ".ar-finding, .ar-scenario, .ar-plan-due, .ar-map, .ar-table tr, .ar-kpis, .ar-top li, .ar-cover-stats, .ar-distribution, .ar-note, .ar-meta, .ar-factor";
+// Inside a finding too tall for one page: break between these, never through them.
+const FINE_BLOCKS = ".ar-finding-head, .ar-grid, .ar-body, .ar-small, .ar-reasons li, .ar-lead, .ar-finding p, .ar-finding li, .ar-plan-step-title, .ar-scenario li";
+const KEEP_WITH_NEXT = ".ar-h2, .ar-h3, .ar-h4";
+// Moved blocks start a little below the page edge: the PDF library rounds
+// page heights, and a block starting exactly on the edge leaves a sliver.
+const SAFETY = 30;
+
+/**
+ * Push every block that would cross a page boundary to the next page by
+ * inserting a spacer before it, start each section on a new page, and keep
+ * headings with the text under them. Measured on the laid-out report at the
+ * PDF's exact width, so the spacers line up with html2pdf's page slices.
+ * Returns the spacers it inserted.
+ */
+function paginate(root: HTMLElement): HTMLElement[] {
+  const pageHeight = (root.getBoundingClientRect().width * PAGE_HEIGHT_MM) / PAGE_WIDTH_MM;
+  const spacers: HTMLElement[] = [];
+  const top = () => root.getBoundingClientRect().top;
+
+  const insertBefore = (element: HTMLElement, height: number) => {
+    let spacer: HTMLElement;
+    if (element.tagName === "TR") {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 99;
+      cell.className = "ar-pdf-spacer";
+      cell.style.height = `${height}px`;
+      row.appendChild(cell);
+      spacer = row;
+    } else {
+      spacer = document.createElement("div");
+      spacer.className = "ar-pdf-spacer";
+      spacer.style.height = `${height}px`;
+    }
+    element.parentElement?.insertBefore(spacer, element);
+    spacers.push(spacer);
+  };
+
+  const blocks = Array.from(
+    root.querySelectorAll<HTMLElement>(`.ar-section.ar-page, ${KEEP_TOGETHER}, ${KEEP_WITH_NEXT}, ${FINE_BLOCKS}`),
+  );
+  // Blocks moved as a whole: whatever is inside them moves with them.
+  const whole = new Set<HTMLElement>();
+  for (const block of blocks) {
+    let ancestor = block.parentElement;
+    let inside = false;
+    while (ancestor && ancestor !== root) {
+      if (whole.has(ancestor)) {
+        inside = true;
+        break;
+      }
+      ancestor = ancestor.parentElement;
+    }
+    if (inside) continue;
+
+    const rect = block.getBoundingClientRect();
+    const start = rect.top - top();
+    const end = rect.bottom - top();
+    const offset = start % pageHeight;
+    const room = pageHeight - offset;
+
+    if (block.matches(".ar-section.ar-page")) {
+      if (offset > 4) insertBefore(block, room + SAFETY);
+      continue;
+    }
+    if (block.matches(KEEP_WITH_NEXT)) {
+      // A heading needs its own height plus ~90px of what follows.
+      if (rect.height + 90 > room && offset > 4) insertBefore(block, room + SAFETY);
+      continue;
+    }
+    const crosses = Math.floor(start / pageHeight) !== Math.floor((end - 1) / pageHeight);
+    const fits = rect.height <= pageHeight * 0.95;
+    if (fits) whole.add(block);
+    // Fits on a page: move it whole. Too tall: it splits between its
+    // rows and paragraphs (handled as the loop reaches them); start it on
+    // a fresh page only if little of it would fit here.
+    if (crosses && offset > 4 && (fits || room < pageHeight * 0.3)) {
+      insertBefore(block, room + SAFETY);
+    }
+  }
+  return spacers;
+}
+
+// ============================================================
 // Report stylesheet: used in the app preview and in the exported file,
 // so both look the same. Always light "paper", whatever the app theme.
 // ============================================================
@@ -1189,7 +1539,9 @@ const REPORT_CSS = `
 .astra-report *{box-sizing:border-box}
 .astra-report b{font-weight:650}
 .ar-standalone{margin:0;background:#e9edf3;padding:24px}
-.astra-report.ar-exporting{box-shadow:none;border-radius:0;max-width:760px;padding:0 6px;font-size:12px}
+/* Exactly the PDF's printable width (A4 minus 10 mm margins), so the page
+   breaks measured on screen match the captured pages. */
+.astra-report.ar-exporting{box-shadow:none;border-radius:0;width:190mm;max-width:190mm;margin:0;padding:0 6px;font-size:12px}
 .ar-exporting .ar-cover{min-height:1020px}
 .ar-exporting .ar-section{padding-top:8px}
 .ar-brand{display:flex;align-items:center;gap:12px}
@@ -1209,7 +1561,7 @@ const REPORT_CSS = `
 .ar-meta td{padding:5px 0}
 .ar-section{padding-top:48px}
 .ar-h2{font-family:Manrope,Inter,sans-serif;font-size:22px;font-weight:800;margin:0 0 16px;display:flex;align-items:center;gap:12px;color:var(--ink)}
-.ar-h2-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:var(--brand);color:#fff;font-size:14px}
+.ar-h2-num{display:inline-block;flex:none;width:30px;height:30px;line-height:30px;text-align:center;border-radius:8px;background:var(--brand);color:#fff;font-size:14px}
 .ar-h3{font-size:14px;font-weight:700;margin:28px 0 10px;color:var(--ink)}
 .ar-h4{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:16px 0 6px}
 .ar-lead{font-size:14.5px;line-height:1.7;color:var(--ink2);margin:0 0 20px}
@@ -1219,8 +1571,8 @@ const REPORT_CSS = `
 .ar-mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:11.5px}
 .ar-high{color:var(--high)}
 .ar-note{margin-top:20px;padding:10px 14px;background:#fff8eb;border-left:3px solid var(--medium);font-size:12px;color:#7a4106}
-.ar-distribution{display:flex;height:30px;border-radius:6px;overflow:hidden;margin:6px 0 18px;font-size:11px;font-weight:700;color:#fff}
-.ar-distribution>div{display:flex;align-items:center;justify-content:center;min-width:72px}
+.ar-distribution{display:flex;border-radius:6px;overflow:hidden;margin:6px 0 18px;font-size:11px;font-weight:700;color:#fff}
+.ar-distribution>div{display:block;min-width:84px;height:30px;line-height:30px;text-align:center;white-space:nowrap;padding:0 6px}
 .ar-dist-high{background:var(--high)}.ar-dist-medium{background:#e19a0b}.ar-dist-low{background:var(--low)}
 .ar-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .ar-kpi{background:var(--soft);border-radius:8px;padding:12px 14px;border-top:3px solid #c6cdd9}
@@ -1231,11 +1583,41 @@ const REPORT_CSS = `
 .ar-top li{margin:0 0 10px}
 .ar-top-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ar-top-why{font-size:12px;color:var(--muted);margin-top:2px}
-.ar-tag{display:inline-flex;align-items:center;justify-content:center;height:17px;line-height:1;font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:0 7px;border-radius:4px;color:#fff;vertical-align:middle}
+.ar-tag{display:inline-block;line-height:normal;font-size:9.5px;font-weight:800;letter-spacing:.08em;padding:2px 8px;border-radius:4px;color:#fff;vertical-align:middle;white-space:nowrap;text-align:center}
 .ar-tag-high{background:var(--high)}.ar-tag-medium{background:#e19a0b}.ar-tag-low{background:var(--low)}
 .ar-table{width:100%;border-collapse:collapse;font-size:11.5px;margin:10px 0}
 .ar-table th{background:var(--soft);text-align:left;font-weight:700;color:var(--ink2);padding:7px 8px;border-bottom:1px solid var(--line);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
 .ar-table td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.ar-table td .ar-tag{margin-top:1px}
+.ar-overview{table-layout:fixed}
+.ar-overview td:nth-child(2){overflow-wrap:anywhere}
+.ar-overview td,.ar-overview th{overflow-wrap:break-word;hyphens:auto}
+.ar-cell-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+.ar-cell-sub .ar-mono{font-size:10px}
+.ar-kpi-label{overflow-wrap:anywhere}
+.ar-pdf-spacer{display:block;width:100%;border:0;padding:0;margin:0}
+/* Plain coloured monospace: boxed inline code overlaps wrapped lines in the PDF. */
+.ar-code{font-family:"JetBrains Mono",Consolas,monospace;font-size:10.5px;color:#1d3fae;overflow-wrap:anywhere}
+.ar-plan-due{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;padding:8px 12px;border-radius:6px;background:var(--soft);border-left:4px solid #c6cdd9;margin:4px 0 10px}
+.ar-due-critical{border-left-color:var(--high);background:#fdf1f0}.ar-due-high{border-left-color:var(--high)}.ar-due-medium{border-left-color:#e19a0b}.ar-due-low{border-left-color:var(--low)}
+.ar-plan-step{margin:0 0 8px}
+.ar-plan-step-title{font-size:11px;font-weight:700;color:var(--ink);margin:6px 0 2px}
+.ar-plan-list{margin:0;padding-left:20px;font-size:12px;color:var(--ink2)}
+.ar-plan-list li{margin:0 0 3px}
+.ar-plan-basis{font-size:10.5px;color:var(--muted);margin:6px 0 0}
+.ar-plan-table{table-layout:fixed}
+.ar-plan-table td{font-size:11px;overflow-wrap:break-word}
+.ar-wave-dot{display:inline-block;width:10px;height:10px;border-radius:99px;margin-right:8px;background:#c6cdd9}
+.ar-dot-critical,.ar-dot-high{background:var(--high)}.ar-dot-medium{background:#e19a0b}.ar-dot-low{background:var(--low)}
+.ar-scenario{border:1px solid var(--line);border-left:4px solid var(--high);border-radius:8px;padding:12px 14px;margin:12px 0}
+.ar-scenario-title{font-size:13px;font-weight:700;color:var(--ink)}
+.ar-scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+@media (max-width:760px){.ar-scenario-grid{grid-template-columns:1fr}}
+/* html2canvas draws text in small coloured boxes a few pixels low; in the
+   PDF the boxes reach further down so the text sits inside them. */
+.ar-exporting .ar-tag{line-height:11px;padding:1px 8px 8px}
+.ar-exporting .ar-h2-num{line-height:22px;height:30px}
+.ar-exporting .ar-distribution>div{line-height:22px}
 .ar-table a{color:var(--ink);text-decoration:none;font-weight:600}
 .ar-table td.ar-mono{white-space:nowrap;font-size:10.5px}
 .ar-attack td{padding:5px 8px}
@@ -1253,8 +1635,8 @@ const REPORT_CSS = `
 .ar-field-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .ar-factors{display:grid;gap:5px;margin:4px 0 8px}
 .ar-factor{display:grid;grid-template-columns:170px 1fr 110px;align-items:center;gap:10px;font-size:11.5px}
-.ar-bar{height:7px;background:var(--soft);border-radius:99px;overflow:hidden;display:block}
-.ar-bar-fill,.ar-bar-default{display:block;height:100%;border-radius:99px;background:var(--brand)}
+.ar-bar{position:relative;display:block;height:8px;background:#e8ecf3;border-radius:99px}
+.ar-bar-fill,.ar-bar-default{position:absolute;left:0;top:0;display:block;height:8px;max-width:100%;border-radius:99px;background:var(--brand)}
 .ar-bar-default{background:repeating-linear-gradient(45deg,#b9c2d3 0 4px,#d8dee8 4px 8px)}
 .ar-factor-val{font-size:11px;color:var(--muted);text-align:right}
 .ar-reasons{margin:4px 0 0;padding-left:18px;font-size:12px;color:var(--ink2)}

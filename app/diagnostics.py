@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 log = logging.getLogger("astra.timing")
 
 MAX_RECENT = 40
-MAX_STEPS = 400  # per trace; a 100-finding report has a few hundred
+MAX_STEPS = 3000  # per trace; a 400-finding report has about 2,500
 
 
 def slow_step_seconds() -> float:
@@ -44,7 +44,6 @@ class Trace:
         self._start = time.perf_counter()
         self.seconds: float | None = None
         self.steps: list[dict] = []
-        self.depth = 0
         self.truncated = False
 
     def add(self, label: str, started: float, seconds: float, depth: int, meta: dict, error: str | None) -> None:
@@ -81,6 +80,8 @@ class Trace:
 
 
 _current: contextvars.ContextVar[Trace | None] = contextvars.ContextVar("astra_trace", default=None)
+# Nesting depth per task: findings assessed in parallel each nest their own steps.
+_depth: contextvars.ContextVar[int] = contextvars.ContextVar("astra_step_depth", default=0)
 _recent: deque[dict] = deque(maxlen=MAX_RECENT)
 _startup: list[dict] = []
 
@@ -90,10 +91,12 @@ def trace(name: str, **meta):
     """Time an operation and its steps; keep it in the recent list."""
     current = Trace(name, **meta)
     token = _current.set(current)
+    depth_token = _depth.set(0)
     try:
         yield current
     finally:
         current.seconds = time.perf_counter() - current._start
+        _depth.reset(depth_token)
         _current.reset(token)
         _recent.appendleft(current.to_dict())
         if current.seconds >= slow_step_seconds():
@@ -112,9 +115,8 @@ def step(label: str, **meta):
     current = _current.get()
     start = time.perf_counter()
     error = None
-    if current is not None:
-        current.depth += 1
-        depth = current.depth
+    depth = _depth.get() + 1
+    token = _depth.set(depth)
     try:
         yield
     except Exception as exc:
@@ -122,8 +124,8 @@ def step(label: str, **meta):
         raise
     finally:
         seconds = time.perf_counter() - start
+        _depth.reset(token)
         if current is not None:
-            current.depth -= 1
             current.add(label, start, seconds, depth, {k: v for k, v in meta.items() if v is not None}, error)
         if seconds >= slow_step_seconds():
             log.warning("slow step %s took %.1fs %s", label, seconds, meta or "")

@@ -132,6 +132,33 @@ function truncate(text: string, length: number): string {
   return text.length > length ? `${text.slice(0, length - 1)}…` : text;
 }
 
+/**
+ * Split a label over up to `maxLines` lines of about `perLine` characters,
+ * breaking after spaces, dots, hyphens or slashes ("shop.contoso-" /
+ * "retail.example"), so names are shown in full instead of cut.
+ */
+function wrapLabel(text: string, perLine: number, maxLines = 2): string[] {
+  const parts = text.match(/[^s.-/]+[s.-/]*|[s.-/]+/g) ?? [text];
+  const lines: string[] = [];
+  let line = "";
+  for (const part of parts) {
+    if (line && (line + part).trimEnd().length > perLine) {
+      lines.push(line.trimEnd());
+      line = "";
+    }
+    line += part;
+    while (line.length > perLine + 4) {
+      lines.push(line.slice(0, perLine));
+      line = line.slice(perLine);
+    }
+  }
+  if (line.trim()) lines.push(line.trimEnd());
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = truncate(`${kept[maxLines - 1]} ${lines.slice(maxLines).join(" ")}`, perLine);
+  return kept;
+}
+
 function findingTitle(finding: Finding): string {
   return finding.title || finding.cve_id || finding.finding_id;
 }
@@ -194,7 +221,8 @@ function MindMap({
 
   const layout = useMemo(() => {
     // Vertical space per finding: roomier when there are few.
-    const ROW = findings.length <= 12 ? 60 : 42;
+    // Titles may wrap onto two lines, so leave room for three text lines.
+    const ROW = findings.length <= 12 ? 64 : 52;
 
     // Group by asset; place the largest groups first, each on the side
     // that has fewer findings so far, so the two halves balance.
@@ -378,16 +406,31 @@ function MindMap({
       })}
 
       {/* Centre topic */}
-      <rect x={-78} y={-34} width={156} height={68} rx={18} fill={palette.centre} />
-      <text x={0} y={-5} textAnchor="middle" fontSize={15} fontWeight={750} fill={palette.centreText}>
-        {truncate(centreLabel, 17)}
-      </text>
-      <text x={0} y={15} textAnchor="middle" fontSize={11} fill={palette.centreText} opacity={0.88}>
+      {(() => {
+        const lines = wrapLabel(centreLabel, 18);
+        const extra = (lines.length - 1) * 17;
+        return (
+          <>
+            <rect x={-82} y={-34 - extra / 2} width={164} height={68 + extra} rx={18} fill={palette.centre} />
+            <text x={0} y={-5 - extra / 2} textAnchor="middle" fontSize={15} fontWeight={750} fill={palette.centreText}>
+              {lines.map((line, index) => (
+                <tspan key={index} x={0} dy={index === 0 ? 0 : 17}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          </>
+        );
+      })()}
+      <text x={0} y={15 + ((wrapLabel(centreLabel, 18).length - 1) * 17) / 2} textAnchor="middle" fontSize={11} fill={palette.centreText} opacity={0.88}>
         {leaves.length} findings · {highCount} high
       </text>
 
       {/* Asset topics */}
-      {assets.map((asset) => (
+      {assets.map((asset) => {
+        const lines = wrapLabel(asset.key, 24);
+        const extra = (lines.length - 1) * 14;
+        return (
         <g
           key={`asset-${asset.key}`}
           opacity={dim(asset.key)}
@@ -396,24 +439,29 @@ function MindMap({
         >
           <rect
             x={asset.x - assetWidth / 2}
-            y={asset.y - 20}
+            y={asset.y - 20 - extra / 2}
             width={assetWidth}
-            height={40}
+            height={40 + extra}
             rx={10}
             fill={palette.surface}
             stroke={palette.asset}
             strokeWidth={2}
           />
-          <text x={asset.x} y={asset.y - 3} textAnchor="middle" fontSize={12} fontWeight={700} fill={palette.text}>
-            {truncate(asset.key, 24)}
+          <text x={asset.x} y={asset.y - 3 - extra / 2} textAnchor="middle" fontSize={12} fontWeight={700} fill={palette.text}>
+            {lines.map((line, index) => (
+              <tspan key={index} x={asset.x} dy={index === 0 ? 0 : 14}>
+                {line}
+              </tspan>
+            ))}
           </text>
-          <text x={asset.x} y={asset.y + 12} textAnchor="middle" fontSize={10} fill={palette.muted}>
+          <text x={asset.x} y={asset.y + 12 + extra / 2} textAnchor="middle" fontSize={10} fill={palette.muted}>
             {asset.count} finding{asset.count === 1 ? "" : "s"}
             {asset.exposed ? " · internet-facing" : ""}
           </text>
           <title>{`${asset.key}: ${asset.count} finding(s)${asset.exposed ? " · internet-facing" : ""}`}</title>
         </g>
-      ))}
+        );
+      })}
 
       {/* Findings */}
       {leaves.map((leaf) => {
@@ -443,10 +491,22 @@ function MindMap({
                 strokeWidth={1.5}
               />
             )}
-            <text x={textX} y={leaf.y - 2} textAnchor={anchor} fontSize={13.5} fontWeight={650} fill={palette.text}>
-              {truncate(findingTitle(leaf.finding), TITLE_CHARS)}
-            </text>
-            <text x={textX} y={leaf.y + 13} textAnchor={anchor} fontSize={11} fill={palette.muted}>
+            {(() => {
+              const lines = wrapLabel(findingTitle(leaf.finding), TITLE_CHARS);
+              const shift = (lines.length - 1) * 8;
+              return (
+                <>
+                  <text x={textX} y={leaf.y - 2 - shift} textAnchor={anchor} fontSize={13.5} fontWeight={650} fill={palette.text}>
+                    {lines.map((line, index) => (
+                      <tspan key={index} x={textX} dy={index === 0 ? 0 : 16}>
+                        {line}
+                      </tspan>
+                    ))}
+                  </text>
+                </>
+              );
+            })()}
+            <text x={textX} y={leaf.y + 13 + (wrapLabel(findingTitle(leaf.finding), TITLE_CHARS).length - 1) * 8} textAnchor={anchor} fontSize={11} fill={palette.muted}>
               {leaf.meta}
             </text>
             <title>
@@ -667,7 +727,7 @@ function FlowMap({
             />
             <rect x={pos.x} y={pos.y} width={5} height={28} rx={2} fill={node.color} />
             <text x={pos.x + 13} y={pos.y + (node.sub ? 12 : 18)} fontSize={11.5} fontWeight={600} fill={palette.text}>
-              {truncate(node.label, Math.floor((widths[node.column] - 20) / 6.6))}
+              {truncate(node.label, Math.floor((widths[node.column] - 16) / 6.2))}
             </text>
             {node.sub && (
               <text x={pos.x + 13} y={pos.y + 23} fontSize={9.5} fill={palette.muted}>
