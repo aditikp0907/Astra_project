@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.persistence.repository import FindingRepository
 from app.remediation.playbook import finding_plan, programme
+from app.remediation.strategy import decision_plan
 
 router = APIRouter(prefix="/api")
 
@@ -29,9 +30,11 @@ async def remediation_plan(body: PlanRequest):
     """Plans for the given findings, and the risk treatment / crisis plan for them together."""
     findings = await run_in_threadpool(_load, body.finding_ids)
     today = body.report_date or date.today()
+    plans = {finding.finding_id: finding_plan(finding, today) for finding in findings}
     return {
-        "plans": {finding.finding_id: finding_plan(finding, today) for finding in findings},
+        "plans": plans,
         "programme": programme(findings, today),
+        "strategy": decision_plan(findings, plans),
     }
 
 

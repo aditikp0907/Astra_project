@@ -329,6 +329,172 @@ def _log4j(f):
     )
 
 
+def _auth(f):
+    where = f["url"] or f["where"]
+    return (
+        [
+            f"Enforce authentication and authorisation on the server for every page and API call of {where}: each request must carry a valid server-side session, and the server must check the caller's role before acting. Never decide access from values the client sends (hidden fields, response flags, cookies it can edit).",
+            "Put the check in one place (a filter, middleware or base controller) that runs before every handler, deny by default, and list the few public pages explicitly.",
+            "For user and account management (create, change role, reset password), allow only administrators, and record who did what in an audit log.",
+            "Add automated tests that call each protected page without a session and with a low-privilege user; all must return 401/403.",
+        ],
+        [f"Restrict {f['target']} to the internal network or VPN until the fix is deployed, and review the audit log for accounts or actions created without a valid login."],
+        [f"Replay the testers' requests against {where} without a session cookie and with a normal user's session: every protected page and action must return 401/403 or redirect to login."],
+        ["Requests to protected pages without a session; accounts created or roles changed outside the admin workflow."],
+    )
+
+
+def _session(f):
+    where = f["url"] or f["where"]
+    return (
+        [
+            f"Session handling on {where}: create a new session ID at login (ASP.NET: abandon the old session and issue a new ASP.NET_SessionId/forms ticket after authentication) so an ID set before login is never reused.",
+            "On logout, destroy the session on the server (Session.Abandon() and expire the authentication cookie), not only in the browser.",
+            "Expire idle sessions after 15–30 minutes and all sessions after a maximum lifetime (e.g. 8 hours).",
+            "Limit each user to one active session, or show and allow ending other sessions, if the business requires it.",
+        ],
+        ["Shorten the session timeout now (web.config `<sessionState timeout=\"15\">`) and force re-login for administrative actions."],
+        [f"Log in, copy the session cookie, log out, then replay a request with the old cookie on {where}: it must be rejected. Log in twice from two browsers: the policy must apply. The session ID before and after login must differ."],
+        ["The same session ID used from different IP addresses; requests with a session ID after its logout."],
+    )
+
+
+def _cookies(f):
+    return (
+        [
+            f"Set `Secure; HttpOnly; SameSite=Lax` (or Strict) on every session and authentication cookie issued by {f['where']}.",
+            "ASP.NET: in web.config set `<httpCookies requireSSL=\"true\" httpOnlyCookies=\"true\" sameSite=\"Lax\" />` and `<forms requireSSL=\"true\" />`; other stacks: set the flags where the cookie is created.",
+            "Serve the site only over HTTPS, otherwise Secure cookies are not sent.",
+        ],
+        ["Not needed for a short delay: low risk on its own; include it in the next release."],
+        [f"`curl -sI https://{f['host']}/` (and the login response) must show each Set-Cookie with Secure, HttpOnly and SameSite."],
+        ["—"],
+    )
+
+
+def _csrf(f):
+    where = f["url"] or f["where"]
+    return (
+        [
+            f"Add an anti-CSRF token to every state-changing request on {where} and validate it on the server (ASP.NET Web Forms: `ViewStateUserKey = Session.SessionID` in the page base class; MVC: `[ValidateAntiForgeryToken]`).",
+            "Set session cookies `SameSite=Lax` as a second layer, and accept state changes only by POST.",
+        ],
+        ["Not needed for a short delay if users are internal; otherwise add SameSite=Strict to the session cookie now."],
+        [f"Submit a state-changing form on {where} from another origin (an HTML page on another host) with a valid session: the server must reject it."],
+        ["State-changing requests whose Referer/Origin is another site."],
+    )
+
+
+def _credentials(f):
+    where = f["url"] or f["where"]
+    return (
+        [
+            f"Login protection on {where}: lock or slow down an account after 5 failed attempts (e.g. 15-minute lockout or growing delay), and rate-limit login attempts per IP address.",
+            "Return the same message and timing for 'unknown user' and 'wrong password' so usernames cannot be discovered.",
+            "Password policy: at least 12 characters, check new passwords against a breached-password list, no forced periodic change without cause (NIST SP 800-63B).",
+            "Offer or require multi-factor authentication for administrators.",
+        ],
+        ["Put a CAPTCHA or WAF rate limit on the login page until the lockout is in place."],
+        [f"Try 10 wrong passwords for one account on {where}: the account must lock or slow down. Try an existing and a non-existing username: the responses must be identical."],
+        ["Many failed logins from one IP or for one account; logins from unusual locations after failures."],
+    )
+
+
+def _cleartext(f):
+    where = f["url"] or f["where"]
+    return (
+        [
+            f"Serve {where} only over HTTPS: redirect all HTTP to HTTPS and send `Strict-Transport-Security: max-age=31536000; includeSubDomains`.",
+            "Make sure the login form posts to an https:// URL, and never put passwords in URLs, logs or hidden fields.",
+            "If the application hashes the password in the browser instead, still use HTTPS: client-side hashing alone can be replayed.",
+        ],
+        ["Block plain HTTP (port 80) to the login page at the firewall or reverse proxy until the redirect is in place."],
+        [f"`curl -sI http://{f['host']}/` must return a redirect to https://; capture a login with the browser's developer tools: the request must go over HTTPS."],
+        ["Logins arriving over HTTP."],
+    )
+
+
+def _certificate(f):
+    target = f"{f['target']}:{f['port'] or 443}"
+    return (
+        [
+            f"Replace the certificate on {f['where']} with one issued by a trusted CA (public CA, or the organisation's internal CA for internal hosts) that matches the host name, and install the full chain.",
+            "For SQL Server, set the certificate in SQL Server Configuration Manager → Network Configuration → Protocols → Certificate, and enable Force Encryption.",
+            "Track expiry dates and renew automatically (ACME/internal PKI).",
+        ],
+        ["Not needed for a short delay on internal hosts; tell users not to accept certificate warnings."],
+        [f"`openssl s_client -connect {target} -showcerts` must show a trusted issuer, a matching name and a valid date range, with no verification error."],
+        ["Certificate warnings accepted by users; unexpected certificates on the same host (possible interception)."],
+    )
+
+
+def _smb_signing(f):
+    return (
+        [
+            f"Require SMB signing on {f['where']}: Group Policy → Computer Configuration → Windows Settings → Security Settings → Local Policies → Security Options → 'Microsoft network server: Digitally sign communications (always)' = Enabled (and the same for 'client').",
+            "Or by PowerShell on each server: `Set-SmbServerConfiguration -RequireSecuritySignature $true -Force`. On Samba: `server signing = mandatory` in smb.conf.",
+            "Apply to every listed host, ideally through one GPO linked to the servers' OU.",
+        ],
+        ["Block SMB (TCP 445) from user subnets to servers that do not need file sharing."],
+        [f"`nmap -p445 --script smb2-security-mode {f['target']}` must report 'Message signing enabled and required'."],
+        ["NTLM authentications relayed between hosts; SMB sessions from unexpected hosts."],
+    )
+
+
+def _disclosure(f):
+    text = f["text"]
+    if "icmp" in text:
+        fix = [
+            f"Block ICMP timestamp requests (type 13) and replies (type 14) on {f['where']}: Windows Firewall `netsh advfirewall firewall add rule name=\"Block ICMP timestamp\" protocol=icmpv4:13,any dir=in action=block`; Linux `iptables -A INPUT -p icmp --icmp-type timestamp-request -j DROP`.",
+            "Or block types 13/14 at the perimeter firewall for all listed hosts.",
+        ]
+        verify = [f"`nmap -sn -PP {f['target']}` (ICMP timestamp ping) must get no reply."]
+    elif "sql server" in text or "1434" in text:
+        fix = [
+            f"Stop the SQL Server Browser service on {f['where']} if clients connect on a fixed port (`sc config SQLBrowser start= disabled`), or block UDP 1434 from untrusted networks.",
+            "Hide the instance: SQL Server Configuration Manager → Protocols → Properties → Hide Instance = Yes.",
+        ]
+        verify = [f"`nmap -sU -p1434 --script ms-sql-info {f['target']}` must return no instance or version details."]
+    elif "os fingerprint" in text:
+        fix = [f"Reduce what {f['where']} reveals: close unused ports, remove service banners, and filter it behind a firewall so only required ports answer."]
+        verify = [f"`nmap -O {f['target']}` should no longer identify the operating system with high confidence."]
+    else:
+        fix = [
+            f"Remove version details from {f['where']}: server banners and headers (IIS: remove `Server` and `X-Powered-By`/`X-AspNet-Version` with `<httpRuntime enableVersionHeader=\"false\" />` and URL Rewrite; MySQL: restrict port 3306 to application servers).",
+            "Show generic error pages instead of stack traces or product versions.",
+        ]
+        verify = [f"`curl -sI http://{f['host']}/` and an `nmap -sV` scan must not show product versions."]
+    return (
+        fix,
+        ["Not needed for a short delay: low risk on its own; include it in the next hardening change."],
+        verify,
+        ["Repeated scanning of the host (many ports or probes from one source)."],
+    )
+
+
+def _http_methods(f):
+    return (
+        [
+            f"Disable TRACE and unneeded methods on {f['where']}: IIS → Request Filtering → HTTP Verbs → deny TRACE, TRACK (and OPTIONS if CORS is not used); Apache `TraceEnable off`; nginx `if ($request_method !~ ^(GET|HEAD|POST)$) {{ return 405; }}`.",
+        ],
+        ["Not needed for a short delay: low risk on its own."],
+        [f"`curl -i -X TRACE http://{f['host']}/` must return 405 or 501; `nmap -p80,443 --script http-methods {f['target']}` must not list TRACE."],
+        ["—"],
+    )
+
+
+def _default_page(f):
+    return (
+        [
+            f"Remove the IIS default site and welcome page (iisstart.htm) from {f['where']}, or stop the 'Default Web Site' if it is not used.",
+            "Bind only the required site to its host name; return 404 for requests to the bare IP address.",
+        ],
+        ["Not needed for a short delay: low risk on its own."],
+        [f"`curl -s http://{f['target']}/` must not return the IIS welcome page."],
+        ["—"],
+    )
+
+
 def _generic(f):
     fix = []
     if f["report_fix"]:
@@ -349,10 +515,32 @@ def _generic(f):
     )
 
 
+# Plans by weakness type (the finding's CWE: from the report, NVD or ASTRA's
+# reading of its title). Checked before any word search of the text, whose
+# descriptions mention other weaknesses as consequences ("...enables XSS").
+_BY_CWE = {
+    "CWE-89": "_sqli", "CWE-79": "_xss", "CWE-22": "_path_traversal", "CWE-23": "_path_traversal",
+    "CWE-639": "_idor", "CWE-287": "_auth", "CWE-306": "_auth", "CWE-862": "_auth", "CWE-285": "_auth",
+    "CWE-284": "_auth", "CWE-863": "_auth",
+    "CWE-613": "_session", "CWE-384": "_session", "CWE-1018": "_session",
+    "CWE-1004": "_cookies", "CWE-614": "_cookies", "CWE-352": "_csrf",
+    "CWE-521": "_credentials", "CWE-307": "_credentials", "CWE-204": "_credentials",
+    "CWE-798": "_default_creds", "CWE-1392": "_default_creds", "CWE-1393": "_default_creds",
+    "CWE-319": "_cleartext", "CWE-295": "_certificate", "CWE-326": "_tls", "CWE-327": "_tls",
+    "CWE-693": "_headers", "CWE-1021": "_headers", "CWE-294": "_smb_signing",
+    "CWE-200": "_disclosure", "CWE-749": "_http_methods", "CWE-1188": "_default_page",
+}
+
 _PLAYBOOKS = [
-    (lambda f: "log4j" in f["text"] or f["cve"] in {"CVE-2021-44228", "CVE-2021-45046"}, _log4j),
-    (lambda f: "ms17-010" in f["text"] or "eternalblue" in f["text"] or "smbv1" in f["text"] or f["cve"] == "CVE-2017-0144", _smb),
+    (lambda f: "log4j" in f["title"].lower() or f["cve"] in {"CVE-2021-44228", "CVE-2021-45046"}, _log4j),
+    (lambda f: re.search(r"ms17-010|eternalblue|smbv1", f["title"].lower()) is not None or f["cve"] == "CVE-2017-0144", _smb),
     (lambda f: _is_outdated(f), _outdated),
+    (lambda f: f["cwe"] in _BY_CWE, lambda f: globals()[_BY_CWE[f["cwe"]]](f)),
+    (lambda f: "smb signing" in f["title"].lower(), _smb_signing),
+    (lambda f: re.search(r"trace|http methods", f["title"].lower()) is not None, _http_methods),
+    (lambda f: re.search(r"default (?:install|web server)? ?page|unconfigured", f["title"].lower()) is not None, _default_page),
+    (lambda f: re.search(r"disclos|fingerprint|version discloser|banner", f["title"].lower()) is not None, _disclosure),
+    (lambda f: f["cwe"] in {"CWE-16", "CWE-2"}, _default_page),
     (lambda f: f["cwe"] == "CWE-89" or "sql injection" in f["text"], _sqli),
     (lambda f: f["cwe"] == "CWE-79" or "cross-site scripting" in f["text"] or "xss" in f["text"], _xss),
     (lambda f: f["cwe"] in {"CWE-639", "CWE-284", "CWE-285", "CWE-862"} or "idor" in f["text"] or "direct object" in f["text"], _idor),
@@ -378,12 +566,52 @@ def _is_outdated(f) -> bool:
     )
 
 
+# Root-cause theme (findings with one theme are fixed by one piece of work)
+# and typical effort: S = configuration change (hours), M = upgrade or
+# focused change (days), L = application code change (a sprint).
+THEMES = {
+    "access": ("Enforce authentication and authorisation on the server", "L"),
+    "session": ("Fix session management", "M"),
+    "credentials": ("Protect logins and passwords", "M"),
+    "injection": ("Validate and encode untrusted input", "L"),
+    "transport": ("Encrypt connections with trusted TLS", "S"),
+    "patching": ("Upgrade outdated software", "M"),
+    "network": ("Harden network protocols", "S"),
+    "hardening": ("Harden the web server configuration", "S"),
+    "disclosure": ("Stop disclosing system details", "S"),
+    "other": ("Fix individually", "M"),
+}
+_BUILDER_THEME = {
+    "_auth": "access", "_idor": "access", "_default_creds": "credentials", "_credentials": "credentials",
+    "_session": "session", "_cookies": "session", "_csrf": "session",
+    "_sqli": "injection", "_xss": "injection", "_path_traversal": "injection",
+    "_cleartext": "transport", "_certificate": "transport", "_tls": "transport",
+    "_outdated": "patching", "_log4j": "patching", "_smb": "patching",
+    "_smb_signing": "network", "_headers": "hardening", "_http_methods": "hardening",
+    "_default_page": "hardening", "_disclosure": "disclosure", "_generic": "other",
+}
+EFFORT_POINTS = {"S": 1, "M": 3, "L": 5}
+
+
+def _builder_for(f):
+    for test, build in _PLAYBOOKS:
+        if test(f):
+            if build.__name__ == "<lambda>":
+                name = _BY_CWE[f["cwe"]]
+                return globals()[name], name
+            return build, build.__name__
+    return _generic, "_generic"
+
+
 def finding_plan(finding: CanonicalFinding, today: date | None = None) -> dict[str, Any]:
     """The specific remediation plan for one finding."""
     today = today or date.today()
     f = _facts(finding)
-    builder = next((build for test, build in _PLAYBOOKS if test(f)), _generic)
+    builder, builder_name = _builder_for(f)
     fix, until, verify, watch = builder(f)
+    theme = _BUILDER_THEME.get(builder_name, "other")
+    # An upgrade is an hour's work for a config-only package, but plan days.
+    effort = THEMES[theme][1]
 
     # Version-based playbooks name the fix; a KEV entry adds CISA's action.
     if f["kev"] and f["kev_action"]:
@@ -400,7 +628,12 @@ def finding_plan(finding: CanonicalFinding, today: date | None = None) -> dict[s
         "urgency": _urgency(f),
         "deadline": deadline.isoformat(),
         "deadline_reason": deadline_reason,
-        "owner": f"Team that runs {f['host']}" + (" (with the application developers)" if builder in (_sqli, _xss, _idor) else ""),
+        "owner": f"Team that runs {f['host']}" + (" (with the application developers)" if theme in ("access", "session", "injection", "credentials") else ""),
+        "theme": theme,
+        "effort": effort,
+        "score": f["score"] or 0,
+        "hosts": _hosts(finding),
+        "cwe": f["cwe"],
         "fix": fix,
         "until_fixed": until,
         "verify": verify,
@@ -415,6 +648,13 @@ def finding_plan(finding: CanonicalFinding, today: date | None = None) -> dict[s
             ) if item
         ],
     }
+
+
+def _hosts(finding: CanonicalFinding) -> list[str]:
+    raw = finding.raw_fields or {}
+    hosts = [h for h in (raw.get("asset_ips") or []) + (raw.get("hostnames") or []) if isinstance(h, str)]
+    first = finding.asset.asset_ip or finding.asset.hostname or finding.asset.asset_name
+    return list(dict.fromkeys(([first] if first else []) + hosts))[:12]
 
 
 def _urgency(f) -> str:

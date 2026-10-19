@@ -11,7 +11,7 @@ import { epssLabel, exposureLabel, FACTOR_LABELS, kevLabel, levelLabel, UNKNOWN 
 import { STATUS_LABELS } from "../lib/labels";
 import { useAsyncData } from "../hooks/useAsyncData";
 import { getRemediation } from "../api/remediation";
-import type { RemediationPlan, RemediationResponse } from "../api/remediation";
+import type { DecisionStrategy, RemediationPlan, RemediationResponse } from "../api/remediation";
 
 interface ReportsProps {
   findings: Finding[];
@@ -27,10 +27,15 @@ interface ReportSettings {
 }
 
 function loadSettings(): ReportSettings {
-  const fallback = { client: "", assessor: "", title: "Vulnerability Risk Assessment" };
+  const fallback = { client: "", assessor: "", title: "Remediation Decision Plan" };
   try {
     const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null");
-    return stored && typeof stored === "object" ? { ...fallback, ...stored } : fallback;
+    if (stored && typeof stored === "object") {
+      // The old default title is replaced; a title someone typed is kept.
+      if (stored.title === "Vulnerability Risk Assessment") stored.title = fallback.title;
+      return { ...fallback, ...stored };
+    }
+    return fallback;
   } catch {
     return fallback;
   }
@@ -226,17 +231,28 @@ export default function Reports({ findings, onInvestigate }: ReportsProps) {
       // html2pdf renders a copy of the report in its own container. The
       // page breaks are measured on that copy, the exact layout that is
       // captured, so a moved block never leaves a sliver on the page before.
-      const worker = html2pdf().set(options).from(element) as unknown as PdfWorker;
-      await worker
-        .toContainer()
-        .get("container")
-        .then((container: HTMLElement) => {
-          const copy = container.querySelector<HTMLElement>(".astra-report") ?? container;
-          paginate(copy);
-        })
-        .toCanvas()
-        .toPdf()
-        .save();
+      // Let the browser lay out the export width before measuring.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      // A long report is one canvas taller than browsers allow (it comes
+      // out blank), so it is rendered in chunks appended to one PDF. Each
+      // chunk starts on a new page; page breaks inside it are measured on
+      // html2pdf's own copy, the exact layout that is captured.
+      const chunks = reportChunks(element);
+      let worker = html2pdf().set(options) as unknown as PdfWorker;
+      chunks.forEach((chunk, index) => {
+        if (index > 0) worker = worker.get("pdf").then((pdf) => (pdf as unknown as { addPage(): void }).addPage());
+        worker = worker
+          .from(chunk)
+          .toContainer()
+          .get("container")
+          .then((container: HTMLElement) => {
+            const copy = container.querySelector<HTMLElement>(".astra-report") ?? container;
+            paginate(copy);
+          })
+          .toCanvas()
+          .toPdf();
+      });
+      await worker.save();
     } finally {
       element.classList.remove("ar-exporting");
       setDownloading(null);
@@ -565,6 +581,10 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
 
   const top = findings.slice(0, 5);
   const total = findings.length;
+  const strategy = remediation?.strategy ?? null;
+  // Sections are numbered in order; the appendix is lettered.
+  let sectionNumber = 0;
+  const next = () => String(++sectionNumber);
 
   return (
     <div ref={ref} className="astra-report">
@@ -586,15 +606,34 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
         </div>
 
         <div className="ar-cover-main">
-          <div className="ar-kicker">Confidential · Security assessment report</div>
-          <h1 className="ar-title">{settings.title || "Vulnerability Risk Assessment"}</h1>
+          <div className="ar-kicker">Confidential · Remediation decision plan</div>
+          <h1 className="ar-title">{settings.title || "Remediation Decision Plan"}</h1>
           {settings.client && <div className="ar-client">Prepared for {settings.client}</div>}
+          <p className="ar-cover-note">
+            Built from {sources.length ? sources.join(", ") : "the findings recorded in ASTRA"}. The testers' report
+            says what is wrong; this plan says what to do first, how the findings combine, and what to check before
+            acting.
+          </p>
 
           <div className="ar-cover-stats">
-            <CoverStat label="Findings" value={total} />
-            <CoverStat label="High priority" value={counts.HIGH} tone="high" />
-            <CoverStat label="Assets" value={assets.size} />
-            <CoverStat label="Known exploited (KEV)" value={kev.length} tone={kev.length ? "high" : undefined} />
+            <CoverStat label="Findings in the report" value={total} />
+            {strategy ? (
+              <>
+                <CoverStat label="Actions to fix them" value={strategy.summary.actions} />
+                <CoverStat
+                  label="Risk removed by the first 3 actions"
+                  value={`${100 - strategy.summary.risk_after_first_three}%`}
+                  tone="high"
+                />
+                <CoverStat label="Attack chains" value={strategy.summary.chains} tone={strategy.summary.chains ? "high" : undefined} />
+              </>
+            ) : (
+              <>
+                <CoverStat label="High priority" value={counts.HIGH} tone="high" />
+                <CoverStat label="Assets" value={assets.size} />
+                <CoverStat label="Known exploited (KEV)" value={kev.length} tone={kev.length ? "high" : undefined} />
+              </>
+            )}
           </div>
         </div>
 
@@ -622,15 +661,21 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
             </tr>
             <tr>
               <th>Method</th>
-              <td>ASTRA scoring model {findings[0]?.model_version ?? "2.1"} · CVSS, FIRST EPSS, CISA KEV, asset context</td>
+              <td>ASTRA scoring model {findings[0]?.model_version ?? "2.2"} · CVSS, FIRST EPSS, CISA KEV, asset context</td>
             </tr>
           </tbody>
         </table>
       </section>
 
-      {/* 1. Executive summary */}
+      {strategy && <DecisionBrief strategy={strategy} total={total} number={next()} />}
+      {strategy && <FixSequence strategy={strategy} number={next()} />}
+      {strategy && strategy.chains.length > 0 && <AttackChains strategy={strategy} number={next()} />}
+      {strategy && <VerifyFirst strategy={strategy} number={next()} />}
+
+      {/* What ASTRA adds to the testers' report */}
       <section className="ar-section ar-page">
-        <SectionTitle number="1" title="Executive summary" />
+        <SectionTitle number={next()} title={strategy ? "What ASTRA adds to the testers' report" : "Executive summary"} />
+        {strategy && <AddsSummary strategy={strategy} total={total} />}
         <p className="ar-lead">
           This assessment covers <b>{total}</b> finding{total === 1 ? "" : "s"} across <b>{assets.size}</b> asset
           {assets.size === 1 ? "" : "s"}
@@ -743,7 +788,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
 
       {/* 2. Relationship map */}
       <section className="ar-section ar-page">
-        <SectionTitle number="2" title={mapMode === "mindmap" ? "Relationship mind map" : "Relationship flow"} />
+        <SectionTitle number={next()} title={mapMode === "mindmap" ? "Relationship mind map" : "Relationship flow"} />
         <p className="ar-small">
           {mapMode === "mindmap"
             ? "Each branch is an asset and its findings, coloured by priority. Dashed arcs join findings that share a weakness (CWE) or vulnerability (CVE): fixing the root cause once can close several findings."
@@ -763,7 +808,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
 
       {/* 3. Summary table */}
       <section className="ar-section ar-page">
-        <SectionTitle number="3" title="Findings overview" />
+        <SectionTitle number={next()} title="Findings overview" />
         <table className="ar-table ar-overview">
           <colgroup>
             <col style={{ width: "4%" }} />
@@ -815,7 +860,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
 
       {/* 4. Detailed findings */}
       <section className="ar-section ar-page">
-        <SectionTitle number="4" title="Detailed findings" />
+        <SectionTitle number={next()} title="Detailed findings" />
         {findings.map((finding, index) => (
           <FindingDetail
             key={finding.finding_id}
@@ -827,11 +872,11 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
       </section>
 
       {/* 5. Risk treatment and crisis plan */}
-      {remediation && <RiskPlan programme={remediation.programme} />}
+      {remediation && <RiskPlan programme={remediation.programme} number={next()} />}
 
       {/* 6. Method */}
       <section className="ar-section ar-page">
-        <SectionTitle number={remediation ? "6" : "5"} title="Methodology" />
+        <SectionTitle number={next()} title="Methodology" />
         <p className="ar-small">
           ASTRA is a deterministic, explainable scoring model. Every score is the weighted sum of four factors, each
           normalised to 0–1. CVSS is used as an input and never modified. Values a source did not provide are shown
@@ -1089,12 +1134,360 @@ function PlanBlock({ plan }: { plan: RemediationPlan }) {
   );
 }
 
-/** Section 5: time-boxed waves of fixes and the crisis plan. */
-function RiskPlan({ programme }: { programme: RemediationResponse["programme"] }) {
+const URGENCY_LABEL: Record<string, string> = { CRITICAL: "Immediately", HIGH: "This week", MEDIUM: "This month", LOW: "This quarter" };
+
+/** Risk left after each action, as a percentage of the total. */
+function BurnDown({ strategy }: { strategy: DecisionStrategy }) {
+  const actions = strategy.actions;
+  const W = 640, H = 190, left = 34, bottom = 28, top = 14;
+  const plotH = H - bottom - top;
+  const slot = (W - left) / (actions.length + 1);
+  const bar = Math.min(34, slot * 0.62);
+  const y = (pct: number) => top + plotH * (1 - pct / 100);
+  const points = [{ order: 0, residual: 100, title: "Today" }, ...actions.map((a) => ({ order: a.order, residual: a.residual_percent, title: a.title }))];
+  const labelled = new Set([0, Math.min(3, actions.length), actions.length]);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="ar-burn" role="img" aria-label="Risk remaining after each action">
+      {[0, 50, 100].map((g) => (
+        <g key={g}>
+          <line x1={left} x2={W} y1={y(g)} y2={y(g)} stroke="#e6e9ef" strokeWidth={1} />
+          <text x={left - 6} y={y(g) + 3} textAnchor="end" fontSize={9} fill="#616d85">
+            {g}%
+          </text>
+        </g>
+      ))}
+      {points.map((point, index) => {
+        const x = left + slot * (index + 0.5) - bar / 2;
+        const h = Math.max(0, y(0) - y(point.residual));
+        return (
+          <g key={point.order}>
+            <rect x={x} y={y(point.residual)} width={bar} height={h} rx={3} fill={index === 0 ? "#9aa7c2" : "#2145d6"} opacity={index === 0 ? 0.7 : 0.9}>
+              <title>{`${index === 0 ? "Today" : `After action ${point.order}: ${point.title}`} — ${point.residual}% of the risk left`}</title>
+            </rect>
+            {labelled.has(index) && (
+              <text x={x + bar / 2} y={y(point.residual) - 4} textAnchor="middle" fontSize={10} fontWeight={700} fill="#141b2d">
+                {point.residual}%
+              </text>
+            )}
+            <text x={x + bar / 2} y={H - 12} textAnchor="middle" fontSize={9.5} fill="#616d85">
+              {index === 0 ? "Now" : `#${point.order}`}
+            </text>
+          </g>
+        );
+      })}
+      <line x1={left} x2={W} y1={y(0)} y2={y(0)} stroke="#9aa7c2" strokeWidth={1} />
+    </svg>
+  );
+}
+
+/** One page: what to do first, what to answer first, and why. */
+function DecisionBrief({ strategy, total, number }: { strategy: DecisionStrategy; total: number; number: string }) {
+  const first = strategy.actions.slice(0, 5);
+  const removed = 100 - strategy.summary.risk_after_first_three;
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number={number} title="Decision brief" />
+      <p className="ar-lead">
+        The testers reported <b>{total} findings</b>. Many share a root cause, so they are fixed by{" "}
+        <b>{strategy.summary.actions} actions</b>. Doing the first three removes{" "}
+        <b className="ar-high">{removed}% of the risk</b>
+        {strategy.summary.chains > 0 && (
+          <>
+            {" "}
+            and breaks {strategy.chains.filter((c) => strategy.actions.slice(0, 3).some((a) => a.breaks_chains.includes(c.name))).length} of
+            the {strategy.summary.chains} attack chains ASTRA found
+          </>
+        )}
+        .
+      </p>
+
+      <h3 className="ar-h3">Do these first</h3>
+      <table className="ar-table ar-brief-table">
+        <colgroup>
+          <col style={{ width: "6%" }} />
+          <col style={{ width: "46%" }} />
+          <col style={{ width: "17%" }} />
+          <col style={{ width: "15%" }} />
+          <col style={{ width: "16%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Action · why now</th>
+            <th>When</th>
+            <th>Effort</th>
+            <th>Risk left after</th>
+          </tr>
+        </thead>
+        <tbody>
+          {first.map((action) => (
+            <tr key={action.key}>
+              <td>
+                <b>{action.order}</b>
+              </td>
+              <td>
+                <b>{action.title}</b>
+                <div className="ar-cell-sub">{action.why_now}</div>
+              </td>
+              <td>
+                {URGENCY_LABEL[action.urgency]}
+                <div className="ar-cell-sub">by {day(action.deadline)}</div>
+              </td>
+              <td>{action.effort_label}</td>
+              <td>
+                <b>{action.residual_percent}%</b>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3 className="ar-h3">Risk remaining after each action</h3>
+      <BurnDown strategy={strategy} />
+
+      {strategy.verify_first.questions.length > 0 && (
+        <>
+          <h3 className="ar-h3">Answer these before you start</h3>
+          <ul className="ar-reasons">
+            {strategy.verify_first.questions.slice(0, 3).map((q) => (
+              <li key={q.question}>
+                <b>{q.question}</b> If not: {q.if_no.toLowerCase()} If yes: {q.if_yes.toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Every action in order: steps, findings closed, how to confirm it worked. */
+function FixSequence({ strategy, number }: { strategy: DecisionStrategy; number: string }) {
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number={number} title="Fix sequence" />
+      <p className="ar-small">
+        Ordered by urgency (anything known to be exploited first, whatever the effort), then by risk removed per unit
+        of effort, with extra weight for actions that break an attack chain. Each action closes all the findings
+        listed under it.
+      </p>
+      {strategy.actions.map((action) => (
+        <div key={action.key} className={`ar-action ar-border-${action.urgency === "CRITICAL" ? "high" : action.urgency.toLowerCase()}`}>
+          <div className="ar-action-head">
+            <div>
+              <div className="ar-finding-num">Action {action.order}</div>
+              <div className="ar-action-title">{action.title}</div>
+              <div className="ar-cell-sub">{action.why_now}</div>
+            </div>
+            <div className="ar-action-meta">
+              <div>
+                <b>{URGENCY_LABEL[action.urgency]}</b> · by {day(action.deadline)}
+              </div>
+              <div className="ar-muted">Effort: {action.effort_label}</div>
+              <div className="ar-muted">Risk left after: {action.residual_percent}%</div>
+            </div>
+          </div>
+          <div className="ar-plan-step-title">Closes</div>
+          <div className="ar-chips">
+            {action.findings.map((f) => (
+              <span key={f.finding_id} className="ar-chip">
+                {f.title}
+              </span>
+            ))}
+          </div>
+          <div className="ar-plan-step-title">Do</div>
+          <ol className="ar-plan-list">
+            {action.steps.map((step, index) => (
+              <li key={index}>
+                <Rich text={step} />
+              </li>
+            ))}
+          </ol>
+          <div className="ar-plan-step-title">Done when</div>
+          <ul className="ar-plan-list">
+            {action.verify.map((step, index) => (
+              <li key={index}>
+                <Rich text={step} />
+              </li>
+            ))}
+          </ul>
+          <p className="ar-plan-basis">
+            Where: {action.hosts.join(", ")}
+            {action.more_hosts ? ` and ${action.more_hosts} more` : ""} · Owner: {action.owner}
+          </p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** How findings combine into attacks, and the cheapest place to break each. */
+function AttackChains({ strategy, number }: { strategy: DecisionStrategy; number: string }) {
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number={number} title="Attack chains" />
+      <p className="ar-small">
+        A VAPT report lists findings one by one. An attacker uses them together. Each chain below is made only of
+        findings in this report, in the order an attacker would use them. Closing every finding in one step breaks
+        the whole chain.
+      </p>
+      {strategy.chains.map((chain) => (
+        <div key={`${chain.name}-${chain.where}`} className="ar-chain">
+          <div className="ar-action-title">
+            {chain.name} <span className="ar-muted">· {chain.where}</span>
+          </div>
+          <div className="ar-cell-sub">{chain.story}</div>
+          <div className="ar-chain-steps">
+            {chain.steps.map((step, index) => (
+              <div key={step.label} className={`ar-chain-step${step.label === chain.break_at ? " ar-chain-cut" : ""}`}>
+                <div className="ar-chain-label">
+                  {index + 1}. {step.label}
+                  {step.label === chain.break_at && <span className="ar-cut-tag">break here</span>}
+                </div>
+                {step.findings.map((f) => (
+                  <div key={f.finding_id} className="ar-chain-finding">
+                    {f.title}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="ar-chain-advice">{chain.break_advice}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The facts that would change the plan, and the order to re-test. */
+function VerifyFirst({ strategy, number }: { strategy: DecisionStrategy; number: string }) {
+  const { questions, confirm } = strategy.verify_first;
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number={number} title="Verify first, then re-test in this order" />
+      {questions.length > 0 && (
+        <>
+          <p className="ar-small">
+            ASTRA re-scored every finding with each unknown fact set to its best and worst case. These are the facts
+            whose answer changes priorities. Until they are answered, the plan assumes the worse case.
+          </p>
+          <table className="ar-table ar-plan-table">
+            <colgroup>
+              <col style={{ width: "30%" }} />
+              <col style={{ width: "22%" }} />
+              <col style={{ width: "18%" }} />
+              <col style={{ width: "30%" }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Question</th>
+                <th>If not</th>
+                <th>If yes</th>
+                <th>How to answer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {questions.map((q) => (
+                <tr key={q.question}>
+                  <td>
+                    <b>{q.question}</b>
+                  </td>
+                  <td>{q.if_no}</td>
+                  <td>{q.if_yes}</td>
+                  <td>{q.how}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {confirm.length > 0 && (
+        <>
+          <h3 className="ar-h3">Confirm before a large fix</h3>
+          <p className="ar-small">High-priority findings whose priority rests mostly on the testers' word: reproduce them first.</p>
+          <ul className="ar-plan-list">
+            {confirm.map((c) => (
+              <li key={c.finding_id}>
+                <b>{c.title}</b> — {c.why} <Rich text={c.how} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3 className="ar-h3">Re-test order for the next build</h3>
+      <p className="ar-small">Re-test in the same order as the fixes; a finding is closed only when its check passes.</p>
+      <table className="ar-table ar-plan-table">
+        <colgroup>
+          <col style={{ width: "6%" }} />
+          <col style={{ width: "30%" }} />
+          <col style={{ width: "64%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Action</th>
+            <th>Check</th>
+          </tr>
+        </thead>
+        <tbody>
+          {strategy.actions.map((action) => (
+            <tr key={action.key}>
+              <td>{action.order}</td>
+              <td>
+                <b>{action.title}</b>
+                <div className="ar-cell-sub">{action.findings.length} finding{action.findings.length === 1 ? "" : "s"}</div>
+              </td>
+              <td>
+                <Rich text={action.verify[0] ?? "Repeat the testers' check."} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** The counts of what ASTRA added on top of the report. */
+function AddsSummary({ strategy, total }: { strategy: DecisionStrategy; total: number }) {
+  const a = strategy.adds.added;
+  const rows: [string, string][] = [
+    ["Grouped into actions", `${total} findings → ${strategy.summary.actions} actions with an order, owner, deadline and a check that proves each fix`],
+    ["Attack chains", strategy.summary.chains ? `${strategy.summary.chains} ways the findings combine, with where to break each` : "None found"],
+    ["Decision-relevant questions", strategy.summary.questions ? `${strategy.summary.questions} facts that would change priorities if answered` : "None"],
+    ["Weakness type (CWE)", `${a.cwe} finding${a.cwe === 1 ? "" : "s"} classified from their own words`],
+    ["CVE from versions", `${a.cve} finding${a.cve === 1 ? "" : "s"} matched to CVEs in NIST NVD`],
+    ["Exploitation evidence", `${a.epss} with FIRST EPSS, ${a.kev} on the CISA KEV list`],
+    ["MITRE ATT&CK", `${a.attack} finding${a.attack === 1 ? "" : "s"} mapped to techniques`],
+    ["Fixed versions", `${a.fixed_version} finding${a.fixed_version === 1 ? "" : "s"} with the version that fixes them (NVD)`],
+  ];
+  return (
+    <>
+      <p className="ar-small">
+        Everything the testers wrote is kept as given. ASTRA adds the following, each with its source.
+      </p>
+      <table className="ar-table">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label}>
+              <td style={{ width: "28%" }}>
+                <b>{label}</b>
+              </td>
+              <td>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/** Section: time-boxed waves of fixes and the crisis plan. */
+function RiskPlan({ programme, number }: { programme: RemediationResponse["programme"]; number: string }) {
   const { summary, waves, crisis } = programme;
   return (
     <section className="ar-section ar-page">
-      <SectionTitle number="5" title="Risk treatment and crisis plan" />
+      <SectionTitle number={number} title="Deadlines per finding and crisis plan" />
       <p className="ar-lead">
         Every open finding has an owner, a deadline and a test that proves it is fixed.{" "}
         {summary.immediate > 0 && (
@@ -1379,7 +1772,7 @@ function SectionTitle({ number, title }: { number: string; title: string }) {
   );
 }
 
-function CoverStat({ label, value, tone }: { label: string; value: number; tone?: "high" }) {
+function CoverStat({ label, value, tone }: { label: string; value: number | string; tone?: "high" }) {
   return (
     <div className="ar-cover-stat">
       <div className={`ar-cover-val ${tone === "high" ? "ar-high" : ""}`}>{value}</div>
@@ -1431,19 +1824,67 @@ function escapeHtml(value: string) {
 
 /** The part of html2pdf's worker chain used here (missing from its types). */
 interface PdfWorker {
+  from(source: HTMLElement): PdfWorker;
   toContainer(): PdfWorker;
-  get(key: "container"): PdfWorker;
-  then(callback: (container: HTMLElement) => void): PdfWorker;
+  get(key: "container" | "pdf"): PdfWorker;
+  then(callback: (value: HTMLElement) => void): PdfWorker;
   toCanvas(): PdfWorker;
   toPdf(): PdfWorker;
   save(): Promise<void>;
+}
+
+// Tallest chunk rendered at once (CSS px). At scale 2 the canvas is twice
+// this; browsers refuse canvases above about 32,000 px.
+const CHUNK_HEIGHT = 12000;
+
+/**
+ * The report split into detached copies no taller than CHUNK_HEIGHT, each
+ * wrapped in the report's own classes so it is styled the same. Top-level
+ * sections are packed together; a section taller than a chunk is split
+ * between its children (a heading, a finding card, a table).
+ */
+function reportChunks(report: HTMLElement): HTMLElement[] {
+  const units: { node: HTMLElement; height: number }[] = [];
+  for (const child of Array.from(report.children) as HTMLElement[]) {
+    if (child.offsetHeight <= CHUNK_HEIGHT || child.children.length < 2) {
+      units.push({ node: child.cloneNode(true) as HTMLElement, height: child.offsetHeight });
+      continue;
+    }
+    let shell = child.cloneNode(false) as HTMLElement;
+    let height = 0;
+    for (const part of Array.from(child.children) as HTMLElement[]) {
+      if (height && height + part.offsetHeight > CHUNK_HEIGHT) {
+        units.push({ node: shell, height });
+        shell = child.cloneNode(false) as HTMLElement;
+        height = 0;
+      }
+      shell.appendChild(part.cloneNode(true));
+      height += part.offsetHeight;
+    }
+    if (height) units.push({ node: shell, height });
+  }
+
+  const chunks: HTMLElement[] = [];
+  let current: HTMLElement | null = null;
+  let height = 0;
+  for (const unit of units) {
+    if (!current || height + unit.height > CHUNK_HEIGHT) {
+      current = document.createElement("div");
+      current.className = report.className;
+      chunks.push(current);
+      height = 0;
+    }
+    current.appendChild(unit.node);
+    height += unit.height;
+  }
+  return chunks;
 }
 
 // A4 printable area with the export margins [10, 10, 12, 10] mm.
 const PAGE_WIDTH_MM = 190;
 const PAGE_HEIGHT_MM = 275;
 // Blocks that must not be split across pages, and headings kept with what follows.
-const KEEP_TOGETHER = ".ar-finding, .ar-scenario, .ar-plan-due, .ar-map, .ar-table tr, .ar-kpis, .ar-top li, .ar-cover-stats, .ar-distribution, .ar-note, .ar-meta, .ar-factor";
+const KEEP_TOGETHER = ".ar-finding, .ar-scenario, .ar-plan-due, .ar-action, .ar-chain, .ar-burn, .ar-map, .ar-table tr, .ar-kpis, .ar-top li, .ar-cover-stats, .ar-distribution, .ar-note, .ar-meta, .ar-factor";
 // Inside a finding too tall for one page: break between these, never through them.
 const FINE_BLOCKS = ".ar-finding-head, .ar-grid, .ar-body, .ar-small, .ar-reasons li, .ar-lead, .ar-finding p, .ar-finding li, .ar-plan-step-title, .ar-scenario li";
 const KEEP_WITH_NEXT = ".ar-h2, .ar-h3, .ar-h4";
@@ -1514,7 +1955,9 @@ function paginate(root: HTMLElement): HTMLElement[] {
       if (rect.height + 90 > room && offset > 4) insertBefore(block, room + SAFETY);
       continue;
     }
-    const crosses = Math.floor(start / pageHeight) !== Math.floor((end - 1) / pageHeight);
+    // Glyph descenders reach a few pixels below a line's box: a block that
+    // ends just above the page edge would leave them on the next page.
+    const crosses = Math.floor(start / pageHeight) !== Math.floor((end + 6) / pageHeight);
     const fits = rect.height <= pageHeight * 0.95;
     if (fits) whole.add(block);
     // Fits on a page: move it whole. Too tall: it splits between its
@@ -1596,6 +2039,25 @@ const REPORT_CSS = `
 .ar-cell-sub .ar-mono{font-size:10px}
 .ar-kpi-label{overflow-wrap:anywhere}
 .ar-pdf-spacer{display:block;width:100%;border:0;padding:0;margin:0}
+.ar-cover-note{font-size:13px;line-height:1.6;color:var(--ink2);max-width:600px;margin:14px 0 0}
+.ar-burn{width:100%;height:auto;margin:4px 0 8px}
+.ar-brief-table td{font-size:11.5px}
+.ar-action{border:1px solid var(--line);border-left:5px solid #c6cdd9;border-radius:8px;padding:14px 16px;margin:0 0 14px;break-inside:avoid}
+.ar-action-head{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:6px}
+.ar-action-title{font-size:15px;font-weight:750;color:var(--ink)}
+.ar-action-meta{text-align:right;font-size:11.5px;min-width:170px}
+.ar-chips{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0 4px}
+.ar-chip{font-size:10.5px;border:1px solid var(--line);background:var(--soft);border-radius:4px;padding:1px 6px;color:var(--ink2)}
+.ar-chain{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:12px 0;break-inside:avoid}
+.ar-chain-steps{display:flex;gap:8px;margin-top:8px}
+.ar-chain-step{flex:1;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--soft);position:relative}
+.ar-chain-step + .ar-chain-step::before{content:"→";position:absolute;left:-8px;top:50%;transform:translate(-50%,-50%);color:var(--muted);font-weight:700}
+.ar-chain-cut{border:2px solid var(--high);background:#fff}
+.ar-chain-label{font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px}
+.ar-cut-tag{margin-left:6px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#fff;background:var(--high);border-radius:3px;padding:1px 5px}
+.ar-chain-finding{font-size:11px;color:var(--ink2);margin:2px 0}
+.ar-chain-advice{font-size:12px;font-weight:600;color:var(--ink);margin:8px 0 0}
+.ar-exporting .ar-map svg{max-height:200mm}
 /* Plain coloured monospace: boxed inline code overlaps wrapped lines in the PDF. */
 .ar-code{font-family:"JetBrains Mono",Consolas,monospace;font-size:10.5px;color:#1d3fae;overflow-wrap:anywhere}
 .ar-plan-due{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;font-size:12px;padding:8px 12px;border-radius:6px;background:var(--soft);border-left:4px solid #c6cdd9;margin:4px 0 10px}
@@ -1618,6 +2080,7 @@ const REPORT_CSS = `
 .ar-exporting .ar-tag{line-height:11px;padding:1px 8px 8px}
 .ar-exporting .ar-h2-num{line-height:22px;height:30px}
 .ar-exporting .ar-distribution>div{line-height:22px}
+.ar-exporting .ar-cut-tag{display:inline-block;line-height:9px;padding:1px 5px 6px}
 .ar-table a{color:var(--ink);text-decoration:none;font-weight:600}
 .ar-table td.ar-mono{white-space:nowrap;font-size:10.5px}
 .ar-attack td{padding:5px 8px}

@@ -108,3 +108,67 @@ def test_programme_waves_and_crisis():
     assert "CISA's Known Exploited" in scenario["why"] and "ransomware" in scenario["why"]
     assert scenario["contain"][0].startswith("Isolate web01.example (10.0.0.5)")
     assert any("6 hours" in step["do"] for step in plan["crisis"]["timeline"])
+
+
+# ------------------------------------------------------------ decision plan
+
+from app.reasoning.engine import calculate_priority  # noqa: E402
+from app.remediation.strategy import decision_plan  # noqa: E402
+
+
+def reported(title, severity, cwe, host="10.0.0.5", **asset):
+    f = CanonicalFinding(
+        finding_id=f"R-{abs(hash((title, host))) % 10**6}",
+        title=title,
+        vulnerability=VulnerabilityContext(reported_severity=severity, cwe_id=cwe),
+        asset=AssetContext(asset_ip=host, **asset),
+        raw_fields={"asset_ips": [host]},
+    )
+    f.assessment = calculate_priority(f)
+    return f
+
+
+def test_missing_evidence_never_lowers_the_testers_rating():
+    critical = reported("Authentication Bypass", "CRITICAL", "CWE-287")
+    assert critical.assessment.priority.value == "HIGH"
+    assert any("Kept at the testers' rating" in r for r in critical.assessment.reasons)
+    # Evidence of higher risk keeps it at least there...
+    exposed = reported("Authentication Bypass", "CRITICAL", "CWE-287", internet_facing=True)
+    assert exposed.assessment.priority.value == "HIGH"
+    # ...evidence of lower risk may lower it.
+    internal = reported("Authentication Bypass", "CRITICAL", "CWE-287", internet_facing=False, criticality="LOW")
+    assert internal.assessment.priority.value != "HIGH"
+    assert reported("Weak Password Policy", "MEDIUM", "CWE-521").assessment.priority.value == "MEDIUM"
+
+
+def test_findings_become_sequenced_actions_with_chains_and_questions():
+    findings = [
+        reported("Authentication Bypass", "CRITICAL", "CWE-287"),
+        reported("Account Validation Bypass", "CRITICAL", "CWE-862"),
+        reported("User Enumeration", "MEDIUM", "CWE-204"),
+        reported("Weak Password Policy", "MEDIUM", "CWE-521"),
+        reported("Session Fixation", "MEDIUM", "CWE-384"),
+        reported("Session Not Invalidated After Logout", "HIGH", "CWE-613"),
+        reported("TLS 1.0 Enabled", "LOW", "CWE-326", host="10.0.0.9"),
+    ]
+    plans = {f.finding_id: finding_plan(f, TODAY) for f in findings}
+    plan = decision_plan(findings, plans)
+
+    titles = [a["title"] for a in plan["actions"]]
+    assert "Fix session management" in titles  # two session findings, one action
+    session = next(a for a in plan["actions"] if a["title"] == "Fix session management")
+    assert len(session["findings"]) == 2
+    assert plan["actions"][-1]["residual_percent"] == 0
+    assert [a["order"] for a in plan["actions"]] == list(range(1, len(titles) + 1))
+    # High actions come before medium and low ones.
+    urgencies = [a["urgency"] for a in plan["actions"]]
+    assert urgencies == sorted(urgencies, key=["CRITICAL", "HIGH", "MEDIUM", "LOW"].index)
+
+    chains = {c["name"]: c for c in plan["chains"]}
+    assert "Account takeover" in chains and "Unauthorised administrative access" in chains
+    takeover = chains["Account takeover"]
+    assert [s["label"] for s in takeover["steps"]] == ["Find valid accounts", "Get a password", "Keep or reuse the session"]
+
+    question = plan["verify_first"]["questions"][0]
+    assert question["question"] == "Is 10.0.0.5 reachable from the internet?"
+    assert "become LOW" in question["if_no"] and question["if_yes"] == "No priority changes."

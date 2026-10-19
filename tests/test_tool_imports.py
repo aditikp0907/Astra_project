@@ -314,3 +314,105 @@ def test_same_issue_on_different_hosts_stays_separate():
     text += "Finding 9: Apache Log4j RCE (Log4Shell)\nSeverity: Critical\nAffected host: 10.0.0.3\nRecommendation: Upgrade.\n"
     findings = extract_findings(text)["findings"]
     assert sorted(f["asset_ips"][0] for f in findings) == [f"10.0.0.{n}" for n in range(1, 6)]
+
+
+def test_cookie_findings_are_not_classified_as_xss():
+    from app.knowledge.weakness import classify
+
+    assert classify("Cookies attributes missing", "this can help XSS and CSRF attacks")["cwe_id"] == "CWE-1004"
+    assert classify("Session Not Invalidated After Logout")["cwe_id"] == "CWE-613"
+    assert classify("Weak Account Lockout Policy")["cwe_id"] == "CWE-307"
+
+
+# A generic layout: numbered findings, a Risk/Impact/Exploitability box
+# (sometimes read out of order by OCR), numbered test-case lists, a scope
+# table before a severity summary, and "Confidential Ver x.y N" footers.
+RATING_BOX_REPORT = """Scope
+Web server 192.0.2.40
+Firewall 192.0.2.1
+2.1 Summary
+Critical High Medium Low Informational
+01 01 01 01 01
+4 Findings for the web portal
+4.1 Insecure Password Reset
+Risk Critical Impact High
+Exploitability Easy
+Test case executed
+12.Test password reset flow
+30 Test token reuse
+Description
+The reset token can be reused to take over accounts. Confidential Ver 2.3 9
+Affected components
+https://portal.example.org/reset
+Reference
+1 POST /reset HTTP/1.1
+User-Agent: Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36
+Recommendation
+Make reset tokens single-use and short-lived.
+4.2 Session Timeout Too Long
+Risk High Impact High
+Exploitability Easy
+Test case executed
+41. Check session timeout
+Description
+Sessions stay valid for days.
+Affected components
+https://portal.example.org/
+Recommendation
+Expire idle sessions after 15 minutes.
+4.3 Missing CSRF Protection
+Medium Impact Medium
+Risk Exploitability Moderate
+Test case executed
+22. Test for CSRF
+Description
+Forms carry no anti-CSRF token.
+Affected components
+https://portal.example.org/profile
+Recommendation
+Add anti-CSRF tokens.
+4.4 Cookies attributes missing
+Risk Impact Low
+Low Exploitability Moderate
+Test case executed
+19 Test cookie flags
+Description
+Cookies lack Secure and HttpOnly; this can help XSS and CSRF attacks.
+Affected components
+https://portal.example.org/
+Recommendation
+Set Secure, HttpOnly and SameSite.
+5 Findings for the network
+5.1 Host Fingerprinting Possible
+Impact Informative
+Risk Informative Exploitability Easy
+Test case executed
+3.Fingerprint the host
+Description
+The operating system can be identified remotely.
+Affected component
+192.0.2.41
+Recommendation
+Reduce banner details.
+Risk Impact Low
+Low Exploitability Moderate
+Risk High Impact High
+Exploitability Easy
+Risk High Impact High
+Exploitability Easy
+"""
+
+
+def test_report_with_rating_boxes_and_test_case_lists():
+    findings = extract_findings(RATING_BOX_REPORT)["findings"]
+    rows = {f["title"]: f for f in findings}
+    assert list(rows) == [
+        "Insecure Password Reset", "Session Timeout Too Long", "Missing CSRF Protection",
+        "Cookies attributes missing", "Host Fingerprinting Possible",
+    ]
+    assert [f["severity"] for f in findings] == ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
+    # The affected host, not the scope table, a user-agent version or a footer.
+    assert rows["Host Fingerprinting Possible"]["asset_ips"] == ["192.0.2.41"]
+    assert rows["Insecure Password Reset"]["asset_ips"] == []
+    assert rows["Insecure Password Reset"]["hostnames"] == ["portal.example.org"]
+    assert "Confidential Ver" not in rows["Insecure Password Reset"]["description"]

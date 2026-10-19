@@ -1,5 +1,5 @@
 ﻿"""
-ASTRA Scoring Model 2.0 - deterministic, rule-based prioritisation.
+ASTRA Scoring Model 2.2 - deterministic, rule-based prioritisation.
 
 The model combines four factors, each normalised to 0..1:
 
@@ -28,6 +28,10 @@ Design rules (documented in docs/SCORING_MODEL.md):
   evidence and does not change the score.
 - Policy guardrail: a KEV-listed vulnerability is at least HIGH, in line
   with CISA BOD 22-01, which requires remediation of all KEV entries.
+- Missing evidence never lowers a tester's rating (model 2.2): when the
+  report's severity is the only evidence, a Critical or High finding stays
+  at least HIGH and a Medium one at least MEDIUM. ASTRA moves a finding
+  below the tester's rating only on evidence (EPSS, exposure, impact).
 - CVSS is an input only and is never modified.
 
 Confidence is the share of the model's weight that rests on observed
@@ -42,7 +46,7 @@ from app.domain.models.canonical_finding import (
 from app.domain.models.enums import AstraPriority
 
 
-MODEL_VERSION = "2.1"
+MODEL_VERSION = "2.2"
 
 WEIGHTS = {
     "technical_severity": 0.30,
@@ -101,6 +105,8 @@ LEVELS = {
 HIGH_THRESHOLD = 70
 MEDIUM_THRESHOLD = 57
 KEV_FLOOR = HIGH_THRESHOLD
+# Model 2.2: the score floor a tester's rating sets while nothing else is known.
+REPORTED_FLOOR = {"CRITICAL": HIGH_THRESHOLD, "HIGH": HIGH_THRESHOLD, "MEDIUM": MEDIUM_THRESHOLD}
 
 LOW_CONFIDENCE = 50
 
@@ -144,6 +150,31 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
         reasons.append(
             "Policy: actively exploited vulnerabilities are at least HIGH "
             "priority (CISA BOD 22-01)"
+        )
+
+    # The tester rated it; ASTRA has nothing to say otherwise. Absence of
+    # evidence (unknown exploitation, exposure and impact) is not evidence
+    # of lower risk, so it does not overrule the human assessment.
+    reported = str(finding.vulnerability.reported_severity or "").strip().upper()
+    # Only evidence of lower risk (an internal asset, low criticality, a low
+    # EPSS) may take a finding below the testers' rating; evidence of higher
+    # risk never does.
+    defaults = {
+        "exploitation_likelihood": DEFAULT_LIKELIHOOD,
+        "exposure": DEFAULT_EXPOSURE,
+        "business_impact": DEFAULT_IMPACT,
+    }
+    lower_risk_evidence = any(
+        factor.source != "default" and factor.value < defaults[factor.name]
+        for factor in factors
+        if factor.name in defaults
+    )
+    floor = REPORTED_FLOOR.get(reported)
+    if severity_source == "reported" and floor and not lower_risk_evidence and score < floor:
+        score = floor
+        reasons.append(
+            f"Kept at the testers' rating ({reported.title()}): no evidence of lower "
+            "exploitation, exposure or business impact to justify a lower priority"
         )
 
     if score >= HIGH_THRESHOLD:
