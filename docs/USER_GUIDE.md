@@ -323,6 +323,21 @@ Sidebar → **Reports**.
 
 ---
 
+## Part 7 — Delete your data
+
+You decide what stays in ASTRA. Nothing is deleted without asking you first, and a deletion cannot be undone.
+
+| To delete | Where | What happens |
+|---|---|---|
+| **One finding** | Open the finding → **Delete** (top right) | The finding and everything about it (score history, decisions, plans, deadlines, version records) is removed. |
+| **One uploaded report** | **Add Findings** → upload register at the bottom → bin icon on the row | Choose **Delete the report and the findings only it reported**, or **Delete the report, keep its findings**. Findings that another report also contains are always kept. The stored file is removed. |
+| **A product's journey** | **Software Journey** → **Delete** | The product, its versions and features are removed. The findings stay. |
+| **Everything** | **Engine Health** → **Your data** → **Delete everything**, then type `DELETE ALL` | All findings, uploaded reports and files, products, the asset inventory, decisions and history are removed. Sign-in accounts stay. |
+
+PDF reports you downloaded are files on your own computer; ASTRA does not keep a copy.
+
+**You do not need many reports.** One report is enough for everything above. Uploading more is optional; it only adds comparisons between versions and a combined plan.
+
 ## Troubleshooting
 
 | Problem | What to do |

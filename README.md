@@ -252,6 +252,11 @@ Put these in a `.env` file in the project folder:
 
 ---
 
+## Your data, your choice
+
+- **One report is enough.** Upload one report or many, one at a time or whenever you like; nothing requires more than one.
+- **Delete anything:** a single finding, a single uploaded report (with or without its findings), a product's journey, or everything at once (Engine Health → Your data). Deletions are complete and are recorded in the audit log.
+
 ## What ASTRA will never do
 
 - **Make up data.** If a report or feed does not say something, ASTRA shows it as unknown.

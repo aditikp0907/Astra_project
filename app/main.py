@@ -85,6 +85,7 @@ from app.auth.routes import router as auth_router
 from app.sdlc import service as sdlc
 from app.sdlc.routes import router as sdlc_router
 from app.remediation.routes import router as remediation_router
+from app.persistence.deletion_routes import router as deletion_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -155,6 +156,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(sdlc_router)
 app.include_router(remediation_router)
+app.include_router(deletion_router)
 
 
 # ==========================================
@@ -1320,6 +1322,9 @@ async def _upload_document(
         }
         for finding in canonical_findings:
             finding.raw_fields.update(upload_context)
+            # Every upload a finding came from, so deleting one report keeps
+            # findings another report also contains.
+            finding.raw_fields["document_ids"] = [document_id]
 
         # Uploading the same report again must not double-count its
         # findings: a finding already stored (same title, CVEs and asset)
@@ -1332,6 +1337,10 @@ async def _upload_document(
             match = existing.get(finding_fingerprint(finding))
             if match is not None and match.finding_id not in updated_ids:
                 carry_over_history(match, finding)
+                earlier = match.raw_fields.get("document_ids") or [match.raw_fields.get("document_id")]
+                finding.raw_fields["document_ids"] = list(dict.fromkeys(
+                    [doc for doc in earlier if doc] + [document_id]
+                ))
                 # Details this upload left blank keep their earlier value.
                 for key in ("organisation", "engagement", "assessor", "test_date"):
                     if not finding.raw_fields.get(key) and match.raw_fields.get(key):

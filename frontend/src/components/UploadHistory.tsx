@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import { Building2, History, ScanText } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Building2, History, ScanText, Trash2 } from "lucide-react";
+
+import ConfirmDialog from "./ConfirmDialog";
+import { DATA_CHANGED, deleteUpload } from "../api/deletion";
 
 import { getUploads } from "../api/uploads";
 import type { UploadRecord } from "../api/uploads";
@@ -11,12 +14,30 @@ import { ui } from "./ui";
  * for which organisation and engagement, and what it produced.
  */
 export default function UploadHistory({ refreshKey = 0 }: { refreshKey?: number }) {
-  const { data, error, loading } = useAsyncData(
+  const { data, error, loading, reload } = useAsyncData(
     (signal) => getUploads(undefined, signal),
     [refreshKey],
     "Upload history is unavailable",
   );
   const [organisation, setOrganisation] = useState("");
+  const [deleting, setDeleting] = useState<UploadRecord | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    window.addEventListener(DATA_CHANGED, reload);
+    return () => window.removeEventListener(DATA_CHANGED, reload);
+  }, [reload]);
+
+  const remove = async (item: UploadRecord, keepFindings: boolean) => {
+    const result = await deleteUpload(item.document_id, keepFindings);
+    setNotice(
+      `Deleted ${result.filename}` +
+        (keepFindings
+          ? "; its findings were kept."
+          : `, ${result.deleted_findings} finding${result.deleted_findings === 1 ? "" : "s"} only it reported` +
+            (result.kept_findings ? `; ${result.kept_findings} also in other reports were kept.` : ".")),
+    );
+  };
 
   const uploads = useMemo(() => data?.uploads ?? [], [data]);
   const organisations = useMemo(
@@ -29,6 +50,22 @@ export default function UploadHistory({ refreshKey = 0 }: { refreshKey?: number 
 
   return (
     <section className={ui.panel}>
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this report?"
+          onClose={() => setDeleting(null)}
+          choices={[
+            { label: "Delete the report and the findings only it reported", danger: true, onChoose: () => remove(deleting, false) },
+            { label: "Delete the report, keep its findings", onChoose: () => remove(deleting, true) },
+          ]}
+        >
+          <p>
+            <b className="text-slate-200">{deleting.filename}</b> ({deleting.organisation ?? "no organisation"}) will be
+            removed, with the stored file. Findings that another report also contains are always kept. This cannot be
+            undone.
+          </p>
+        </ConfirmDialog>
+      )}
       <div className={`${ui.panelHeader} flex flex-col gap-3 md:flex-row md:items-end md:justify-between`}>
         <div>
           <div className={ui.eyebrow}>
@@ -36,6 +73,7 @@ export default function UploadHistory({ refreshKey = 0 }: { refreshKey?: number 
             Upload register
           </div>
           <h2 className={ui.sectionTitle}>Who uploaded what, for whom</h2>
+          {notice && <p className="mt-1 text-xs text-emerald-300">{notice}</p>}
           <p className={ui.sectionDescription}>
             Every report brought into ASTRA with its organisation, engagement and uploader. Names are as entered; the
             audit log also records each request's origin.
@@ -79,11 +117,12 @@ export default function UploadHistory({ refreshKey = 0 }: { refreshKey?: number 
                 <th className="px-3 py-2.5">Uploaded by</th>
                 <th className="px-3 py-2.5 text-right">Findings</th>
                 <th className="px-5 py-2.5">Status</th>
+                <th className="px-5 py-2.5"><span className="sr-only">Delete</span></th>
               </tr>
             </thead>
             <tbody>
               {shown.map((item) => (
-                <Row key={item.document_id} item={item} />
+                <Row key={item.document_id} item={item} onDelete={() => setDeleting(item)} />
               ))}
             </tbody>
           </table>
@@ -93,7 +132,7 @@ export default function UploadHistory({ refreshKey = 0 }: { refreshKey?: number 
   );
 }
 
-function Row({ item }: { item: UploadRecord }) {
+function Row({ item, onDelete }: { item: UploadRecord; onDelete: () => void }) {
   const when = new Date(item.uploaded_at);
   return (
     <tr className="border-b border-slate-800/70 last:border-0">
@@ -142,6 +181,17 @@ function Row({ item }: { item: UploadRecord }) {
         >
           {item.status}
         </span>
+      </td>
+      <td className="px-5 py-3 text-right">
+        <button
+          type="button"
+          onClick={onDelete}
+          className="rounded-md p-1.5 text-slate-500 transition hover:bg-red-400/10 hover:text-red-300"
+          title="Delete this report"
+          aria-label={`Delete ${item.filename}`}
+        >
+          <Trash2 size={14} />
+        </button>
       </td>
     </tr>
   );

@@ -24,6 +24,7 @@ import UploadHistory from "../components/UploadHistory";
 import { UploadTimings } from "../components/DebugTimings";
 import { SoftwareVersionFields, VersionComparisonCard } from "../components/SoftwareVersion";
 import { EMPTY_SOFTWARE, softwareProblem } from "../api/software";
+import { DATA_CHANGED } from "../api/deletion";
 import type { SoftwareDetails, VersionComparison } from "../api/software";
 import type { Trace } from "../lib/debug";
 import FactorBar from "../components/FactorBar";
@@ -40,6 +41,7 @@ interface VAPTUploadProps {
 
 interface UploadResponse {
   filename: string;
+  document_id?: string;
   text_length: number;
   page_count?: number | null;
   ocr_pages?: number[];
@@ -142,6 +144,18 @@ export default function VAPTUpload({ onInvestigate, onDataChanged, onOpenReports
   const [organisations, setOrganisations] = useState<string[]>([]);
   const [historyKey, setHistoryKey] = useState(0);
   const [software, setSoftware] = useState<SoftwareDetails>(EMPTY_SOFTWARE);
+
+  // The results on screen go away when their report is deleted.
+  useEffect(() => {
+    const onDeleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ documentId?: string; all?: boolean }>).detail ?? {};
+      setResult((current) =>
+        current && (detail.all || (detail.documentId && detail.documentId === current.document_id)) ? null : current,
+      );
+    };
+    window.addEventListener(DATA_CHANGED, onDeleted);
+    return () => window.removeEventListener(DATA_CHANGED, onDeleted);
+  }, []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Signed in: the account is the uploader, so no name is typed.
