@@ -10,6 +10,7 @@ import { apiRequest } from "./lib/api";
 import { PAGE_INFO } from "./lib/routes";
 import type { Page } from "./lib/routes";
 import { useAsyncData } from "./hooks/useAsyncData";
+import { DATA_CHANGED } from "./api/deletion";
 import { useRoute } from "./hooks/useRoute";
 
 import CommandCenter from "./pages/CommandCenter";
@@ -103,6 +104,13 @@ function Shell() {
     () => findings.map((finding) => `${finding.finding_id}:${finding.updated_at}`).join("|"),
     [findings],
   );
+  // Deleting anything (a finding, an upload, everything) reloads the findings.
+  useEffect(() => {
+    const onChanged = () => reloadFindings();
+    window.addEventListener(DATA_CHANGED, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED, onChanged);
+  }, [reloadFindings]);
+
   const { data: governance } = useAsyncData<Governance>(
     (signal) => apiRequest<Governance>("/api/governance/decisions", { signal }),
     [findingsVersion],

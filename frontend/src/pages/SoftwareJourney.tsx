@@ -12,7 +12,10 @@ import {
   RotateCcw,
   Sparkles,
   Telescope,
+  Trash2,
 } from "lucide-react";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { deleteProduct } from "../api/deletion";
 
 import PageContainer from "../components/PageContainer";
 import { ui } from "../components/ui";
@@ -50,6 +53,7 @@ function rememberedProduct(): string | null {
 export default function SoftwareJourney({ onOpenFinding }: { onOpenFinding: (findingId: string) => void }) {
   const [selected, setSelected] = useState<string | null>(rememberedProduct());
   const [productsVersion, setProductsVersion] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const products = useAsyncData(
     (signal) => listProducts(signal).then((r) => r.products),
@@ -106,9 +110,42 @@ export default function SoftwareJourney({ onOpenFinding }: { onOpenFinding: (fin
             <RefreshCw size={13} className={journey.loading ? "animate-spin" : ""} />
             Refresh
           </button>
+          {productId && (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className={`${ui.buttonSecondary} hover:border-red-400/30 hover:text-red-300`}
+              title="Delete this product's journey"
+            >
+              <Trash2 size={13} />
+              Delete
+            </button>
+          )}
         </div>
       }
     >
+      {confirmDelete && productId && (
+        <ConfirmDialog
+          title="Delete this product's journey?"
+          onClose={() => setConfirmDelete(false)}
+          choices={[
+            {
+              label: "Delete the product, its versions and features",
+              danger: true,
+              onChoose: async () => {
+                await deleteProduct(productId);
+                setSelected(null);
+                setProductsVersion((n) => n + 1);
+              },
+            },
+          ]}
+        >
+          <p>
+            The product <b className="text-slate-200">{list.find((p) => p.product_id === productId)?.name}</b>, its
+            versions, features and the version history of its findings will be removed. The findings themselves stay in
+            ASTRA. This cannot be undone.
+          </p>
+        </ConfirmDialog>
+      )}
       {(products.error || journey.error) && (
         <div className={`${ui.error} mb-6`}>{products.error ?? journey.error}</div>
       )}

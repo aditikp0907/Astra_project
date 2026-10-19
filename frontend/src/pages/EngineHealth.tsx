@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import PageContainer from "../components/PageContainer";
 import { DebugPanel } from "../components/DebugTimings";
+import YourData from "../components/YourData";
 import { API_ORIGIN } from "../lib/api";
 
 interface HealthResponse {
@@ -187,6 +188,7 @@ export default function EngineHealth() {
           </>
         )}
 
+        <YourData />
         <DebugPanel />
     </PageContainer>
   );

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Trash2,
   CheckCircle2,
   CircleDot,
   Clock3,
@@ -29,6 +30,8 @@ import { useToast } from "../components/Toast";
 import PageContainer from "../components/PageContainer";
 import TracePanel from "../components/TracePanel";
 import RemediationPanel from "../components/RemediationPanel";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { deleteFinding } from "../api/deletion";
 import { ui } from "../components/ui";
 import { FACTOR_LABELS, UNKNOWN, availabilityLabel, cvssLabel, epssLabel, exposureLabel, kevLabel, levelLabel } from "../lib/format";
 
@@ -411,6 +414,7 @@ export default function Investigation({
   const toast = useToast();
   const [finding, setFinding] = useState(initial);
   const [mode, setMode] = useState<"idle" | "modify" | "reject">("idle");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [notes, setNotes] = useState(initial.analyst_notes ?? "");
   const [chosen, setChosen] = useState<Priority>(initial.analyst_priority ?? initial.priority);
   const [busy, setBusy] = useState(false);
@@ -514,9 +518,41 @@ export default function Investigation({
             <ArrowLeft size={13} />
             Back
           </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className={`${ui.buttonSecondary} hover:border-red-400/30 hover:text-red-300`}
+            title="Delete this finding"
+          >
+            <Trash2 size={13} />
+            Delete
+          </button>
         </>
       }
     >
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Delete this finding?"
+          onClose={() => setConfirmDelete(false)}
+          choices={[
+            {
+              label: "Delete the finding",
+              danger: true,
+              onChoose: async () => {
+                await deleteFinding(finding.finding_id);
+                toast({ tone: "success", title: "Finding deleted", message: finding.title ?? undefined });
+                onBack();
+              },
+            },
+          ]}
+        >
+          <p>
+            <b className="text-slate-200">{finding.title ?? "This finding"}</b> and everything ASTRA recorded about it
+            (score history, decisions, remediation plans, deadlines and version records) will be removed. This cannot
+            be undone.
+          </p>
+        </ConfirmDialog>
+      )}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
           <Lifecycle status={finding.status} busy={busy} onChange={changeStatus} />
