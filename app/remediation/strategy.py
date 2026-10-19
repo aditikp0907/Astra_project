@@ -123,6 +123,8 @@ def decision_plan(findings: list[CanonicalFinding], plans: dict[str, dict]) -> d
         "chains": chains,
         "verify_first": verify,
         "adds": _what_astra_adds(open_findings),
+        "ssvc": ssvc_summary(open_findings, plans),
+        "evaluation": evaluate_order(open_findings, plans, actions),
     }
 
 
@@ -377,3 +379,95 @@ def _what_astra_adds(findings) -> dict:
         if raw.get("fixed_versions"):
             added["fixed_version"] += 1
     return {"moved": moved, "added": added}
+
+
+# ============================================================
+# SSVC and evaluation of the fix order
+# ============================================================
+
+SSVC_WEIGHT = {"Act": 4, "Attend": 3, "Track*": 2, "Track": 1}
+_SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+
+
+def ssvc_summary(findings, plans) -> dict:
+    """Counts of SSVC decisions, decisions resting on assumptions, and disagreements with ASTRA's priority."""
+    counts = {"Act": 0, "Attend": 0, "Track*": 0, "Track": 0}
+    unstable, disagree = [], []
+    for f in findings:
+        ssvc = plans[f.finding_id]["ssvc"]
+        counts[ssvc["decision"]] += 1
+        if not ssvc["stable"]:
+            unstable.append({"finding_id": f.finding_id, "title": plans[f.finding_id]["title"], "decision": ssvc["decision"],
+                             "range": ssvc["range"], "flip": ssvc["flips"][0]["text"] if ssvc["flips"] else ""})
+        priority = f.assessment.priority.value if f.assessment.priority else "LOW"
+        if (priority == "HIGH" and ssvc["decision"] == "Track") or (priority == "LOW" and ssvc["decision"] in ("Act", "Attend")):
+            disagree.append({"finding_id": f.finding_id, "title": plans[f.finding_id]["title"], "astra": priority, "ssvc": ssvc["decision"]})
+    return {
+        "counts": counts,
+        "unstable": _group(unstable)[:8],
+        "unstable_count": len(unstable),
+        "disagree": _group(disagree)[:8],
+        "disagree_count": len(disagree),
+    }
+
+
+def _group(rows: list[dict]) -> list[dict]:
+    """One row per title, with how many hosts it covers."""
+    grouped: dict[str, dict] = {}
+    for row in rows:
+        entry = grouped.setdefault(row["title"], {**row, "count": 0})
+        entry["count"] += 1
+    return list(grouped.values())
+
+
+def evaluate_order(findings, plans, actions) -> dict | None:
+    """
+    How fast each fix order reduces risk, per unit of effort.
+
+    Risk is measured with SSVC decisions (Act 4, Attend 3, Track* 2,
+    Track 1), not with ASTRA's own score, so the comparison does not favour
+    ASTRA by construction. Both orders fix the same actions (one fix closes
+    every finding of its root cause); only the order differs. The metric is
+    the average share of risk still open while the work is being done
+    (area under the burn-down over effort): lower is better.
+    """
+    if len(actions) < 2:
+        return None
+    action_of = {item["finding_id"]: action["key"] for action in actions for item in action["findings"]}
+    effort = {action["key"]: EFFORT_POINTS[action["effort"]] for action in actions}
+    weight = {f.finding_id: SSVC_WEIGHT[plans[f.finding_id]["ssvc"]["decision"]] for f in findings if f.finding_id in action_of}
+    total_weight = sum(weight.values()) or 1
+    total_effort = sum(effort.values()) or 1
+
+    def curve(action_order: list[str]) -> tuple[float, float]:
+        remaining, area, spent, early = total_weight, 0.0, 0, None
+        for key in action_order:
+            area += remaining * effort[key]
+            spent += effort[key]
+            remaining -= sum(w for fid, w in weight.items() if action_of[fid] == key)
+            if early is None and spent >= total_effort / 4:
+                early = 1 - remaining / total_weight
+        return area / (total_weight * total_effort), early or 0.0
+
+    def order_by(key_fn) -> list[str]:
+        seen: list[str] = []
+        for f in sorted((f for f in findings if f.finding_id in action_of), key=key_fn):
+            key = action_of[f.finding_id]
+            if key not in seen:
+                seen.append(key)
+        return seen
+
+    astra = [action["key"] for action in actions]
+    by_severity = order_by(lambda f: (_SEVERITY_ORDER.get(plans[f.finding_id]["reported"] or "", 5), -(plans[f.finding_id]["cvss"] or 0)))
+    by_cvss = order_by(lambda f: (-(plans[f.finding_id]["cvss"] if plans[f.finding_id]["cvss"] is not None else -1), _SEVERITY_ORDER.get(plans[f.finding_id]["reported"] or "", 5)))
+    results = []
+    for name, order in (("ASTRA's order", astra), ("By the report's severity", by_severity), ("By CVSS score", by_cvss)):
+        open_share, early = curve(order)
+        results.append({"name": name, "open_risk_percent": round(100 * open_share), "removed_in_first_quarter": round(100 * early)})
+    best_baseline = min(results[1:], key=lambda r: r["open_risk_percent"])
+    return {
+        "orders": results,
+        "astra_vs_best_baseline": best_baseline["open_risk_percent"] - results[0]["open_risk_percent"],
+        "baseline": best_baseline["name"],
+        "note": "Risk measured with CISA SSVC decisions (Act 4, Attend 3, Track* 2, Track 1), independent of ASTRA's score; effort from each action's type (hours 1, days 3, sprint 5).",
+    }

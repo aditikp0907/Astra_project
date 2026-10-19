@@ -671,6 +671,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
       {strategy && <FixSequence strategy={strategy} number={next()} />}
       {strategy && strategy.chains.length > 0 && <AttackChains strategy={strategy} number={next()} />}
       {strategy && <VerifyFirst strategy={strategy} number={next()} />}
+      {strategy && <PlanCheck strategy={strategy} number={next()} />}
 
       {/* What ASTRA adds to the testers' report */}
       <section className="ar-section ar-page">
@@ -1129,6 +1130,11 @@ function PlanBlock({ plan }: { plan: RemediationPlan }) {
           </div>
         ) : null,
       )}
+      <p className="ar-plan-basis">
+        <b>CISA SSVC decision: {plan.ssvc.decision}</b> — {plan.ssvc.meaning}
+        {plan.ssvc.assumed.length > 0 && <> Assumed: {plan.ssvc.assumed.join(", ").toLowerCase()}.</>}
+        {plan.ssvc.flips[0] && <> {plan.ssvc.flips[0].text}</>}
+      </p>
       {plan.basis.length > 0 && <p className="ar-plan-basis">Based on: {plan.basis.join(" · ")}</p>}
     </>
   );
@@ -1444,6 +1450,102 @@ function VerifyFirst({ strategy, number }: { strategy: DecisionStrategy; number:
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/** Two independent checks on the plan: the fix order and the SSVC decisions. */
+function PlanCheck({ strategy, number }: { strategy: DecisionStrategy; number: string }) {
+  const evaluation = strategy.evaluation;
+  const ssvc = strategy.ssvc;
+  return (
+    <section className="ar-section ar-page">
+      <SectionTitle number={number} title="How this plan was checked" />
+      <p className="ar-small">
+        A plan is only useful if it is better than the obvious alternative. ASTRA checks its own work with CISA's
+        Stakeholder-Specific Vulnerability Categorization (SSVC), a decision method that does not use ASTRA's score.
+      </p>
+
+      {evaluation && (
+        <>
+          <h3 className="ar-h3">Is this order better than fixing by severity?</h3>
+          <table className="ar-table">
+            <thead>
+              <tr>
+                <th>Fix order</th>
+                <th>Average risk still open while fixing</th>
+                <th>Risk removed in the first quarter of the work</th>
+              </tr>
+            </thead>
+            <tbody>
+              {evaluation.orders.map((order, index) => (
+                <tr key={order.name}>
+                  <td>{index === 0 ? <b>{order.name}</b> : order.name}</td>
+                  <td>{index === 0 ? <b>{order.open_risk_percent}%</b> : `${order.open_risk_percent}%`}</td>
+                  <td>{index === 0 ? <b>{order.removed_in_first_quarter}%</b> : `${order.removed_in_first_quarter}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="ar-small">
+            {evaluation.astra_vs_best_baseline > 0
+              ? `ASTRA's order leaves ${evaluation.astra_vs_best_baseline} percentage points less risk open than the best alternative (${evaluation.baseline.toLowerCase()}).`
+              : "For this report the orders perform the same; with few actions, there is little to reorder."}{" "}
+            Lower is better in the middle column. {evaluation.note}
+          </p>
+        </>
+      )}
+
+      <h3 className="ar-h3">CISA SSVC decisions</h3>
+      <div className="ar-kpis">
+        {(["Act", "Attend", "Track*", "Track"] as const).map((decision) => (
+          <Kpi key={decision} label={decision} value={ssvc.counts[decision]} tone={decision === "Act" ? "high" : decision === "Attend" ? "medium" : undefined} />
+        ))}
+        <Kpi label="Rest on assumptions" value={ssvc.unstable_count} />
+        <Kpi label="Disagree with ASTRA" value={ssvc.disagree_count} />
+      </div>
+      {ssvc.disagree.length > 0 && (
+        <>
+          <h3 className="ar-h3">Where the two methods disagree (review these)</h3>
+          <table className="ar-table">
+            <thead>
+              <tr>
+                <th>Finding</th>
+                <th>ASTRA</th>
+                <th>SSVC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ssvc.disagree.map((row) => (
+                <tr key={row.title}>
+                  <td>
+                    {row.title}
+                    {row.count > 1 && <span className="ar-muted"> · {row.count} hosts</span>}
+                  </td>
+                  <td>{row.astra}</td>
+                  <td>{row.ssvc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {ssvc.unstable.length > 0 && (
+        <>
+          <h3 className="ar-h3">Decisions that depend on an assumption</h3>
+          <p className="ar-small">
+            SSVC never allows "unknown"; it assumes the most reasonable value. ASTRA shows those assumptions and what
+            would change if they are wrong.
+          </p>
+          <ul className="ar-reasons">
+            {ssvc.unstable.slice(0, 6).map((row) => (
+              <li key={row.title}>
+                <b>{row.title}</b> ({row.decision}){row.count > 1 && ` · ${row.count} hosts`}: {row.flip}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

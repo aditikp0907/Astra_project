@@ -29,6 +29,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from app.domain.models.canonical_finding import CanonicalFinding
+from app.remediation.ssvc import decide as ssvc_decide
 
 # Days to fix, by priority. Exploited or KEV-listed findings on exposed
 # assets get 48 hours, or CISA's due date if that is sooner.
@@ -634,6 +635,9 @@ def finding_plan(finding: CanonicalFinding, today: date | None = None) -> dict[s
         "score": f["score"] or 0,
         "hosts": _hosts(finding),
         "cwe": f["cwe"],
+        "ssvc": ssvc_decide(finding),
+        "reported": str(finding.vulnerability.reported_severity or "").upper() or None,
+        "cvss": finding.vulnerability.cvss_score,
         "fix": fix,
         "until_fixed": until,
         "verify": verify,
