@@ -838,6 +838,17 @@ function ReportEvidencePanel({ finding }: { finding: Finding }) {
 
   const rows: [string, string][] = [];
   const day = (value: string | null) => (value ? new Date(value).toLocaleDateString() : null);
+  if (report.certin)
+    rows.push([
+      "CERT-In (India)",
+      [
+        report.certin.code,
+        report.certin.severity ? `${report.certin.severity.charAt(0)}${report.certin.severity.slice(1).toLowerCase()} severity` : null,
+        report.certin.exploited ? "reports active exploitation" : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ]);
   if (report.organisation) rows.push(["Organisation", report.organisation]);
   if (report.engagement) rows.push(["Engagement", report.engagement]);
   if (report.assessor) rows.push(["Testing firm", report.assessor]);

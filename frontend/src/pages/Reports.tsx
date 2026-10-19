@@ -661,7 +661,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
             </tr>
             <tr>
               <th>Method</th>
-              <td>ASTRA scoring model {findings[0]?.model_version ?? "2.2"} · CVSS, FIRST EPSS, CISA KEV, asset context</td>
+              <td>ASTRA scoring model {findings[0]?.model_version ?? "2.2"} · CVSS, FIRST EPSS, CISA KEV, CERT-In, asset context</td>
             </tr>
           </tbody>
         </table>
@@ -900,7 +900,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
             <tr>
               <td>Exploitation likelihood</td>
               <td>35%</td>
-              <td>CISA KEV or observed exploitation; otherwise FIRST EPSS and exploitation demonstrated in the test</td>
+              <td>CISA KEV (US) or CERT-In (India) reports of active exploitation; otherwise FIRST EPSS and exploitation demonstrated in the test</td>
             </tr>
             <tr>
               <td>Exposure</td>
@@ -921,7 +921,7 @@ function ReportDocument({ ref, findings, settings, mapMode, sources, onInvestiga
         </p>
         <p className="ar-small">
           <b>Sources:</b> NIST NVD (CVSS, CWE), FIRST EPSS (exploitation probability, refreshed daily), CISA Known
-          Exploited Vulnerabilities catalogue, the VAPT report, and the organisation's asset inventory. Every value
+          Exploited Vulnerabilities catalogue (US), CERT-In vulnerability notes (India), the VAPT report, and the organisation's asset inventory. Every value
           retains its source and retrieval time in ASTRA.
         </p>
         <p className="ar-small">
@@ -987,7 +987,15 @@ function FindingDetail({ finding, index, plan }: { finding: Finding; index: numb
         <Field label="CVE" value={finding.cve_id ?? "None stated"} mono />
         <Field label="CWE" value={finding.cwe_id ?? UNKNOWN} mono />
         <Field label="EPSS" value={epssLabel(finding.epss_score)} />
-        <Field label="CISA KEV" value={kevLabel(finding.kev_listed)} />
+        <Field label="CISA KEV (US)" value={kevLabel(finding.kev_listed)} />
+        <Field
+          label="CERT-In (India)"
+          value={
+            finding.report.certin
+              ? `${finding.report.certin.code}${finding.report.certin.exploited ? " · exploited" : ""}`
+              : "No note"
+          }
+        />
         <Field label="Exposure" value={exposureLabel(finding.internet_facing)} />
         <Field label="Asset criticality" value={levelLabel(finding.asset_criticality)} />
         <Field label="Exploited in test" value={finding.report.exploitation_demonstrated ? "Yes" : "Not stated"} />

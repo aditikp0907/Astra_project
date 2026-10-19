@@ -27,6 +27,7 @@ from app.enrichment.kev_service import get_kev
 from app.intelligence.pipeline.service import assess_canonical_finding
 from app.intelligence.enrichment.service import prefetch_intelligence
 from app.enrichment.nvd_limiter import nvd_deadline
+from app.enrichment import certin
 from app.reasoning.engine import MODEL_VERSION, calculate_priority
 from app.persistence.repository import (
     FindingRepository,
@@ -127,6 +128,8 @@ with startup_step("Check first admin account"):
     bootstrap_admin()
 with startup_step("Prepare software journey tables"):
     sdlc.ensure_sdlc_schema()
+with startup_step("Start CERT-In notes sync (background)"):
+    certin.sync_in_background()
 
 
 # ==========================================
@@ -1660,6 +1663,14 @@ def health():
         "last_result": refresh["last_result"],
     }
     components["scoring_model"] = {"status": "healthy", "version": MODEL_VERSION}
+    cert = certin.status()
+    components["certin"] = {
+        "status": "disabled" if not cert["enabled"] else ("healthy" if cert["notes"] else ("syncing" if cert["running"] else "empty")),
+        "notes": cert["notes"],
+        "cves": cert["cves"],
+        "synced_at": cert["synced_at"],
+        "error": cert["error"],
+    }
 
     ocr = ocr_status()
     components["document_ocr"] = {

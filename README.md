@@ -36,7 +36,7 @@ ASTRA addresses both: it ranks with real-world evidence and business context, an
 | Step | What happens |
 |---|---|
 | **Reads reports** | Upload a VAPT / penetration-test PDF, typed or scanned. ASTRA separates it into individual findings and reads each one's severity, CVE, affected host and recommendation. |
-| **Adds evidence** | For every known vulnerability (CVE) it fetches the official severity (NIST NVD), the chance it will be exploited (FIRST EPSS), and whether it is already being exploited (the CISA KEV list). |
+| **Adds evidence** | For every known vulnerability (CVE) it fetches the official severity (NIST NVD), the chance it will be exploited (FIRST EPSS), and whether it is already being exploited (the US CISA KEV list and India's CERT-In vulnerability notes). |
 | **Fills the gaps** | The report doesn't need CVE numbers, CVSS scores or CWEs. From "the server runs Apache 2.4.49" ASTRA finds the CVEs affecting that version (NVD) and picks the most dangerous one. From "SQL injection in the search page" it works out the weakness type (CWE-89). |
 | **Maps attacks** | Each finding gets **MITRE ATT&CK** techniques: MITRE's own expert mapping for known exploited CVEs, otherwise the technique ATT&CK defines for that weakness, each labelled with its basis, for the analyst to confirm. |
 | **Ranks** | Each finding gets a score from 0 to 100 and a priority: **High**, **Medium** or **Low**, with the reasons written out. |
@@ -60,6 +60,7 @@ ASTRA addresses both: it ranks with real-world evidence and business context, an
 | **CVSS** | A 0–10 score for how severe a vulnerability is technically. |
 | **EPSS** | The probability (0–100%) that a vulnerability will be exploited in the next 30 days, published daily by FIRST. |
 | **CISA KEV** | The US government's list of vulnerabilities attackers are known to be exploiting right now. |
+| **CERT-In** | India's Computer Emergency Response Team. Its vulnerability notes give a severity and say when a vulnerability is being actively exploited. |
 | **Asset** | A server, application or device that a finding affects. |
 | **Stale decision** | An accepted or deferred risk whose evidence has changed, so it needs a fresh look. |
 
@@ -72,11 +73,11 @@ Every finding is scored on four things:
 | Factor | Share of score | Based on |
 |---|---:|---|
 | How severe it is | 30% | CVSS, or the report's own rating when there is no CVSS |
-| How likely it is to be exploited | 35% | CISA KEV, EPSS, or the testers actually exploiting it |
+| How likely it is to be exploited | 35% | CISA KEV (US), CERT-In (India), EPSS, or the testers actually exploiting it |
 | How exposed the asset is | 15% | Internet-facing or internal only |
 | How much the asset matters | 20% | Business criticality, data sensitivity, impact |
 
-**High** is 70 or more, **Medium** 57–69, **Low** below 57. Anything on the CISA KEV list is always at least **High**.
+**High** is 70 or more, **Medium** 57–69, **Low** below 57. Anything on the CISA KEV list, or reported by CERT-In as actively exploited, is always at least **High**.
 
 When something is unknown, ASTRA never assumes the safe answer. It uses a neutral middle value, says so in the reasons, and shows a lower **confidence**. Add what you know about your assets and the confidence rises.
 
@@ -187,7 +188,7 @@ Everything else ASTRA can find itself:
 | CVSS score, CWE | NVD, for the CVE |
 | CWE when there is no CVE | The finding's own words ("SQL injection" → CWE-89) |
 | Exploitation likelihood | FIRST EPSS |
-| Actively exploited? | CISA KEV |
+| Actively exploited? | CISA KEV (US) and CERT-In vulnerability notes (India) |
 | ATT&CK techniques | MITRE CTID mappings and ATT&CK definitions |
 
 Anything nobody can establish is shown as **Unknown**, with lower confidence, so an analyst knows to check it. Values the report does state (CVE, CVSS, CWE) are always used as given. Scanner exports with one issue per table row also work.
@@ -242,6 +243,7 @@ Put these in a `.env` file in the project folder:
 | `ASTRA_REFRESH_HOURS=24` | How often threat data is re-checked (`0` turns it off) |
 | `ASTRA_DB_PATH=...` | Use a different database file, e.g. a separate one for demos |
 | `NVD_API_KEY=...` | **Recommended for big reports.** A free key from [nvd.nist.gov/developers/request-an-api-key](https://nvd.nist.gov/developers/request-an-api-key) raises NVD's limit from 5 to 50 lookups per 30 seconds. Without it, results still appear quickly and the remaining NVD details are filled in within a few minutes in the background. |
+| `ASTRA_CERTIN=off` | Do not read India's CERT-In vulnerability notes (on by default; the first sync reads about three years of notes in the background, a few minutes, then only new notes) |
 | `ASTRA_NVD_UPLOAD_WAIT=15` | Seconds an upload waits for NVD before showing results and finishing the lookups in the background |
 | `ASTRA_MAX_OCR_PAGES=300` | Most scanned pages read per upload (scanned pages take about 4 seconds each) |
 | `ASTRA_SLOW_STEP_SECONDS=3` | Steps slower than this are highlighted in debug mode |

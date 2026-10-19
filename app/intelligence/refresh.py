@@ -24,6 +24,7 @@ from app.intelligence.enrichment.service import enrich_canonical_finding
 from app.persistence.history import ensure_history_schema, record_history_event
 from app.persistence.repository import FindingRepository
 from app.reasoning.engine import LOW_CONFIDENCE, calculate_priority
+from app.enrichment import certin
 from app.diagnostics import trace
 
 log = logging.getLogger("astra.refresh")
@@ -65,6 +66,11 @@ async def _refresh_all(delay_seconds: float | None = None) -> dict:
     delay = REQUEST_DELAY_SECONDS if delay_seconds is None else delay_seconds
 
     async with _lock:
+        # India's CERT-In notes: fetch new ones before re-checking findings.
+        try:
+            await certin.sync_if_stale()
+        except Exception:
+            log.exception("CERT-In sync failed")
         _status.update(running=True, last_started=_now())
         result = {
             "checked": 0,
@@ -159,6 +165,8 @@ async def _refresh_one(repository: FindingRepository, finding) -> dict | None:
 
     finding.vulnerability = enriched.vulnerability
     finding.threat = enriched.threat
+    if "certin" in enriched.raw_fields:
+        finding.raw_fields["certin"] = enriched.raw_fields["certin"]
     # Evidence the enrichment keeps beside the finding (fix versions, CISA's
     # required action and due date, the CVEs of a matched product version).
     for key in (

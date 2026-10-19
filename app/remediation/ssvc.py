@@ -148,6 +148,9 @@ def _exploitation(f: CanonicalFinding) -> dict:
     if f.threat.kev_listed:
         return _item("active", f"{f.vulnerability.cve_id} is on CISA's Known Exploited Vulnerabilities list", False)
     if f.threat.exploited_in_wild:
+        certin = (f.raw_fields or {}).get("certin") or {}
+        if certin.get("exploited"):
+            return _item("active", f"CERT-In note {certin.get('code')} reports it is actively exploited", False)
         return _item("active", "Exploitation in the wild has been reported", False)
     if f.threat.exploit_demonstrated:
         return _item("poc", "The testers exploited it during the assessment", False)
