@@ -17,6 +17,7 @@ jobs:
       # Tests never call Claude or start the refresh schedule.
       ASTRA_AI_EXTRACTION: "off"
       ASTRA_REFRESH_HOURS: "0"
+      ASTRA_CERTIN: "off"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,6 +57,7 @@ jobs:
       PYTHONIOENCODING: utf-8
       ASTRA_AI_EXTRACTION: "off"
       ASTRA_REFRESH_HOURS: "0"
+      ASTRA_CERTIN: "off"
       DATABASE_URL: postgresql://astra:astra@localhost:5432/astra_test
     steps:
       - uses: actions/checkout@v4

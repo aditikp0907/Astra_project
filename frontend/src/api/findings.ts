@@ -92,6 +92,18 @@ export interface ReportEvidence {
   weakness_name: string | null
   version_match: VersionMatch | null
   attack_mappings: AttackMapping[]
+  /** India's CERT-In vulnerability note for this CVE, if any. */
+  certin: CertInNote | null
+}
+
+export interface CertInNote {
+  code: string
+  title: string | null
+  date: string | null
+  severity: string | null
+  exploited: boolean
+  url: string
+  notes: string[]
 }
 
 /** CVEs NVD lists for the product version a finding names. */
@@ -173,6 +185,8 @@ export function toReportEvidence(
     attack_mappings: Array.isArray(fields.attack_mappings)
       ? (fields.attack_mappings as AttackMapping[])
       : [],
+    certin:
+      fields.certin && typeof fields.certin === "object" ? (fields.certin as CertInNote) : null,
   }
 }
 

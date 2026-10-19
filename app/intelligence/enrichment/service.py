@@ -11,6 +11,7 @@ from app.enrichment.cve_service import get_cve
 from app.enrichment.epss_service import get_epss, get_epss_batch, remember as remember_epss
 from app.enrichment.kev_service import fetch_kev_catalog, get_kev
 from app.enrichment.nvd_limiter import NvdBusy
+from app.enrichment import certin
 from app.enrichment.version_cves import cves_for_version, detect_products
 from app.knowledge.cpe_matcher import match_product
 from app.knowledge.weakness import classify
@@ -420,6 +421,30 @@ async def enrich_canonical_finding(
 
     except AstraError as error:
         errors.append(error)
+
+    # =========================
+    # CERT-In (India)
+    # =========================
+    # Local cache only: never waits on the network during an upload.
+    with step("CERT-In: vulnerability notes", cve=cve_id):
+        candidates = [cve_id] + [
+            str(c).upper() for c in (finding.raw_fields.get("cves") or []) if str(c).upper() != cve_id
+        ]
+        matches = [m for m in (certin.lookup(c) for c in candidates[:15]) if m]
+    if matches:
+        best = next((m for m in matches if m["exploited"]), matches[0])
+        finding.raw_fields["certin"] = best
+        if best["exploited"]:
+            finding.threat.exploited_in_wild = True
+        _add_provenance(
+            finding,
+            source="CERT_IN",
+            fields=["exploited_in_wild"] if best["exploited"] else [],
+            source_record_id=best["code"],
+            source_url=best["url"],
+            source_version=best.get("date"),
+            metadata={"severity": best.get("severity"), "exploited": best["exploited"]},
+        )
 
     return finding, errors
 

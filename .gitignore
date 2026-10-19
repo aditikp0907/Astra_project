@@ -43,3 +43,7 @@ research/data/raw/
 research/data/*.csv
 *.before-*
 *.safe-current
+
+# Cache of public CERT-In vulnerability notes (rebuilt by ASTRA).
+data/knowledge/certin_notes.json
+data/knowledge/certin_notes.tmp

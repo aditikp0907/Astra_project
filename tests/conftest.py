@@ -6,7 +6,12 @@ schema, the Postgres equivalent of the temporary SQLite file each test
 creates.
 """
 
+import os
+
 import pytest
+
+# Tests never reach CERT-In's public website.
+os.environ.setdefault("ASTRA_CERTIN", "off")
 
 from app.persistence import database
 

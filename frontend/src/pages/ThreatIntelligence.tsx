@@ -224,9 +224,8 @@ export default function ThreatIntelligence({
     (finding) => finding.kev_listed,
   ).length;
 
-  const ctiCount = findings.filter(
-    (finding) => finding.cti_available,
-  ).length;
+  const certinCount = findings.filter((finding) => finding.report.certin).length;
+  const certinExploited = findings.filter((finding) => finding.report.certin?.exploited).length;
 
   const mitreCount = findings.filter(
     (finding) => Boolean(finding.attack_technique),
@@ -281,9 +280,9 @@ export default function ThreatIntelligence({
           />
 
           <ThreatBadge
-            label="CTI Context"
-            value={`${ctiCount} findings`}
-            active={ctiCount > 0}
+            label="CERT-In (India)"
+            value={`${certinCount} with a note · ${certinExploited} exploited`}
+            active={certinCount > 0}
           />
 
           <ThreatBadge
@@ -319,6 +318,16 @@ export default function ThreatIntelligence({
               <p className="mt-2 text-xs leading-5 text-slate-500">
                 Known Exploited Vulnerabilities listing status is preserved as
                 threat evidence.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-inset p-4">
+              <div className="text-[11px] uppercase tracking-[0.16em] text-slate-500">
+                CERT-In (India)
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                India's Computer Emergency Response Team. Its vulnerability notes give a severity and say when a
+                CVE is being actively exploited; that counts as real-attack evidence, like the CISA list.
               </p>
             </div>
 

@@ -12,6 +12,21 @@ table shows the gap and what ASTRA does about it.
 | 4 | Sheyner, O., Haines, J., Jha, S., Lippmann, R. & Wing, J. (2002). *Automated generation and analysis of attack graphs.* IEEE Symposium on Security and Privacy. [doi:10.1109/SECPRI.2002.1004377](https://doi.org/10.1109/SECPRI.2002.1004377) | Attack graphs show how weaknesses combine into an attack. | Building them needs a complete model of the network, which a VAPT report does not provide, so findings stay **isolated**. | ASTRA builds **attack chains** from the report's own findings on the same system (for example: find accounts, then get a password, then reuse the session), and names the cheapest step to break each chain. |
 | 5 | Dissanayake, N., Jayatilaka, A., Zahedi, M. & Babar, M. A. (2022). *Software Security Patch Management: A Systematic Literature Review of Challenges, Approaches, Tools and Practices.* [arXiv:2012.00544](https://arxiv.org/abs/2012.00544) | 14 challenges in patch management. Most solutions cover one stage, and only 20.8% were rigorously evaluated in real settings. | Tools stop at ranking: no link from **priority to the actual work and its verification**, and **little evaluation**. | ASTRA turns findings into **actions** (one fix closes every finding with the same root cause), orders them, gives each a check that proves the fix, and a re-test order. It also **evaluates its own order** against "fix by severity" and "fix by CVSS", measuring risk with SSVC, not with ASTRA's own score. |
 
+## An Indian source of exploitation evidence
+
+All five papers rely on US or global sources (NVD, CISA KEV, FIRST EPSS).
+ASTRA also reads the vulnerability notes of **CERT-In**, India's Computer
+Emergency Response Team. Each note gives a severity rating, the CVEs it
+covers and, when it applies, a statement that a CVE is being actively
+exploited in the wild. ASTRA counts that statement as real-attack evidence,
+exactly like a CISA KEV listing.
+
+In the notes CERT-In published in 2026 (507 notes, 3,804 CVEs), 45 CVEs
+were reported as actively exploited, and **8 of them (18%) were not on the
+CISA KEV list**. The Indian source therefore adds evidence the US list does
+not have. CERT-In publishes no data feed, so ASTRA reads the public note
+pages slowly and keeps a local copy; only new notes are fetched afterwards.
+
 ## What the evaluation measures
 
 For a set of findings, ASTRA compares three fix orders: its own, the

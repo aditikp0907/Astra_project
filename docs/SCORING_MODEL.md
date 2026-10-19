@@ -108,8 +108,8 @@ held-out snapshot (T0 = 2024-01-01).
 
 ### 2.4 Policy guardrail
 
-A vulnerability listed in CISA KEV, or observed exploited in the wild, is at
-least HIGH. This follows CISA Binding Operational Directive 22-01, which
+A vulnerability listed in CISA KEV, reported by CERT-In (India) as actively
+exploited, or otherwise observed exploited in the wild, is at least HIGH. This follows CISA Binding Operational Directive 22-01, which
 requires remediation of KEV-listed vulnerabilities. The guardrail is stated
 in the reasons whenever it changes a result.
 

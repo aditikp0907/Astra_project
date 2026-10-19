@@ -149,7 +149,7 @@ def calculate_priority(finding: CanonicalFinding) -> AssessmentContext:
         score = KEV_FLOOR
         reasons.append(
             "Policy: actively exploited vulnerabilities are at least HIGH "
-            "priority (CISA BOD 22-01)"
+            "priority (CISA BOD 22-01; CERT-In)"
         )
 
     # The tester rated it; ASTRA has nothing to say otherwise. Absence of
@@ -260,6 +260,10 @@ def _exploitation_likelihood(finding, reasons):
         return 1.0, "observed", "Listed in CISA KEV", True
 
     if threat.exploited_in_wild is True:
+        certin = (finding.raw_fields or {}).get("certin") or {}
+        if certin.get("exploited"):
+            reasons.append(f"CERT-In ({certin.get('code')}) reports active exploitation in the wild")
+            return 1.0, "observed", f"CERT-In {certin.get('code')}: actively exploited", True
         reasons.append("Evidence indicates exploitation in the wild")
         return 1.0, "observed", "Exploitation observed in the wild", True
 
