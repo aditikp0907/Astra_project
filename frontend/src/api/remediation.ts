@@ -15,6 +15,7 @@ export interface RemediationPlan {
   verify: string[]
   watch_for: string[]
   basis: string[]
+  ssvc: SsvcDecision
 }
 
 export interface RemediationProgramme {
@@ -101,4 +102,32 @@ export interface DecisionStrategy {
     moved: { finding_id: string; title: string; report: string; astra: string; reason: string }[]
     added: { cwe: number; cve: number; epss: number; kev: number; attack: number; fixed_version: number }
   }
+  ssvc: SsvcSummary
+  evaluation: OrderEvaluation | null
+}
+
+/** CISA SSVC decision for one finding (app/remediation/ssvc.py). */
+export interface SsvcDecision {
+  decision: "Act" | "Attend" | "Track*" | "Track"
+  meaning: string
+  inputs: { key: string; label: string; value: string; why: string; assumed: boolean }[]
+  assumed: string[]
+  stable: boolean
+  range: string[]
+  flips: { input: string; label: string; if_value: string; decision: string; text: string }[]
+}
+
+export interface SsvcSummary {
+  counts: Record<"Act" | "Attend" | "Track*" | "Track", number>
+  unstable: { finding_id: string; title: string; decision: string; range: string[]; flip: string; count: number }[]
+  unstable_count: number
+  disagree: { finding_id: string; title: string; astra: string; ssvc: string; count: number }[]
+  disagree_count: number
+}
+
+export interface OrderEvaluation {
+  orders: { name: string; open_risk_percent: number; removed_in_first_quarter: number }[]
+  astra_vs_best_baseline: number
+  baseline: string
+  note: string
 }

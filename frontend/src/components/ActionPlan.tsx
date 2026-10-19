@@ -42,6 +42,14 @@ export default function ActionPlan({ findingIds, onOpenReports }: { findingIds: 
           <p className={ui.sectionDescription}>
             Findings with one root cause are fixed together. The first three actions remove{" "}
             <b className="text-slate-200">{removed}%</b> of the risk.
+            {data.evaluation && data.evaluation.astra_vs_best_baseline > 0 && (
+              <>
+                {" "}
+                Checked against CISA SSVC: this order leaves{" "}
+                <b className="text-emerald-300">{data.evaluation.astra_vs_best_baseline} points less risk open</b> than
+                fixing {data.evaluation.baseline.toLowerCase().replace("by ", "by ")}.
+              </>
+            )}
           </p>
         </div>
         <button onClick={onOpenReports} className={ui.buttonSecondary}>
