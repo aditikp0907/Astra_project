@@ -27,6 +27,7 @@ which is what lets a vulnerability be followed from version to version.
 Scores in the journey are the findings' current ASTRA scores.
 """
 
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -155,13 +156,18 @@ def list_products() -> list[dict]:
             "SELECT * FROM products ORDER BY LOWER(name)"
         ).fetchall()]
         for product in products:
-            versions = connection.execute(
-                "SELECT version, build, stage FROM product_versions WHERE product_id = ? "
-                "ORDER BY seq_no DESC",
-                (product["product_id"],),
-            ).fetchall()
+            versions = sorted(
+                (dict(row) for row in connection.execute(
+                    "SELECT version, build, stage, seq_no FROM product_versions WHERE product_id = ?",
+                    (product["product_id"],),
+                ).fetchall()),
+                key=version_order,
+                reverse=True,
+            )
             product["version_count"] = len(versions)
-            product["latest_version"] = dict(versions[0]) if versions else None
+            product["latest_version"] = (
+                {k: versions[0][k] for k in ("version", "build", "stage")} if versions else None
+            )
             product["traced_findings"] = connection.execute(
                 "SELECT COUNT(*) AS n FROM finding_trace WHERE product_id = ?",
                 (product["product_id"],),
@@ -453,7 +459,7 @@ def link_upload(
     product_id = product_record["product_id"]
     version_record = add_version(product_id, version, build, stage)
     version_id = version_record["version_id"]
-    previous = _previous_tested_version(product_id, version_record["seq_no"])
+    previous = _previous_tested_version(product_id, version_record)
 
     present = list(dict.fromkeys(finding_ids))
     with get_connection() as connection:
@@ -531,9 +537,12 @@ def journey(product_id: str) -> dict:
     """Everything the Software Journey page shows for one product."""
     product = get_product(product_id)
     with get_connection() as connection:
-        versions = [dict(r) for r in connection.execute(
-            "SELECT * FROM product_versions WHERE product_id = ? ORDER BY seq_no", (product_id,)
-        ).fetchall()]
+        versions = sorted(
+            (dict(r) for r in connection.execute(
+                "SELECT * FROM product_versions WHERE product_id = ?", (product_id,)
+            ).fetchall()),
+            key=version_order,
+        )
         features = [dict(r) for r in connection.execute(
             "SELECT * FROM product_features WHERE product_id = ? ORDER BY LOWER(COALESCE(segment, '')), LOWER(name)",
             (product_id,),
@@ -675,15 +684,28 @@ def _feature(feature_id: str, product_id: str) -> dict:
     return dict(row)
 
 
-def _previous_tested_version(product_id: str, seq_no: int) -> dict | None:
+def version_order(version: dict) -> tuple:
+    """
+    1.0 < 1.2 < 1.5 < 2.0, then by build, then by when it was entered: a
+    report for an older version uploaded later still sits before the newer
+    version, and is compared with the version before it.
+    """
+    def numbers(text) -> tuple:
+        return tuple(int(part) for part in re.findall(r"\d+", str(text or ""))[:6])
+
+    return (numbers(version.get("version")), numbers(version.get("build")), version.get("seq_no") or 0)
+
+
+def _previous_tested_version(product_id: str, current: dict) -> dict | None:
+    """The tested version just before `current` in version order."""
     with get_connection() as connection:
-        row = connection.execute(
-            "SELECT v.* FROM product_versions v WHERE v.product_id = ? AND v.seq_no < ? "
-            "AND EXISTS (SELECT 1 FROM version_findings vf WHERE vf.version_id = v.version_id) "
-            "ORDER BY v.seq_no DESC LIMIT 1",
-            (product_id, seq_no),
-        ).fetchone()
-    return dict(row) if row else None
+        rows = [dict(row) for row in connection.execute(
+            "SELECT v.* FROM product_versions v WHERE v.product_id = ? AND v.version_id != ? "
+            "AND EXISTS (SELECT 1 FROM version_findings vf WHERE vf.version_id = v.version_id)",
+            (product_id, current["version_id"]),
+        ).fetchall()]
+    earlier = [row for row in rows if version_order(row) < version_order(current)]
+    return max(earlier, key=version_order) if earlier else None
 
 
 def _mark(connection, version_id: str, finding_id: str, state: str, source: str, keep_existing: bool = False) -> None:

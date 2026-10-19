@@ -228,3 +228,16 @@ def test_inferred_cve_does_not_split_a_finding_across_versions(client, monkeypat
         FINDINGS.pop("apache")
     assert titles(software["still_open"]) == ["Outdated Web Server (Apache 2.4.49)", "Reflected XSS in Search"]
     assert software["new"] == [] and software["likely_fixed"] == []
+
+
+def test_versions_are_ordered_by_number_not_upload_order(client):
+    """The 1.5 report arrives first, then the 1.0 report: 1.0 still comes first."""
+    upload(client, ["sqli", "tls", "idor"], "1.5", stage="staging")
+    software = upload(client, ["sqli", "xss", "tls"], "1.0", stage="testing")["software"]
+    # 1.0 has no earlier version, so nothing is compared with 1.5 by mistake.
+    assert software["previous_version"] is None
+    product_id = software["product"]["product_id"]
+    journey = client.get(f"/api/products/{product_id}/journey").json()
+    assert [v["version"] for v in journey["versions"]] == ["1.0", "1.5"]
+    products = client.get("/api/products").json()["products"]
+    assert products[0]["latest_version"]["version"] == "1.5"

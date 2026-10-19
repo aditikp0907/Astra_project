@@ -14,7 +14,7 @@ ASTRA advises; people decide. It never closes, accepts or changes anything on it
 
 **ASTRA is not another VAPT report.** The testers' report says *what is wrong*. ASTRA turns it into a **decision plan**: findings grouped into a few actions in the order to do them (with how much risk each removes), the attack chains the findings form and where to break them, the questions that would change the plan, and the order to re-test. Every finding also gets a **CISA SSVC decision** (Act, Attend, Track*, Track) as an independent check, with its assumptions shown. See [Why ASTRA](docs/WHY_ASTRA.md) and [Research gaps](docs/RESEARCH_GAPS.md).
 
-▶ **[Watch the 4-minute narrated walkthrough](docs/media/ASTRA_walkthrough.mp4)**: from uploading a report to downloading the final PDF.
+▶ **[Watch the 5-minute narrated walkthrough](docs/media/ASTRA_walkthrough.mp4)**: from uploading a report to downloading the final PDF.
 
 ---
 
@@ -278,7 +278,7 @@ Details and the reproducible method: [research/README.md](research/README.md).
 |---|---|
 | [Why ASTRA](docs/WHY_ASTRA.md) | How ASTRA's decision plan differs from a VAPT report |
 | [Research gaps](docs/RESEARCH_GAPS.md) | Five papers, the gap each leaves, and how ASTRA closes it (SSVC, evaluation) |
-| [Walkthrough video](docs/media/ASTRA_walkthrough.mp4) | A narrated 4-minute tour of every step |
+| [Walkthrough video](docs/media/ASTRA_walkthrough.mp4) | A narrated 5-minute tour of every step |
 | [User Guide](docs/USER_GUIDE.md) | Step-by-step use of every page |
 | [Deployment Guide](docs/DEPLOYMENT.md) | Putting ASTRA online for free, with sign-in |
 | [Technical Overview](docs/TECHNICAL_OVERVIEW.md) | Full feature list, research questions, architecture, configuration |
