@@ -277,9 +277,16 @@ Sidebar → **Reports**.
    - **Prepared by**, which is you or your team;
    - **Include closed findings**;
    - **Mind map** or **Flow** for the relationship diagram.
-5. The report contains:
-   1. **Cover:** title, organisation, key numbers, date, engagement, testing firm, test date, who recorded the findings, and the source file.
-   2. **Executive summary:** a plain-language overview, the priority split, the top five priorities with reasons, where ASTRA disagrees with the report's own severity and why, and a note on findings with little evidence.
+5. The report is a **Remediation Decision Plan**, not a copy of the testers' report. It contains:
+   - **Decision brief:** the actions to do first, the risk left after each (chart), and the questions to answer before starting.
+   - **Fix sequence:** every action with what to do, the findings it closes, its deadline, its effort, and how to confirm it worked.
+   - **Attack chains:** how the findings combine, with "break here" on the cheapest step.
+   - **Verify first, then re-test:** the facts that change priorities and how to answer them, findings to reproduce before a big fix, and the re-test order.
+   - **What ASTRA adds to the testers' report.**
+
+   After those comes the detailed record:
+   1. **Cover:** findings in the report, actions to fix them, risk removed by the first three actions, attack chains; date, testing firm, test date, who recorded the findings, and the source file.
+   2. **What ASTRA adds** (also on this page): the priority split, the top priorities with reasons, where ASTRA disagrees with the report's own severity and why.
    3. **Relationship mind map**.
    4. **Findings overview** table.
    5. **Detailed findings:** each with evidence, score breakdown, reasons, analyst notes and a **remediation plan**:

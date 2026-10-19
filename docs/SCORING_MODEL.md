@@ -1,4 +1,4 @@
-# ASTRA Scoring Model 2.1
+# ASTRA Scoring Model 2.2
 
 This document specifies how ASTRA calculates a priority for a vulnerability
 finding, why each design choice was made, and how the model was evaluated.
@@ -113,6 +113,17 @@ least HIGH. This follows CISA Binding Operational Directive 22-01, which
 requires remediation of KEV-listed vulnerabilities. The guardrail is stated
 in the reasons whenever it changes a result.
 
+**Missing evidence never lowers a tester's rating (model 2.2).** When a
+finding has no CVSS score and the report's severity is its only evidence,
+the three context factors (exploitation, exposure, business impact) are
+neutral defaults. Those defaults could otherwise turn a tester's *Critical*
+into ASTRA *Medium*: absence of evidence treated as evidence of lower risk.
+So while all three are unknown, a finding the report rated Critical or High
+is at least HIGH (score 70), and one rated Medium at least MEDIUM (57).
+ASTRA still raises findings on evidence, and lowers them below the
+tester's rating as soon as real context exists, for example an internal,
+low-criticality asset or a low EPSS. The rule is stated in the reasons.
+
 ### 2.5 Confidence
 
 Confidence is the share of the model's weight that rests on observed
@@ -155,6 +166,10 @@ problems that motivated the redesign:
 | Metadata raised risk | Mapping an ATT&CK technique | +5 points | No change |
 | Same evidence counted twice | KEV and EPSS each added up to 25 points | Double counted | Hierarchy |
 | No input validation | CVSS 15, EPSS 3.0 | Scored as given | Ignored with reason |
+
+**Model 2.2** adds the reported-severity floor in section 2.4. It only
+applies to findings scored on the report's own rating, so the CVE-level
+evaluation in section 5 is unchanged.
 
 **Model 2.1** (report-derived evidence) adds the two report inputs in
 sections 2.1 and 2.1a. Neither exists in public CVE data, so the CVE-level

@@ -45,12 +45,13 @@ SEVERITY_WORDS = {
     "med": "MEDIUM",
     "low": "LOW",
     "informational": "INFO",
+    "informative": "INFO",
     "information": "INFO",
     "info": "INFO",
     "none": "INFO",
 }
 _SEVERITY_ALT = (
-    r"critical|high|medium|moderate|low|informational|information|info|none"
+    r"critical|high|medium|moderate|low|informational|informative|information|info|none"
 )
 
 # "Severity: High", "Risk Rating - Critical", "Overall Risk: Medium"
@@ -147,6 +148,9 @@ BOILERPLATE_TITLES = re.compile(
     r"(?:summary|overview|list) of (?:findings|vulnerabilities|observations)|"
     r"findings(?: summary| overview)?|vulnerability summary|detailed findings|"
     r"technical findings|recommendations?|limitations|assumptions|"
+    r"detailed (?:assessment |vulnerability )?(?:report|findings?)(?: \w+){0,4}|appendix(?: \w+){0,3}|"
+    r"risk guidance|tools used|test cases? (?:executed|performed)|"
+    r"risk|impact|exploitability|likelihood|description|recommendation|"
     r"engagement (?:details|overview)|project (?:details|overview)|"
     r"about (?:us|the report)|contact(?: details| information)?|sign[- ]?off|"
     r"cvss|owasp top 10.*|target(?:s| details)?|timeline|team)$",
@@ -221,7 +225,13 @@ NEGATION = re.compile(
 
 TOC_LINE = re.compile(r"^.{3,120}?(?:\.{4,}|\s(?:\.\s){3,}|…{2,})\s*\d{1,4}$")
 PAGE_FOOTER = re.compile(
-    r"^(?:page\s*\d+(?:\s*(?:of|/)\s*\d+)?|\d+\s*(?:of|/)\s*\d+|- ?\d+ ?-)$",
+    r"^(?:page\s*\d+(?:\s*(?:of|/)\s*\d+)?|\d+\s*(?:of|/)\s*\d+|- ?\d+ ?-|"
+    r"(?:confidential|internal|restricted)\s+ver(?:sion)?\.?\s*[\d.]+\s+\d{1,3})$",
+    re.IGNORECASE,
+)
+# Footer text glued into a paragraph by OCR: "... controls. Confidential Ver 0.1 12".
+INLINE_FOOTER = re.compile(
+    r"\s*\b(?:confidential|internal|restricted)\s+ver(?:sion)?\.?\s*\d+(?:\.\d+)*\s+\d{1,3}\b",
     re.IGNORECASE,
 )
 
@@ -289,6 +299,7 @@ def _clean_document(text: str) -> str:
     # Running headers and footers repeat on many pages ("Confidential -
     # Acme Corp VAPT Report"). A short line seen 3+ times is boilerplate,
     # unless it is a field value such as "Severity: High".
+    lines = [INLINE_FOOTER.sub("", line).strip() for line in lines]
     counts: dict[str, int] = {}
     for line in lines:
         if line and len(line) <= 90:
@@ -301,11 +312,23 @@ def _clean_document(text: str) -> str:
             continue
         if TOC_LINE.match(line) or PAGE_FOOTER.match(line):
             continue
+        # A logo or running header that OCR reads as one capitalised word on
+        # every page ("SECURE"); kept when it is a field label.
+        if (
+            counts.get(line, 0) >= 5
+            and re.fullmatch(r"[A-Z][A-Z&.-]{2,20}", line)
+            and not BARE_LABEL_LINE.match(line)
+        ):
+            continue
         if (
             counts.get(line, 0) >= 3
             and not LABEL_LINE.match(line)
             # "Risk Factor", "Plugin Output": a label repeated per finding.
             and not BARE_LABEL_LINE.match(line)
+            # "Risk High Impact High", "Test case executed": fields repeated
+            # per finding, not running headers.
+            and not SEVERITY_LABEL.search(line)
+            and not re.search(r"\b(?:risk|impact|exploitability|likelihood|severity|test\s*cases?)\b", line, re.IGNORECASE)
             and not CVE_PATTERN.search(line)
             and ":" not in line
             and len(line.split()) > 1
@@ -381,6 +404,8 @@ def _host_sections(lines: list[str]) -> dict[int, str]:
     heading ("153584 - ..."). {line index: host}
     """
     hosts: dict[int, str] = {}
+    if not any(PLUGIN_HEADING.match(line.strip()) for line in lines):
+        return hosts
     for index, line in enumerate(lines):
         match = _HOST_ONLY.match(line)
         if not match:
@@ -472,10 +497,65 @@ def _heading_title(line: str, lines: list[str], index: int) -> str | None:
         title = match.group(2).strip(" :-.|")
         if BOILERPLATE_TITLES.match(_strip_tags(title)):
             return _SECTION_END
+        if _in_test_case_list(lines, index) or REQUEST_LINE.match(title):
+            return None
+        depth = match.group(1).count(".") + 1
+        if depth < _finding_depth(tuple(lines)):
+            # Findings are numbered 5.1, 5.2 ...: a single-number line is a
+            # list item (test cases, request lines) or a chapter, which the
+            # boilerplate check above already ends the finding at.
+            return None
         if _looks_like_title(title) and _block_has_fields(lines, index):
             return title
 
     return None
+
+
+# A numbered line in a request/response screenshot: "1 GET /login.aspx HTTP/1.1".
+REQUEST_LINE = re.compile(
+    r"^(?:get|post|put|delete|patch|head|options|trace|connect|http/\d|host:|cookie:|content-|user-agent)\b|^/",
+    re.IGNORECASE,
+)
+TEST_CASE_LABEL = re.compile(r"^test\s*cases?\s*(?:executed|performed|run|ids?)?\s*:?$", re.IGNORECASE)
+
+
+def _in_test_case_list(lines: list[str], index: int) -> bool:
+    """A numbered item under "Test case executed" ("28 Test for cookies")."""
+    for back in range(index - 1, max(-1, index - 8), -1):
+        previous = lines[back].strip()
+        if not previous:
+            return False
+        if TEST_CASE_LABEL.match(previous):
+            return True
+        if not re.match(r"^\d{1,3}\s*[.)]?\s*\S", previous):
+            return False
+    return False
+
+
+_depth_cache: dict[int, int] = {}
+
+
+def _finding_depth(lines: tuple[str, ...]) -> int:
+    """
+    Numbering depth of the findings: reports that number findings 5.1,
+    5.2 ... use single numbers ("5 Detailed assessment") for chapters and
+    numbered lists. 1 when no deeper numbering is used for findings.
+    """
+    key = hash(lines)
+    if key not in _depth_cache:
+        deep = 0
+        for index, line in enumerate(lines):
+            match = NUMBERED_HEADING.match(line)
+            if (
+                match
+                and "." in match.group(1)
+                and _looks_like_title(match.group(2))
+                and _block_has_fields(list(lines), index, window=8)
+            ):
+                deep += 1
+        _depth_cache.clear()
+        _depth_cache[key] = 2 if deep >= 3 else 1
+    return _depth_cache[key]
 
 
 def _next_title(lines: list[str], index: int) -> str | None:
@@ -511,6 +591,7 @@ def _block_has_fields(lines: list[str], index: int, window: int = 25) -> bool:
 def _strong_evidence(text: str) -> bool:
     return bool(
         SEVERITY_LABEL.search(text)
+        or _rating_box(text)
         or CVSS_SCORE.search(text)
         or find_vector(text)
         or CVE_PATTERN.search(text)
@@ -608,9 +689,19 @@ def _parse_block(
             f"Vulnerability {cves[0]}" if cves else "Unidentified finding"
         )
 
-    ips = _ips(full)
-    urls = _unique(url.rstrip(".,;:") for url in URL_PATTERN.findall(full))
-    hostnames = _hostnames(body, urls)
+    # Hosts the report lists as affected come first; addresses seen only in
+    # screenshots (the tester's machine, a proxy) come after them.
+    affected = _section(
+        body,
+        r"affected (?:components?|hosts?|assets?|systems?|servers?|urls?|endpoints?|ip addresses?)",
+        limit=1500,
+    ) or ""
+    ips = _unique([*_ips(affected), *_ips(full)])
+    all_urls = _unique(url.rstrip(".,;:") for url in URL_PATTERN.findall(full))
+    # Tool banners and references ("Starting Nmap (https://nmap.org)", a
+    # DOCTYPE's www.w3.org, an OWASP link) are not the tested system.
+    urls = [url for url in all_urls if not _reference_site(url)]
+    hostnames = [name for name in _hostnames(body, urls) if not _reference_site(name)]
     ports = _ports(full, urls)
 
     # The note beside a bare host line ("(internal service: ...)") also
@@ -656,7 +747,7 @@ def _parse_block(
         "impact": impact_text,
         "remediation": remediation,
         "proof_of_concept": proof,
-        "references": urls,
+        "references": all_urls,
         "evidence": full[:2000].strip(),
         "extraction_method": "rules",
         "extraction_confidence": _confidence(
@@ -720,7 +811,40 @@ def _affirmed_cves(text: str) -> tuple[list[str], list[str]]:
     return affirmed, ruled_out
 
 
+_RATING_BOX = re.compile(r"\brisk\b", re.IGNORECASE)
+
+
+def _rating_box(body: str) -> str | None:
+    """
+    The Risk value of a "Risk / Impact / Exploitability" box near the top
+    of a finding, even when OCR reads the box out of order: drop the word
+    after "Impact" and after "Exploitability"; the rating left is Risk's.
+    """
+    head = "\n".join(body.splitlines()[:6])
+    if not (_RATING_BOX.search(head) and re.search(r"\bimpact\b", head, re.IGNORECASE)):
+        return None
+    if not re.search(r"\bexploitability\b|\blikelihood\b", head, re.IGNORECASE):
+        return None
+    words = re.findall(r"[A-Za-z]+", head)
+    keep = []
+    skip = False
+    for word in words:
+        lower = word.lower()
+        if skip:
+            skip = False
+            continue
+        if lower in ("impact", "exploitability", "likelihood"):
+            skip = True
+            continue
+        keep.append(lower)
+    ratings = [SEVERITY_WORDS[w] for w in keep if w in SEVERITY_WORDS and w != "none"]
+    return ratings[0] if len(set(ratings)) == 1 else None
+
+
 def _severity(title: str | None, body: str, *, row: bool = False) -> str | None:
+    boxed = _rating_box(body)
+    if boxed:
+        return boxed
     for text in (body[:1500], title or ""):
         match = SEVERITY_LABEL.search(text)
         if match:
@@ -847,11 +971,14 @@ def _ips(text: str) -> list[str]:
         # "version 2.4.49.1", "v1.2.3.4" and OIDs are not addresses.
         if re.search(r"(?:version|ver\.?|v|build|release)\s*$", before):
             continue
+        # "Chrome/150.0.0.0" in a user agent, "jquery/1.2.3.4" in a path.
+        if before.endswith("/") and not before.endswith("//"):
+            continue
         try:
             address = ipaddress.ip_address(value)
         except ValueError:
             continue
-        if address.is_unspecified or address.is_multicast:
+        if address.is_unspecified or address.is_multicast or address.is_loopback:
             continue
         found.append(value)
     return _unique(found)
@@ -871,6 +998,20 @@ NOT_HOSTNAME_SUFFIXES = (
     ".xml", ".txt", ".pdf", ".png", ".jpg", ".exe", ".dll", ".py", ".java",
     ".config", ".log", ".zip", ".sh", ".cgi", ".do", ".action",
 )
+
+
+REFERENCE_SITES = (
+    "nmap.org", "w3.org", "owasp.org", "mitre.org", "nist.gov", "first.org", "cisa.gov",
+    "portswigger.net", "microsoft.com", "apache.org", "openssl.org", "openssh.com",
+    "tenable.com", "rapid7.com", "github.com", "mozilla.org", "cve.org", "exploit-db.com",
+    "jquery.com", "php.net", "oracle.com", "ietf.org", "rfc-editor.org", "wikipedia.org",
+    "google.com", "schemas.microsoft.com",
+)
+
+
+def _reference_site(value: str) -> bool:
+    host = re.sub(r"^\w+://", "", value.lower()).split("/")[0].split(":")[0]
+    return any(host == site or host.endswith("." + site) for site in REFERENCE_SITES)
 
 
 def _hostnames(body: str, urls: list[str]) -> list[str]:

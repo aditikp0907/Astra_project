@@ -17,6 +17,17 @@ import re
 # (pattern, CWE, name, CTID capability group). Order matters: specific
 # names come before the general ones they contain.
 WEAKNESSES: list[tuple[str, str, str, str]] = [
+    # Session and cookie findings first: their descriptions mention XSS and
+    # CSRF as consequences, which must not decide the weakness.
+    (r"\bcookies?\s+(?:attributes?|flags?)\s+(?:missing|not\s+set)|\bmissing\s+(?:secure|httponly)\s+(?:flag|attribute)|\bcookie\s+without\s+(?:the\s+)?(?:secure|httponly)", "CWE-1004", "Sensitive Cookie Without 'HttpOnly' Flag", "other"),
+    (r"\bsession\s+(?:not\s+invalidated|not\s+terminated|does\s+not\s+expire|timeout)|\binsufficient\s+session\s+expiration|\blogout\s+does\s+not", "CWE-613", "Insufficient Session Expiration", "auth_bypass"),
+    (r"\b(?:multiple|concurrent|simultaneous)\s+(?:concurrent\s+)?sessions?", "CWE-1018", "Concurrent Sessions Not Restricted", "other"),
+    (r"\buser(?:name)?\s+enumeration|\baccount\s+enumeration", "CWE-204", "Observable Response Discrepancy", "other"),
+    (r"\b(?:weak|no|missing|insufficient)\s+account\s+lockout|\baccount\s+lockout\s+policy", "CWE-307", "Improper Restriction of Excessive Authentication Attempts", "auth_bypass"),
+    (r"\bself[- ]signed\s+certificate|\b(?:missing|invalid|untrusted|expired)\s+(?:tls/ssl|ssl/tls|ssl|tls)\s+certificate|\bcertificate\s+(?:validation|not\s+trusted)", "CWE-295", "Improper Certificate Validation", "other"),
+    (r"\baccount\s+(?:validation|creation|registration)\s+bypass", "CWE-862", "Missing Authorization", "access_ctrl"),
+    (r"\bdefault\s+(?:install|web\s+server)\s+page|\bweb\s+server\s+unconfigured", "CWE-1188", "Insecure Default Initialization of Resource", "default_cfg"),
+    (r"\btrace\s+(?:method|enabled)|\bhttp\s+methods?\s+allowed|\bdangerous\s+http\s+methods", "CWE-749", "Exposed Dangerous Method or Function", "other"),
     (r"\bsql\s*injection|\bsqli\b", "CWE-89", "SQL Injection", "sql_injection"),
     (r"\bos\s+command\s+injection|\bcommand\s+injection|\bshell\s+injection", "CWE-78", "OS Command Injection", "command_injection"),
     (r"\b(?:server[- ]side\s+)?template\s+injection|\bssti\b", "CWE-1336", "Template Injection", "code_injection"),

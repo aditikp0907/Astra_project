@@ -43,6 +43,7 @@ export interface RemediationProgramme {
 }
 
 export interface RemediationResponse {
+  strategy: DecisionStrategy
   plans: Record<string, RemediationPlan>
   programme: RemediationProgramme
 }
@@ -57,4 +58,47 @@ export function getRemediation(findingIds: string[], signal?: AbortSignal) {
 
 export function getFindingRemediation(findingId: string, signal?: AbortSignal) {
   return apiRequest<RemediationPlan>(`/api/findings/${encodeURIComponent(findingId)}/remediation`, { signal })
+}
+
+/** The decision plan: actions in order, attack chains, questions (app/remediation/strategy.py). */
+export interface DecisionStrategy {
+  summary: { findings: number; actions: number; total_risk: number; risk_after_first_three: number; chains: number; questions: number }
+  actions: {
+    key: string
+    order: number
+    title: string
+    theme: string
+    urgency: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW"
+    deadline: string
+    effort: "S" | "M" | "L"
+    effort_label: string
+    risk: number
+    risk_percent: number
+    residual_percent: number
+    why_now: string
+    breaks_chains: string[]
+    hosts: string[]
+    more_hosts: number
+    findings: { finding_id: string; title: string; urgency: string; score: number }[]
+    steps: string[]
+    verify: string[]
+    owner: string
+  }[]
+  chains: {
+    name: string
+    where: string
+    story: string
+    steps: { label: string; findings: { finding_id: string; title: string }[] }[]
+    break_at: string
+    break_ids: string[]
+    break_advice: string
+  }[]
+  verify_first: {
+    questions: { question: string; host: string; fact: string; if_yes: string; if_no: string; affects: number; risk: number; how: string }[]
+    confirm: { finding_id: string; title: string; why: string; how: string }[]
+  }
+  adds: {
+    moved: { finding_id: string; title: string; report: string; astra: string; reason: string }[]
+    added: { cwe: number; cve: number; epss: number; kev: number; attack: number; fixed_version: number }
+  }
 }

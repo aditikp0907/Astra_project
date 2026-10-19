@@ -18,6 +18,7 @@ import CountUp from "../components/CountUp";
 import { FindingPriority, KevBadge } from "../components/Badges";
 import { PRIORITY_DOT } from "../lib/labels";
 import FactorBar from "../components/FactorBar";
+import ActionPlan from "../components/ActionPlan";
 
 interface Props {
   findings: Finding[];
@@ -591,6 +592,11 @@ export default function CommandCenter({ findings, loading, error, governance, on
               { label: "Being fixed", value: stats.inProgress, tone: "text-sky-300", onClick: () => onNavigate("findings", { view: "in_progress" }) },
               { label: "Closed", value: stats.closed, tone: "text-emerald-300", onClick: () => onNavigate("findings", { view: "closed" }) },
             ]}
+          />
+
+          <ActionPlan
+            findingIds={stats.active.map((finding) => finding.finding_id)}
+            onOpenReports={() => onNavigate("reports")}
           />
 
           <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
