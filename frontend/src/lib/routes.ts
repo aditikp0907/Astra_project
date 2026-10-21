@@ -14,6 +14,7 @@ export type Page =
   | "decision-center"
   | "decision-lab"
   | "risk-operations"
+  | "fix-tracker"
   | "reports"
   | "engine-health"
   | "users";
@@ -52,6 +53,7 @@ export const PAGES: PageInfo[] = [
   { page: "decision-center", title: "Decision Center", stage: "decide", hint: "Ranked queue and decision integrity", keywords: "stale decisions governance queue" },
   { page: "decision-lab", title: "Decision Lab", stage: "decide", hint: "What-if analysis and risk acceptance", keywords: "accept defer what if simulate" },
   { page: "risk-operations", title: "Risk Operations", stage: "act", hint: "Remediation actions, SLAs, attack paths", keywords: "remediation sla actions owner" },
+  { page: "fix-tracker", title: "Fix Tracker", stage: "act", hint: "Tasks per team, ticket and calendar export, re-test check", keywords: "jira tickets tasks owner team export csv calendar ics retest re-test verify fixed progress" },
   { page: "reports", title: "Reports", stage: "act", hint: "Export the remediation plan", keywords: "export print pdf report" },
   { page: "engine-health", title: "Engine Health", stage: "system", hint: "Backend, database and refresh status", keywords: "health status system" },
   { page: "users", title: "Users", stage: "system", hint: "Who can sign in, and what they can do", keywords: "accounts login sign in roles admin password", adminOnly: true },
