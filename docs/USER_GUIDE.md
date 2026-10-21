@@ -306,6 +306,27 @@ Sidebar → **Reports**.
    - **CSV**: all findings as a spreadsheet.
 7. **Combined reports** under the cards put several reports together: all findings for one organisation, or everything in ASTRA.
 
+### Step 19. Send the fixes to the teams and check the re-test
+
+Sidebar → **Fix Tracker**.
+
+1. At the top, choose a report (or **All findings in ASTRA**). The bar shows how many findings are fixed, in progress and still open, how much of the risk is already removed, and how many actions are past their deadline.
+2. Each **work package** is one team's list of actions, in fix order. The team is the asset's **Owner** from **Asset Inventory**; if no owner is set, it says "Team that runs" the host, so set the real owner there.
+3. Click an action to see why it is urgent, the steps, **how to check the fix worked**, the hosts and the findings it closes.
+4. **Send the work out:**
+   - **Tasks (CSV):** one task per action, with priority, due date, team, labels and a full description. Import it in Jira (*Settings → System → External system import → CSV*), Azure DevOps (*Boards → Import work items*) or ServiceNow.
+   - **Deadlines (.ics):** every deadline as an all-day event. Open it with Outlook or Google Calendar.
+5. As work happens, click **Started** on an action, and **Fixed** once its check has passed. Fixed actions leave the list and the progress bar moves.
+6. **When the re-test arrives:**
+   1. Upload it on **Add Findings** like any report, with the same organisation name.
+   2. Back in **Fix Tracker**, under **Did the fixes work?**, choose the **Original report** and the **Re-test report**, and click **Compare**.
+   3. ASTRA sorts every finding:
+      - **Fixed:** not reported again, and the re-test still found other things on that host, so the host was tested.
+      - **Not found again:** nothing at all was reported on that host. It may have been left out of the re-test, so confirm before closing.
+      - **Still open:** reported again, so the fix did not work or was not made.
+      - **New:** only in the re-test. It joins the plan automatically.
+   4. Click **Close … as fixed**. Tick the box first if you have confirmed the "not found again" hosts were re-tested. Findings you had marked fixed but that the re-test still reports are re-opened. Every change is written to the finding's history.
+
 ---
 
 ## Part 6 — Every day after that

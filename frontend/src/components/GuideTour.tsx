@@ -12,6 +12,7 @@ export type GuidePage =
   | "decision-center"
   | "decision-lab"
   | "risk-operations"
+  | "fix-tracker"
   | "reports"
   | "engine-health";
 
@@ -99,6 +100,13 @@ const GUIDE_STEPS: Step[] = [
     what: "Remediation tracking for a finding: attack paths, remediation actions with owners, and SLA due dates.",
     you: "Add actions, assign owners, set SLAs and mark them done.",
     auto: "Overdue SLAs are highlighted.",
+  },
+  {
+    page: "fix-tracker",
+    title: "4 · Act: Fix Tracker",
+    what: "The plan as work for each team: who owns which fix, by when, and how to check it worked. When the re-test arrives, ASTRA compares it with the original report for you.",
+    you: "Download the tasks for Jira, Azure DevOps or ServiceNow and the deadlines for your calendar. Mark actions started or fixed. After uploading a re-test, compare it here and close what was fixed in one click.",
+    auto: "Findings the re-test reports again are re-opened, and every change is written to the finding's history.",
   },
   {
     page: "reports",

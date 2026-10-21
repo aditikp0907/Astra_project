@@ -86,6 +86,7 @@ from app.sdlc import service as sdlc
 from app.sdlc.routes import router as sdlc_router
 from app.remediation.routes import router as remediation_router
 from app.persistence.deletion_routes import router as deletion_router
+from app.remediation.tracker_routes import router as tracker_router
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -157,6 +158,7 @@ app.include_router(auth_router)
 app.include_router(sdlc_router)
 app.include_router(remediation_router)
 app.include_router(deletion_router)
+app.include_router(tracker_router)
 
 
 # ==========================================
