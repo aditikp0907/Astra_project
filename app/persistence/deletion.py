@@ -21,6 +21,7 @@ import json
 import re
 from pathlib import Path
 
+from app.auth import workspaces
 from app.documents.upload_registry import ensure_upload_schema
 from app.persistence.database import get_connection
 from app.persistence.history import ensure_history_schema
@@ -87,10 +88,10 @@ def delete_upload(document_id: str, keep_findings: bool = False) -> dict:
     _ensure()
     with get_connection() as connection:
         upload = connection.execute(
-            "SELECT document_id, filename FROM report_uploads WHERE document_id = ?", (document_id,)
+            "SELECT document_id, filename, organisation FROM report_uploads WHERE document_id = ?", (document_id,)
         ).fetchone()
         rows = connection.execute("SELECT finding_id, raw_fields FROM findings").fetchall()
-    if upload is None:
+    if upload is None or not workspaces.allows(upload["organisation"]):
         return {"found": False}
 
     only_here: list[str] = []
@@ -141,8 +142,8 @@ def delete_product(product_id: str) -> dict:
     """Delete a product's Software Journey: versions, features and traces. Findings stay."""
     _ensure()
     with get_connection() as connection:
-        product = connection.execute("SELECT name FROM products WHERE product_id = ?", (product_id,)).fetchone()
-        if product is None:
+        product = connection.execute("SELECT name, organisation FROM products WHERE product_id = ?", (product_id,)).fetchone()
+        if product is None or not workspaces.allows(product["organisation"]):
             return {"found": False}
         versions = [r["version_id"] for r in connection.execute(
             "SELECT version_id FROM product_versions WHERE product_id = ?", (product_id,)

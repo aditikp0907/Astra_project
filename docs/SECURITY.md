@@ -50,6 +50,29 @@ hosted setup in DEPLOYMENT.md enables it and serves everything over HTTPS.
 - With sign-in on, "uploaded by" and "entered by" come from the account,
   not from form fields.
 
+### Workspaces (`app/auth/workspaces.py`)
+
+- A workspace is an organisation. An admin assigns each user their
+  workspaces; admins, and users with none assigned, see every workspace.
+- The security middleware sets the signed-in user's scope for the request
+  (a context variable). `FindingRepository.get()` returns nothing for a
+  finding outside it, so every endpoint that loads findings through the
+  repository is covered without per-endpoint code: another workspace's
+  finding looks exactly like one that does not exist (404).
+- Code that reads tables directly applies the same rule: the upload
+  register and organisation list, products and journeys, Fix Tracker
+  uploads, alerts, history, attack paths, remediation actions, SLAs,
+  asset inventory and deletion.
+- Uploads and manual findings are accepted only for the user's own
+  workspaces (403 otherwise). Actions that span every workspace (delete
+  everything, cross-workspace correlation, demo data, risk-register import)
+  need access to every workspace. An asset shared by two workspaces can
+  be changed only by someone who sees both.
+- Background work (the daily refresh, decision checks) runs outside any
+  request and sees everything. Without sign-in there is no scope.
+- `tests/test_workspaces.py` signs in as restricted users and checks each
+  of these paths.
+
 ## OWASP Top 10 review
 
 | Category | Finding | Status |

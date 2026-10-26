@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { KeyRound, ShieldCheck, UserPlus, Users as UsersIcon } from "lucide-react";
+import { Building2, KeyRound, ShieldCheck, UserPlus, Users as UsersIcon } from "lucide-react";
 
 import PageContainer from "../components/PageContainer";
 import { useToast } from "../components/Toast";
@@ -20,7 +20,8 @@ export default function Users() {
   const toast = useToast();
   const [version, setVersion] = useState(0);
   const { data, error, loading } = useAsyncData(() => listUsers(), [version], "Users could not be loaded");
-  const users = data ?? [];
+  const users = data?.users ?? [];
+  const organisations = data?.organisations ?? [];
   const me = getUser();
   const reload = () => setVersion((value) => value + 1);
 
@@ -57,13 +58,13 @@ export default function Users() {
           ) : (
             <div className="divide-y divide-slate-800">
               {users.map((user) => (
-                <UserRow key={user.id} user={user} isMe={user.id === me?.id} onChange={change} />
+                <UserRow key={user.id} user={user} isMe={user.id === me?.id} organisations={organisations} onChange={change} />
               ))}
             </div>
           )}
         </section>
 
-        <AddUser onAdded={reload} />
+        <AddUser onAdded={reload} organisations={organisations} />
       </div>
     </PageContainer>
   );
@@ -72,14 +73,19 @@ export default function Users() {
 function UserRow({
   user,
   isMe,
+  organisations,
   onChange,
 }: {
   user: User;
   isMe: boolean;
+  organisations: string[];
   onChange: (user: User, changes: Parameters<typeof updateUser>[1], message: string) => Promise<void>;
 }) {
   const [resetting, setResetting] = useState(false);
   const [password, setPassword] = useState("");
+  const [editingSpaces, setEditingSpaces] = useState(false);
+  const [spaces, setSpaces] = useState<string[]>(user.workspaces ?? []);
+  const assigned = user.workspaces ?? [];
 
   return (
     <div className={`px-6 py-4 ${user.disabled ? "opacity-60" : ""}`}>
@@ -93,6 +99,20 @@ function UserRow({
           <div className="text-[11px] text-slate-500">
             {user.username} · last sign-in{" "}
             {user.last_login_at ? new Date(user.last_login_at).toLocaleString() : "never"}
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <Building2 size={11} className="text-slate-500" />
+            {user.role === "admin" ? (
+              <span className="text-slate-400">All workspaces (admin)</span>
+            ) : assigned.length === 0 ? (
+              <span className="text-slate-400">All workspaces</span>
+            ) : (
+              assigned.map((name) => (
+                <span key={name} className="rounded border border-slate-700 px-1.5 py-0.5 text-slate-300">
+                  {name}
+                </span>
+              ))
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -110,6 +130,19 @@ function UserRow({
               </option>
             ))}
           </select>
+          {user.role !== "admin" && (
+            <button
+              type="button"
+              onClick={() => {
+                setSpaces(assigned);
+                setEditingSpaces((value) => !value);
+              }}
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-800 px-2.5 text-[11px] text-slate-400 hover:text-slate-200"
+            >
+              <Building2 size={12} />
+              Workspaces
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setResetting((value) => !value)}
@@ -135,6 +168,31 @@ function UserRow({
           )}
         </div>
       </div>
+      {editingSpaces && (
+        <div className={`${ui.inset} mt-3 space-y-3 p-4`}>
+          <WorkspacePicker organisations={organisations} value={spaces} onChange={setSpaces} />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={ui.buttonPrimary}
+              onClick={() =>
+                void onChange(
+                  user,
+                  { workspaces: spaces },
+                  spaces.length
+                    ? `${user.display_name} now sees ${spaces.length} workspace${spaces.length === 1 ? "" : "s"}`
+                    : `${user.display_name} now sees every workspace`,
+                ).then(() => setEditingSpaces(false))
+              }
+            >
+              Save workspaces
+            </button>
+            <button type="button" className={ui.buttonSecondary} onClick={() => setEditingSpaces(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {resetting && (
         <form
           className="mt-3 flex flex-wrap gap-2"
@@ -163,9 +221,10 @@ function UserRow({
   );
 }
 
-function AddUser({ onAdded }: { onAdded: () => void }) {
+function AddUser({ onAdded, organisations }: { onAdded: () => void; organisations: string[] }) {
   const toast = useToast();
   const [form, setForm] = useState({ username: "", display_name: "", password: "", role: "analyst" as Role });
+  const [spaces, setSpaces] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }));
@@ -175,9 +234,14 @@ function AddUser({ onAdded }: { onAdded: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const user = await createUser({ ...form, username: form.username.trim().toLowerCase() });
+      const user = await createUser({
+        ...form,
+        username: form.username.trim().toLowerCase(),
+        workspaces: form.role === "admin" ? [] : spaces,
+      });
       toast({ tone: "success", title: `${user.display_name} can now sign in as ${user.username}` });
       setForm({ username: "", display_name: "", password: "", role: "analyst" });
+      setSpaces([]);
       onAdded();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The user could not be created.");
@@ -241,6 +305,14 @@ function AddUser({ onAdded }: { onAdded: () => void }) {
             ))}
           </div>
         </fieldset>
+        {form.role !== "admin" && (
+          <fieldset>
+            <legend className="text-[11px] font-medium text-slate-400">Workspaces</legend>
+            <div className="mt-1.5">
+              <WorkspacePicker organisations={organisations} value={spaces} onChange={setSpaces} />
+            </div>
+          </fieldset>
+        )}
         {error && <div className={ui.error}>{error}</div>}
         <button
           type="submit"
@@ -252,5 +324,71 @@ function AddUser({ onAdded }: { onAdded: () => void }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/** Choose the organisations a user may see. None chosen means every workspace. */
+function WorkspacePicker({
+  organisations,
+  value,
+  onChange,
+}: {
+  organisations: string[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [extra, setExtra] = useState("");
+  const options = [...new Set([...organisations, ...value])].sort((a, b) => a.localeCompare(b));
+  const has = (name: string) => value.some((v) => v.toLowerCase() === name.toLowerCase());
+  const toggle = (name: string) =>
+    onChange(has(name) ? value.filter((v) => v.toLowerCase() !== name.toLowerCase()) : [...value, name]);
+  const add = () => {
+    const name = extra.trim();
+    if (name && !has(name)) onChange([...value, name]);
+    setExtra("");
+  };
+
+  return (
+    <div className="space-y-2 text-xs">
+      <p className="text-[11px] leading-4 text-slate-500">
+        Tick the organisations this person works on. They will see only the reports and findings of those
+        organisations. Leave everything unticked to let them see every workspace.
+      </p>
+      {options.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((name) => (
+            <label
+              key={name}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 ${
+                has(name) ? "border-cyan-400/40 bg-cyan-400/[0.06] text-cyan-200" : "border-slate-800 text-slate-400"
+              }`}
+            >
+              <input type="checkbox" checked={has(name)} onChange={() => toggle(name)} className="accent-cyan-400" />
+              {name}
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[11px] text-slate-600">No organisations yet. Type one below.</p>
+      )}
+      <div className="flex gap-2">
+        <input
+          value={extra}
+          onChange={(event) => setExtra(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            }
+          }}
+          placeholder="Add an organisation by name"
+          className={`${ui.input} h-9 py-1.5`}
+          maxLength={200}
+        />
+        <button type="button" onClick={add} className={`${ui.buttonSecondary} h-9 py-1.5`} disabled={!extra.trim()}>
+          Add
+        </button>
+      </div>
+    </div>
   );
 }

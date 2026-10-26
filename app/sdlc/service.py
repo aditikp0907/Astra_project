@@ -31,6 +31,7 @@ import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from app.auth import workspaces
 from app.persistence.database import get_connection
 
 SDLC_STAGES = [
@@ -154,7 +155,7 @@ def list_products() -> list[dict]:
     with get_connection() as connection:
         products = [dict(row) for row in connection.execute(
             "SELECT * FROM products ORDER BY LOWER(name)"
-        ).fetchall()]
+        ).fetchall() if workspaces.allows(row["organisation"])]
         for product in products:
             versions = sorted(
                 (dict(row) for row in connection.execute(
@@ -181,6 +182,8 @@ def create_product(name: str, organisation: str | None = None, description: str 
     if not name:
         raise SdlcError("A product needs a name.")
     organisation = _clean(organisation, "organisation")
+    if not workspaces.allows(organisation):
+        raise SdlcError("Your account does not have access to this organisation's workspace.")
     existing = find_product(name, organisation)
     if existing:
         return existing
@@ -215,7 +218,7 @@ def get_product(product_id: str) -> dict:
     ensure_sdlc_schema()
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM products WHERE product_id = ?", (product_id,)).fetchone()
-    if row is None:
+    if row is None or not workspaces.allows(row["organisation"]):
         raise SdlcNotFound("Unknown product.")
     return dict(row)
 
@@ -328,6 +331,7 @@ def update_feature(feature_id: str, **fields) -> dict:
         row = connection.execute("SELECT * FROM product_features WHERE feature_id = ?", (feature_id,)).fetchone()
     if row is None:
         raise SdlcNotFound("Unknown feature.")
+    get_product(row["product_id"])
     feature = dict(row)
     updates = {}
     for key in ("name", "segment", "notes"):
@@ -350,8 +354,16 @@ def update_feature(feature_id: str, **fields) -> dict:
 # Finding traces
 # ============================================================
 
+def _finding_visible(finding_id: str) -> bool:
+    from app.persistence.repository import FindingRepository
+
+    return FindingRepository().get(finding_id) is not None
+
+
 def get_trace(finding_id: str) -> dict | None:
     ensure_sdlc_schema()
+    if not _finding_visible(finding_id):
+        return None
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM finding_trace WHERE finding_id = ?", (finding_id,)).fetchone()
         if row is None:
@@ -373,9 +385,8 @@ def get_trace(finding_id: str) -> dict | None:
 def set_trace(finding_id: str, product_id: str, updated_by: str | None = None, **fields) -> dict:
     """Create or change a finding's trace; only the given fields change."""
     get_product(product_id)
-    with get_connection() as connection:
-        if connection.execute("SELECT 1 FROM findings WHERE finding_id = ?", (finding_id,)).fetchone() is None:
-            raise SdlcNotFound("Unknown finding.")
+    if not _finding_visible(finding_id):
+        raise SdlcNotFound("Unknown finding.")
     current = get_trace(finding_id)
     if current and current["product_id"] != product_id:
         # Moving a finding to another product drops the old product's links.
@@ -427,6 +438,8 @@ def set_presence(version_id: str, finding_id: str, state: str) -> dict:
     if state not in ("present", "absent", "unknown"):
         raise SdlcError("State must be present, absent or unknown.")
     version = _version(version_id)
+    if not _finding_visible(finding_id):
+        raise SdlcNotFound("Unknown finding.")
     with get_connection() as connection:
         if state == "unknown":
             connection.execute(
@@ -673,6 +686,7 @@ def _version(version_id: str, product_id: str | None = None) -> dict:
         row = connection.execute("SELECT * FROM product_versions WHERE version_id = ?", (version_id,)).fetchone()
     if row is None or (product_id and row["product_id"] != product_id):
         raise SdlcNotFound("Unknown version for this product.")
+    get_product(row["product_id"])
     return dict(row)
 
 
@@ -681,6 +695,7 @@ def _feature(feature_id: str, product_id: str) -> dict:
         row = connection.execute("SELECT * FROM product_features WHERE feature_id = ?", (feature_id,)).fetchone()
     if row is None or row["product_id"] != product_id:
         raise SdlcNotFound("Unknown feature for this product.")
+    get_product(product_id)
     return dict(row)
 
 

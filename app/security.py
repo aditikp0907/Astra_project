@@ -178,6 +178,12 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
         response = await self._check(request, request_id)
         if response is None:
+            # The signed-in user's workspaces limit what the data layer returns.
+            from app.auth import workspaces
+
+            user = getattr(request.state, "user", None)
+            scope = await run_in_threadpool(workspaces.scope_for, user) if user else None
+            scope_token = workspaces.set_scope(scope)
             try:
                 response = await call_next(request)
             except Exception:
@@ -194,6 +200,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     "reporting it.",
                     request_id,
                 )
+            finally:
+                workspaces.reset_scope(scope_token)
 
         for header, value in SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)

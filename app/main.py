@@ -16,7 +16,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.domain.errors.models import AstraError
@@ -87,6 +87,8 @@ from app.sdlc.routes import router as sdlc_router
 from app.remediation.routes import router as remediation_router
 from app.persistence.deletion_routes import router as deletion_router
 from app.remediation.tracker_routes import router as tracker_router
+from app.compliance.routes import router as compliance_router
+from app.auth import workspaces
 from app.auth.service import bootstrap_admin, ensure_auth_schema
 from app.security import (
     ALLOWED_ORIGINS,
@@ -144,6 +146,31 @@ configure_logging()
 # responses rejected by the security checks.
 app.add_middleware(SecurityMiddleware)
 
+
+@app.exception_handler(workspaces.WorkspaceDenied)
+async def workspace_denied(_request: Request, error: workspaces.WorkspaceDenied):
+    return JSONResponse(status_code=403, content={"detail": str(error)})
+
+
+def _visible(finding_id: str) -> None:
+    """With a restricted workspace scope, 404 unless the finding is in it."""
+    if workspaces.current_scope() is not None and FindingRepository().get(finding_id) is None:
+        raise HTTPException(status_code=404, detail="Finding not found.")
+
+
+def _row_visible(table: str, row_id: int) -> None:
+    """_visible() for the finding an attack path or remediation action belongs to."""
+    if workspaces.current_scope() is None:
+        return
+    from app.persistence.database import get_connection
+
+    # Table names come only from the two fixed callers below.
+    with get_connection() as connection:
+        row = connection.execute(f"SELECT finding_id FROM {table} WHERE id = ?", (row_id,)).fetchone()  # nosec B608
+    if row is not None:
+        _visible(row["finding_id"])
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -159,6 +186,7 @@ app.include_router(sdlc_router)
 app.include_router(remediation_router)
 app.include_router(deletion_router)
 app.include_router(tracker_router)
+app.include_router(compliance_router)
 
 
 # ==========================================
@@ -357,6 +385,7 @@ async def assess_finding(request: AssessmentRequest, http_request: Request):
     signed_in = getattr(http_request.state, "user", None)
     if signed_in:
         entry["uploaded_by"] = signed_in["display_name"]
+    workspaces.require(entry["organisation"])
     for key, value in (
         ("organisation", entry["organisation"]),
         ("engagement", entry["engagement"]),
@@ -540,6 +569,7 @@ async def demo_load():
     Load the fictional demo organisation (real CVEs, fictional context) and
     start a threat-intelligence refresh so live evidence fills in.
     """
+    workspaces.require_unrestricted("load the demo environment")
     result = await load_demo()
     if not refresh_status()["running"]:
         task = asyncio.create_task(refresh_all())
@@ -551,6 +581,7 @@ async def demo_load():
 @app.delete("/api/demo")
 def demo_remove():
     """Remove the demo organisation and everything recorded about it."""
+    workspaces.require_unrestricted("remove the demo environment")
     return remove_demo()
 
 
@@ -562,6 +593,9 @@ def demo_remove():
 def get_assets():
     """Assets with their organisational context and current risk."""
     assets = list_assets(FindingRepository().list_all())
+    if workspaces.current_scope() is not None:
+        # Inventory records without findings in the user's workspaces are not theirs to see.
+        assets = [asset for asset in assets if asset["finding_count"] > 0]
     return {"count": len(assets), "assets": assets}
 
 
@@ -573,6 +607,8 @@ def put_asset_context(asset_key: str, request: AssetContextRequest):
     Applies to every finding on the asset and re-scores them; empty values
     mean unknown.
     """
+    if workspaces.current_scope() is not None:
+        _asset_in_scope(asset_key)
     try:
         return save_asset_context(
             asset_key,
@@ -584,6 +620,19 @@ def put_asset_context(asset_key: str, request: AssetContextRequest):
             status_code=422,
             detail={"code": "invalid_asset_context", "message": str(error)},
         ) from error
+
+
+def _asset_in_scope(key: str) -> None:
+    """A restricted user may change an asset only when every finding on it is in their workspaces."""
+    from app.assets.inventory import asset_key as key_of
+
+    wanted = (key or "").strip().lower()
+    if wanted not in {key_of(f.asset) for f in FindingRepository().list_all()}:
+        raise HTTPException(status_code=404, detail="Asset not found.")
+    with workspaces.unscoped():
+        shared = [f for f in FindingRepository().list_all() if key_of(f.asset) == wanted]
+    if any(not workspaces.allows(f.raw_fields.get("organisation")) for f in shared):
+        raise workspaces.WorkspaceDenied("This asset also has findings in another workspace. Ask an admin to change it.")
 
 
 @app.get("/api/findings")
@@ -603,6 +652,7 @@ def list_findings():
 
 @app.post("/api/findings/correlate")
 def correlate_findings():
+    workspaces.require_unrestricted("correlate findings across all workspaces")
     try:
         result = run_correlation(threshold=0.75)
 
@@ -1054,6 +1104,7 @@ async def upload_document(
     sdlc_stage: str | None = Form(None),
 ):
     """Upload wrapper: times every step (debug mode shows them)."""
+    workspaces.require(organisation)
     with trace("Report upload", file=safe_display_name(file.filename or "")) as timings:
         result = await _upload_document(
             request, file, extraction, organisation, engagement,
@@ -1637,6 +1688,7 @@ def sample_risk_register():
 @app.post("/api/audit/risk-register/import")
 async def import_risk_register(request: RegisterImportRequest):
     """Track audited entries as findings; stale decisions are flagged."""
+    workspaces.require_unrestricted("track a risk register")
     return await import_entries(
         [entry.model_dump() for entry in request.entries]
     )
@@ -1842,6 +1894,7 @@ def decision_lab_what_if(
 
 @app.get("/api/decision-lab/acceptance/{finding_id}")
 def get_decision_lab_acceptance(finding_id: str):
+    _visible(finding_id)
     _ensure_decision_lab_schema()
 
     from app.persistence.database import get_connection
@@ -1872,6 +1925,7 @@ def save_decision_lab_acceptance(
     finding_id: str,
     request: DecisionLabAcceptanceRequest,
 ):
+    _visible(finding_id)
     _ensure_decision_lab_schema()
 
     allowed = {"accepted", "deferred", "cleared"}
@@ -1968,6 +2022,7 @@ def review_risk_decisions():
 
 @app.get("/api/decision-lab/history/{finding_id}")
 def get_decision_lab_history(finding_id: str):
+    _visible(finding_id)
     _ensure_decision_lab_schema()
 
     from app.persistence.database import get_connection
@@ -2019,6 +2074,7 @@ class AttackPathRequest(ApiModel):
 
 @app.get("/api/attack-paths/{finding_id}")
 def get_attack_paths(finding_id: str):
+    _visible(finding_id)
     try:
         return FindingRepository().list_attack_paths(finding_id)
     except Exception:
@@ -2030,6 +2086,7 @@ def get_attack_paths(finding_id: str):
 
 @app.post("/api/attack-paths")
 def add_attack_path(request: AttackPathRequest):
+    _visible(request.finding_id)
     try:
         return FindingRepository().create_attack_path(
             finding_id=request.finding_id,
@@ -2052,6 +2109,7 @@ def add_attack_path(request: AttackPathRequest):
 
 @app.delete("/api/attack-paths/{path_id}")
 def remove_attack_path(path_id: int):
+    _row_visible("attack_paths", path_id)
     try:
         deleted = FindingRepository().delete_attack_path(path_id)
 
@@ -2092,6 +2150,7 @@ class RemediationActionUpdateRequest(ApiModel):
 
 @app.get("/api/remediation-actions/{finding_id}")
 def get_remediation_actions(finding_id: str):
+    _visible(finding_id)
     try:
         return FindingRepository().list_remediation_actions(finding_id)
     except Exception:
@@ -2103,6 +2162,7 @@ def get_remediation_actions(finding_id: str):
 
 @app.post("/api/remediation-actions")
 def add_remediation_action(request: RemediationActionRequest):
+    _visible(request.finding_id)
     try:
         return FindingRepository().create_remediation_action(
             finding_id=request.finding_id,
@@ -2125,6 +2185,7 @@ def edit_remediation_action(
     action_id: int,
     request: RemediationActionUpdateRequest,
 ):
+    _row_visible("remediation_actions", action_id)
     try:
         updated = FindingRepository().update_remediation_action(
             action_id=action_id,
@@ -2166,6 +2227,7 @@ class SLAStatusRequest(ApiModel):
 
 @app.get("/api/sla/{finding_id}")
 def get_finding_sla(finding_id: str):
+    _visible(finding_id)
     try:
         # No SLA yet is a normal state, not an error: return null.
         return FindingRepository().get_sla(finding_id)
@@ -2180,6 +2242,7 @@ def get_finding_sla(finding_id: str):
 
 @app.post("/api/sla")
 def create_or_update_finding_sla(request: SLARequest):
+    _visible(request.finding_id)
     try:
         return FindingRepository().create_or_update_sla(
             finding_id=request.finding_id,
@@ -2199,6 +2262,7 @@ def update_finding_sla(
     finding_id: str,
     request: SLAStatusRequest,
 ):
+    _visible(finding_id)
     try:
         updated = FindingRepository().update_sla_status(
             finding_id=finding_id,

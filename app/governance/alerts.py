@@ -17,6 +17,7 @@ remembers which alert IDs it has already shown.
 
 import json
 
+from app.auth import workspaces
 from app.persistence.database import get_connection
 from app.persistence.history import ensure_history_schema
 
@@ -91,7 +92,7 @@ def list_alerts(limit: int = 30) -> dict:
             """
             SELECT h.id, h.finding_id, h.event_type, h.previous_priority,
                    h.new_priority, h.decision, h.reason, h.metadata, h.created_at,
-                   f.title, f.cve_id
+                   f.title, f.cve_id, f.raw_fields
             FROM prioritization_history h
             LEFT JOIN findings f ON f.finding_id = h.finding_id
             WHERE h.event_type IN ('intelligence_refresh', 'decision_invalidated')
@@ -105,6 +106,9 @@ def list_alerts(limit: int = 30) -> dict:
 
     alerts = []
     for row in rows:
+        # Alerts about another workspace's findings are not shown.
+        if not workspaces.allows_raw_fields(row["raw_fields"]):
+            continue
         alert = _alert_for(row)
         if alert is None:
             continue

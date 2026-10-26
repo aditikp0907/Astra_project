@@ -29,6 +29,7 @@ import RiskAudit from "./pages/RiskAudit";
 import Users from "./pages/Users";
 import SoftwareJourney from "./pages/SoftwareJourney";
 import FixTracker from "./pages/FixTracker";
+import Evidence from "./pages/Evidence";
 import SignIn from "./components/SignIn";
 import UserMenu from "./components/UserMenu";
 import { authEnabled, getUser, onSignedOut, restoreSession, setUser } from "./lib/auth";
@@ -406,6 +407,9 @@ function Shell() {
       break;
     case "engine-health":
       content = <EngineHealth />;
+      break;
+    case "evidence":
+      content = <Evidence onOpenFinding={(id) => navigate("findings", { findingId: id })} />;
       break;
     case "fix-tracker":
       content = (
