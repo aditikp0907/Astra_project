@@ -1,6 +1,7 @@
 ﻿import re
 import json
 
+from app.auth import workspaces
 from app.domain.models.canonical_finding import (
     AssetContext,
     AssessmentContext,
@@ -255,7 +256,8 @@ class FindingRepository:
                 (finding_id,),
             ).fetchone()
 
-            if row is None:
+            # Outside the signed-in user's workspaces, the finding does not exist.
+            if row is None or not workspaces.allows_raw_fields(row["raw_fields"]):
                 return None
 
             provenance_rows = connection.execute(

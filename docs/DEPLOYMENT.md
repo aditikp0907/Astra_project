@@ -95,6 +95,7 @@ The engine only accepts requests from your own website, so tell it the website's
      - **Analyst:** uploads reports, reviews findings, records decisions.
      - **Viewer:** sees everything, changes nothing. Good for examiners or managers.
      - **Admin:** everything, plus managing users.
+   - Under **Workspaces**, tick the organisations this person works on. They will see only those organisations' reports, findings and plans, and can upload only for them. Leave everything unticked to let them see every organisation. To change it later, click **Workspaces** next to their name.
    - Click **Add user**, then send them the website address, their username and the password privately.
 4. Each person can change their password from their name (top right) → **Change password**.
 

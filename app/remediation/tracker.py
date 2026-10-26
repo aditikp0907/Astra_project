@@ -33,6 +33,7 @@ import io
 import json
 from datetime import date, datetime, timedelta, timezone
 
+from app.auth import workspaces
 from app.assets.inventory import asset_key, get_inventory
 from app.domain.models.enums import FindingStatus
 from app.persistence.database import get_connection
@@ -73,7 +74,7 @@ def upload_record(document_id: str) -> dict:
             "FROM report_uploads WHERE document_id = ?",
             (document_id,),
         ).fetchone()
-    if row is None:
+    if row is None or not workspaces.allows(row["organisation"]):
         raise UploadNotFound(document_id)
     return {key: row[key] for key in ("document_id", "filename", "organisation", "engagement", "uploaded_at", "test_date")}
 

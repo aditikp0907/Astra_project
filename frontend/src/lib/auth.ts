@@ -21,6 +21,10 @@ export interface User {
   disabled: boolean;
   created_at: string;
   last_login_at: string | null;
+  /** Organisations this user may see; empty means every workspace. */
+  workspaces?: string[];
+  /** From /api/auth/me: true when the user sees every workspace. */
+  all_workspaces?: boolean;
 }
 
 const TOKEN_KEY = "astra-session";
@@ -162,9 +166,10 @@ export async function changePassword(currentPassword: string, newPassword: strin
 
 // ---- User management (admins) ----
 
-export async function listUsers(): Promise<User[]> {
+export async function listUsers(): Promise<{ users: User[]; organisations: string[] }> {
   const response = await fetch(`${API_ORIGIN}/api/users`);
-  return (await json<{ users: User[] }>(response, "Users could not be loaded.")).users;
+  const body = await json<{ users: User[]; organisations?: string[] }>(response, "Users could not be loaded.");
+  return { users: body.users, organisations: body.organisations ?? [] };
 }
 
 export async function createUser(user: {
@@ -172,6 +177,7 @@ export async function createUser(user: {
   display_name: string;
   password: string;
   role: Role;
+  workspaces?: string[];
 }): Promise<User> {
   const response = await fetch(`${API_ORIGIN}/api/users`, {
     method: "POST",
@@ -183,7 +189,7 @@ export async function createUser(user: {
 
 export async function updateUser(
   id: number,
-  changes: Partial<{ display_name: string; role: Role; disabled: boolean; password: string }>,
+  changes: Partial<{ display_name: string; role: Role; disabled: boolean; password: string; workspaces: string[] }>,
 ): Promise<User> {
   const response = await fetch(`${API_ORIGIN}/api/users/${id}`, {
     method: "PATCH",

@@ -11,6 +11,7 @@ uploaded again, by whom and when it was first seen.
 
 from datetime import datetime, timezone
 
+from app.auth import workspaces
 from app.persistence.database import get_connection
 
 
@@ -90,7 +91,8 @@ def previous_uploads(sha256: str) -> list[dict]:
             """,
             (sha256,),
         ).fetchall()
-    return [dict(row) for row in rows]
+    # Another workspace's upload of the same file is not shown.
+    return [dict(row) for row in rows if workspaces.allows(row["organisation"])]
 
 
 def record_upload(
@@ -159,10 +161,19 @@ def complete_upload(document_id: str, **results) -> None:
 def list_uploads(organisation: str | None = None, limit: int = 200) -> list[dict]:
     ensure_upload_schema()
     query = "SELECT * FROM report_uploads"
+    conditions: list[str] = []
     params: list = []
     if organisation:
-        query += " WHERE LOWER(organisation) = LOWER(?)"
+        conditions.append("LOWER(organisation) = LOWER(?)")
         params.append(organisation)
+    scope = workspaces.current_scope()
+    if scope is not None:
+        # Only the signed-in user's workspaces (an empty scope matches nothing).
+        keys = sorted(scope) or [""]
+        conditions.append("LOWER(TRIM(COALESCE(organisation, ''))) IN (" + ", ".join("?" for _ in keys) + ")")
+        params.extend(keys)
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY uploaded_at DESC LIMIT ?"
     params.append(max(1, min(limit, 1000)))
     with get_connection() as connection:
@@ -187,4 +198,4 @@ def organisations() -> list[dict]:
             ORDER BY last_upload DESC
             """
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows if workspaces.allows(row["organisation"])]

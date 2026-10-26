@@ -327,6 +327,24 @@ Sidebar → **Fix Tracker**.
       - **New:** only in the re-test. It joins the plan automatically.
    4. Click **Close … as fixed**. Tick the box first if you have confirmed the "not found again" hosts were re-tested. Findings you had marked fixed but that the re-test still reports are re-opened. Every change is written to the finding's history.
 
+### Step 20. Give the auditor their evidence
+
+Sidebar → **Audit Evidence**.
+
+1. Choose the organisation at the top.
+2. The numbers show how many findings were recorded, closed and still open, how many were **closed within their deadline**, how many are **overdue**, how many fixes a re-test confirmed, and the median days to close by priority.
+3. **Overdue** lists open findings past their deadline. Fix them, or record a risk acceptance, before the audit.
+4. Click **Download evidence pack**. You get one ZIP file containing:
+   - **index.html:** the readable evidence report. Open it in a browser and print it to PDF.
+   - **findings.csv:** every finding with when it was recorded, its deadline, when it was closed, and whether that was on time.
+   - **history.csv:** every review, status change, priority change and re-test result.
+   - **risk_acceptances.csv:** risks accepted or deferred, with reason and expiry.
+   - **reports.csv:** the reports and scans the findings came from.
+   - **manifest.json:** a SHA-256 fingerprint of every file. Anyone can recompute it (`certutil -hashfile findings.csv SHA256` on Windows) to check nothing was changed afterwards.
+5. The pack shows where the evidence is relevant to ISO/IEC 27001 (Annex A 8.8), PCI DSS v4.0, SEBI CSCRF, RBI's directions, CERT-In and NIST SP 800-40. It does not certify compliance: that is the auditor's decision.
+
+Deadlines are counted from the day each finding was first recorded: CISA's due date for known-exploited vulnerabilities when it is earlier, otherwise 48 hours, 7, 30 or 90 days by urgency.
+
 ---
 
 ## Part 6 — Every day after that

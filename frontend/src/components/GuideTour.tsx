@@ -13,6 +13,7 @@ export type GuidePage =
   | "decision-lab"
   | "risk-operations"
   | "fix-tracker"
+  | "evidence"
   | "reports"
   | "engine-health";
 
@@ -107,6 +108,13 @@ const GUIDE_STEPS: Step[] = [
     what: "The plan as work for each team: who owns which fix, by when, and how to check it worked. When the re-test arrives, ASTRA compares it with the original report for you.",
     you: "Download the tasks for Jira, Azure DevOps or ServiceNow and the deadlines for your calendar. Mark actions started or fixed. After uploading a re-test, compare it here and close what was fixed in one click.",
     auto: "Findings the re-test reports again are re-opened, and every change is written to the finding's history.",
+  },
+  {
+    page: "evidence",
+    title: "4 · Act: Audit Evidence",
+    what: "Everything an auditor asks for after a VAPT, in one ZIP file: every finding with its deadline and closure date, re-test proof, accepted risks and the reports they came from, mapped to ISO 27001, PCI DSS, SEBI CSCRF, RBI and CERT-In.",
+    you: "Choose the organisation and download the evidence pack. Fix anything listed as overdue before the audit.",
+    auto: "A fingerprint of every file is included, so anyone can check nothing was changed afterwards.",
   },
   {
     page: "reports",
