@@ -84,11 +84,16 @@ function Invoke-Native {
     # Run a native command and return $true when it exits with code 0.
     param([string]$File, [string[]]$Arguments, [string]$WorkDir = $Root)
     Push-Location $WorkDir
+    # Windows PowerShell turns any stderr line (e.g. a bandit warning) into a
+    # terminating error under "Stop"; the exit code is what decides success.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
         # Out-Host keeps the command's output out of this function's return value.
-        & $File @Arguments | Out-Host
+        & $File @Arguments 2>&1 | ForEach-Object { "$_" } | Out-Host
         return ($LASTEXITCODE -eq 0)
     } finally {
+        $ErrorActionPreference = $previous
         Pop-Location
     }
 }

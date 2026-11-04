@@ -60,6 +60,7 @@ PRODUCTS: list[tuple[str, str, str, str, str]] = [
     ("Elasticsearch", r"\belasticsearch", "a", "elastic", "elasticsearch"),
     ("Jenkins", r"\bjenkins", "a", "jenkins", "jenkins"),
     ("GitLab", r"\bgitlab", "a", "gitlab", "gitlab"),
+    ("Atlassian Confluence", r"\b(?:atlassian\s+)?confluence(?:\s+(?:server|data\s+center))?", "a", "atlassian", "confluence_server"),
     ("Grafana", r"\bgrafana", "a", "grafana", "grafana"),
     ("Spring Framework", r"\bspring\s+framework", "a", "vmware", "spring_framework"),
     ("Node.js", r"\bnode\.?js", "a", "nodejs", "node.js"),

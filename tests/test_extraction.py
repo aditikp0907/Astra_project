@@ -85,6 +85,23 @@ def test_consultancy_report_yields_one_finding_per_section():
     assert sqli["remediation"] == "Use parameterised queries."
 
 
+def test_exploitation_phrase_split_across_lines_is_found():
+    text = """\
+Finding 1: SQL Injection in Transaction Search
+Severity: Critical
+Evidence: Entering a single quote returned a database error. With a UNION payload the tester
+was able to extract the names of other customers.
+
+Finding 2: Missing Security Headers
+Severity: Low
+Evidence: The tester was not
+able to exploit this directly.
+"""
+    findings = by_title(extract_findings(text))
+    assert findings["SQL Injection in Transaction Search"]["exploitation_demonstrated"] is True
+    assert findings["Missing Security Headers"]["exploitation_demonstrated"] is False
+
+
 def test_cvss_vector_version_is_never_read_as_a_score():
     apache = by_title(extract_findings(CONSULTANCY_REPORT))["Outdated Apache HTTP Server"]
     # "CVSS:3.1/..." must not become a 3.1 score; the vector gives 7.5.
