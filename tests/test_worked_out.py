@@ -79,6 +79,8 @@ def test_inferred_cwe_never_replaces_a_known_one():
         ("The site loads jQuery 1.8.3", ("jQuery", "1.8.3")),
         ("Apache Tomcat 9.0.30 manager exposed", ("Apache Tomcat", "9.0.30")),
         ("Log4j version 2.14.1 in use", ("Apache Log4j", "2.14.1")),
+        ("Powered by Atlassian Confluence 7.13.0", ("Atlassian Confluence", "7.13.0")),
+        ("Confluence Server 7.4.17 on the wiki", ("Atlassian Confluence", "7.4.17")),
     ],
 )
 def test_products_and_versions_are_recognised(text, expected):

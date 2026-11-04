@@ -1177,6 +1177,8 @@ def _product_version(body: str) -> tuple[str | None, str | None]:
 
 
 def _exploited(text: str) -> bool:
+    # Phrases often wrap across lines in PDFs ("the tester\nwas able to").
+    text = " ".join(text.split())
     for match in EXPLOITED_PHRASES.finditer(text):
         before = text[max(0, match.start() - 60):match.start()]
         sentence_start = max(before.rfind("."), before.rfind("\n"))
