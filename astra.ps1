@@ -217,7 +217,7 @@ function Invoke-Check {
     $results = Invoke-Tests
 
     Write-Step "Security scans"
-    $results["bandit (static analysis)"] = Invoke-Native $Python @("-m", "bandit", "-q", "-r", "app")
+    $results["bandit (static analysis)"] = Invoke-Native $Python @("-m", "bandit", "-q", "-r", "app", "astra_mcp")
     $results["pip-audit (Python dependencies)"] = Invoke-Native $Python @("-m", "pip_audit", "-r", "requirements.txt", "--progress-spinner", "off")
 
     Write-Step "Frontend"

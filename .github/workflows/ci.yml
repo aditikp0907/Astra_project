@@ -30,7 +30,7 @@ jobs:
           python -m pytest tests -q
           python test_ai_extractor.py
       - name: Static analysis (bandit)
-        run: python -m bandit -q -r app
+        run: python -m bandit -q -r app astra_mcp
       - name: Dependency audit (pip-audit)
         run: python -m pip_audit -r requirements.txt --progress-spinner off
 
