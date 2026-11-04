@@ -221,6 +221,10 @@ ASTRA can run on the internet for free, so people use it from a browser with not
 
 No Claude or API key is needed. Follow the click-by-click **[Deployment Guide](docs/DEPLOYMENT.md)** (about 30 minutes).
 
+### Ask ASTRA from an AI assistant (MCP)
+
+ASTRA includes an MCP server, so Claude Desktop, Claude Code or another MCP client can read ASTRA's findings, fix plan, re-test results, stale decisions and audit evidence. You can then ask, for example, "What should Woodgrove Bank fix first?". The server only reads, and it goes through ASTRA's normal API with its sign-in and workspace rules. In Claude Code it is ready as soon as you open this folder (`.mcp.json`). For Claude Desktop, see the **[MCP guide](docs/MCP.md)**.
+
 ---
 
 ## All commands
@@ -292,6 +296,7 @@ Details and the reproducible method: [research/README.md](research/README.md).
 | [Walkthrough video](docs/media/ASTRA_walkthrough.mp4) | A narrated 5-minute tour of every step |
 | [User Guide](docs/USER_GUIDE.md) | Step-by-step use of every page |
 | [Deployment Guide](docs/DEPLOYMENT.md) | Putting ASTRA online for free, with sign-in |
+| [MCP guide](docs/MCP.md) | Connecting Claude Desktop or Claude Code to ASTRA |
 | [Technical Overview](docs/TECHNICAL_OVERVIEW.md) | Full feature list, research questions, architecture, configuration |
 | [Scoring Model](docs/SCORING_MODEL.md) | Exactly how scores are calculated, and why |
 | [Security](docs/SECURITY.md) | How ASTRA itself is protected |
